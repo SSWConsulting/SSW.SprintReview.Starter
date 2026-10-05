@@ -1,0 +1,264 @@
+{
+  "number": 12,
+  "startDate": "2026-09-14T00:00:00.000Z",
+  "endDate": "2026-09-28T00:00:00.000Z",
+  "durationLabel": "2 weeks",
+  "productOwner": "Sam Lee",
+  "recordingUrl": "https://example.com/recordings/sprint-12",
+  "recordingMinutes": 42,
+  "attendees": [
+    "Sam",
+    "Alex",
+    "Priya",
+    "Jordan",
+    "Mei",
+    "Tom"
+  ],
+  "email": {
+    "subject": "",
+    "to": "sam.lee@example.com",
+    "cc": "product-team@example.com; stakeholders@example.com"
+  },
+  "goals": [
+    {
+      "status": "done",
+      "text": "Customers can reset their own password from the sign-in page (web#101)"
+    },
+    {
+      "status": "missed",
+      "text": "Move the nightly billing jobs onto the new queue (api#58) - blocked on the vendor's rate limit"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "Sprint Backlog",
+      "items": [
+        {
+          "title": "Password reset - request and email flow",
+          "url": "https://github.com/your-org/web/issues/101",
+          "assignees": "Priya",
+          "estimate": 8,
+          "status": "done",
+          "bonus": false,
+          "bold": true
+        },
+        {
+          "title": "Password reset - set a new password",
+          "url": "https://github.com/your-org/web/issues/102",
+          "assignees": "Priya, Jordan",
+          "estimate": 5,
+          "status": "done",
+          "bonus": false,
+          "bold": false
+        },
+        {
+          "title": "Rate-limit the reset endpoint",
+          "url": "https://github.com/your-org/api/issues/54",
+          "assignees": "Jordan",
+          "estimate": 3,
+          "status": "done",
+          "bonus": false,
+          "bold": false
+        },
+        {
+          "title": "Move nightly billing jobs to the new queue",
+          "url": "https://github.com/your-org/api/issues/58",
+          "assignees": "Tom",
+          "estimate": 8,
+          "status": "inProgress",
+          "bonus": false,
+          "bold": true
+        },
+        {
+          "title": "Dashboard loads slowly for large accounts",
+          "url": "https://github.com/your-org/web/issues/97",
+          "assignees": "Mei",
+          "estimate": 5,
+          "status": "done",
+          "bonus": false,
+          "bold": false
+        },
+        {
+          "title": "Upgrade to the latest framework major",
+          "url": "https://github.com/your-org/web/issues/88",
+          "assignees": "Alex",
+          "estimate": 5,
+          "status": "inReview",
+          "bonus": false,
+          "bold": false
+        },
+        {
+          "title": "Audit log export as CSV",
+          "url": "https://github.com/your-org/api/issues/63",
+          "assignees": "Mei",
+          "estimate": 5,
+          "status": "done",
+          "bonus": false,
+          "bold": false
+        },
+        {
+          "title": "Checkout fails for expired cards",
+          "url": "https://github.com/your-org/web/issues/110",
+          "assignees": "Jordan",
+          "estimate": 3,
+          "status": "done",
+          "bonus": true,
+          "bold": true
+        },
+        {
+          "title": "Support - triage the shared inbox",
+          "url": "https://github.com/your-org/ops/issues/12",
+          "assignees": "Alex",
+          "estimate": 5,
+          "status": "done",
+          "bonus": false,
+          "bold": false
+        }
+      ],
+      "note": "",
+      "_template": "backlog"
+    },
+    {
+      "heading": "Sprint Burnup",
+      "items": [
+        {
+          "image": "/uploads/sprint-12/burnup.svg",
+          "caption": "34 of 47 points closed, most of it landing in the second week",
+          "sourceLabel": "Sprint board insights",
+          "sourceUrl": "https://github.com/orgs/your-org/projects/1/insights"
+        }
+      ],
+      "_template": "figures"
+    },
+    {
+      "heading": "Production Deployments",
+      "items": [
+        {
+          "product": "Web app",
+          "count": 3,
+          "versions": "v2.14.0, v2.14.1, v2.15.0"
+        },
+        {
+          "product": "API",
+          "count": 1,
+          "versions": "v1.9.0"
+        },
+        {
+          "product": "Mobile",
+          "count": 0,
+          "versions": ""
+        }
+      ],
+      "_template": "deployments"
+    },
+    {
+      "heading": "Application Health",
+      "items": [
+        {
+          "image": "",
+          "caption": "",
+          "sourceLabel": "Monitoring dashboard",
+          "sourceUrl": "https://example.com/dashboards/health",
+          "placeholder": "Paste a screenshot of your monitoring dashboard here"
+        }
+      ],
+      "_template": "figures"
+    },
+    {
+      "heading": "Product Metrics",
+      "items": [
+        {
+          "label": "Weekly active users",
+          "url": "https://example.com/analytics/wau",
+          "previous": 1840,
+          "current": 1925,
+          "lowerIsBetter": false
+        },
+        {
+          "label": "Sign-ups",
+          "url": "https://example.com/analytics/signups",
+          "previous": 212,
+          "current": 198,
+          "lowerIsBetter": false
+        },
+        {
+          "label": "Support tickets",
+          "url": "",
+          "previous": 41,
+          "current": 33,
+          "lowerIsBetter": true
+        },
+        {
+          "label": "5xx errors per day",
+          "url": "",
+          "previous": 12,
+          "current": 19,
+          "lowerIsBetter": true
+        }
+      ],
+      "note": "5xx errors rose after v2.14.0 and are back to 11 a day since the v2.14.1 fix.",
+      "_template": "metrics"
+    },
+    {
+      "heading": "",
+      "subsection": true,
+      "body": "Error counts come from the API gateway logs, not the app logs.",
+      "small": true,
+      "_template": "text"
+    },
+    {
+      "heading": "Epics - Progress",
+      "items": [
+        {
+          "name": "Self-service accounts",
+          "url": "https://github.com/your-org/web/issues/80",
+          "group": "In progress",
+          "done": 7,
+          "total": 10,
+          "previousPercent": 50
+        },
+        {
+          "name": "Billing queue migration",
+          "url": "https://github.com/your-org/api/issues/50",
+          "group": "In progress",
+          "done": 2,
+          "total": 8,
+          "previousPercent": 25
+        },
+        {
+          "name": "Billing v2",
+          "url": "https://github.com/your-org/api/issues/31",
+          "group": "Done",
+          "done": 12,
+          "total": 12,
+          "previousPercent": 92
+        }
+      ],
+      "sourceLabel": "Epics view",
+      "sourceUrl": "https://github.com/orgs/your-org/projects/1/views/2",
+      "_template": "progress"
+    },
+    {
+      "heading": "R&D",
+      "entries": [
+        "Mei - spike on edge caching for the marketing site",
+        "Tom - trialled a feature-flag service (api#61)"
+      ],
+      "_template": "list"
+    }
+  ],
+  "retro": {
+    "wentWell": [
+      "Priya - password reset shipped early enough to get real feedback",
+      "Jordan - pairing on the checkout bug got it fixed in a day"
+    ],
+    "didntGoWell": [
+      "Tom - the billing queue was blocked for four days waiting on the vendor",
+      "Alex - the framework upgrade PR sat in review for a week"
+    ],
+    "improvements": [
+      "Raise vendor dependencies at Sprint Planning, not mid-Sprint",
+      "Review PRs before starting new work each morning"
+    ]
+  }
+}

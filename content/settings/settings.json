@@ -1,0 +1,9 @@
+{
+  "teamName": "Acme Platform",
+  "logo": "",
+  "logoWidth": 160,
+  "boardLabel": "Sprint board",
+  "boardUrl": "https://github.com/orgs/your-org/projects/1",
+  "githubOwner": "your-org",
+  "signature": "Alex Morgan\nScrum Master, Acme Platform\nalex.morgan@example.com"
+}
