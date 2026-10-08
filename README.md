@@ -88,6 +88,9 @@ rules:
   Either way, the copy freezes the widths the page drew into the email.
 - Give each list item its own `tinaField` so clicking it on the page opens that item in the editor.
 
+`CLAUDE.md` has the full rules and a parity check that compares the copied email with the page. Run it
+after changing a section, custom ones included.
+
 ## Deploying with TinaCloud
 
 1. Push this repo to GitHub and create a project for it at https://app.tina.io.
