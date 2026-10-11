@@ -7,10 +7,10 @@ import { RetroSection, References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { Sections } from "../../../components/sprint/sections";
+import { Sections, isEmpty } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
-import { hasSection } from "../../../lib/sections";
+import { hasSection, withoutBlank } from "../../../lib/sections";
 
 interface ClientPageProps {
   query: string;
@@ -29,9 +29,9 @@ export default function SprintReviewPage(props: ClientPageProps) {
 
   const { settings } = props;
   const review = data.sprintReview;
-  // An older document may carry its own Sprint Details or References section; that one wins.
-  const ownDetails = hasSection(review.sections, "Sprint Details");
-  const ownReferences = hasSection(review.sections, "References");
+  // An older document may carry its own Sprint Details or References section; that one wins once it has content.
+  const ownDetails = hasSection(review.sections, "Sprint Details", isEmpty);
+  const ownReferences = hasSection(review.sections, "References", isEmpty);
 
   return (
     <div className="review">
@@ -46,7 +46,7 @@ export default function SprintReviewPage(props: ClientPageProps) {
           <Masthead doc={review} settings={settings} title={`${settings.teamName} - Sprint ${review.number} Review + Retro`} />
           <Goals doc={review} kind="review" githubOwner={settings.githubOwner} />
           {ownDetails ? null : <Details doc={review} kind="review" settings={settings} committedPoints={0} />}
-          <Sections sections={review.sections} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
+          <Sections sections={withoutBlank(review.sections, isEmpty)} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
           <RetroSection doc={review} />
           {ownReferences ? null : <References doc={review} kind="review" settings={settings} />}
           <Footer team={settings.teamName} name="Review + Retro" number={review.number} />

@@ -5,7 +5,7 @@ import { A, Block, H2, H3, List, Pending, Section } from "../email/primitives";
 import type { Settings } from "../../lib/settings";
 import { DEFAULT_PORTAL_HEADING, RULE_FORECAST, RULE_REVIEW } from "../../lib/ssw";
 import type { SprintDoc } from "./sprint-frame";
-import { present, type Maybe, type SprintKind } from "./section-kit";
+import { present, spaced, type Maybe, type SprintKind } from "./section-kit";
 
 type Retro = {
   wentWell?: Maybe<Maybe<string>[]>;
@@ -22,19 +22,22 @@ const RETRO = [
 /** The three retro columns. An empty column, or the whole part, is left out of the email. */
 export function RetroSection({ doc }: { doc: { retro?: Maybe<Retro> } }) {
   const retro = doc.retro;
-  const allEmpty = RETRO.every((column) => !present(retro?.[column.key]).length);
+  const columns = RETRO.map((column) => present(retro?.[column.key]));
+  const allEmpty = columns.every((entries) => !entries.length);
+  const gaps = spaced(columns.map((entries) => !entries.length));
   return (
     <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty} label="Sprint Retrospective">
       <H2>Sprint Retrospective</H2>
       {RETRO.map((column, index) => {
-        const entries = present(retro?.[column.key]);
+        const entries = columns[index];
         return (
           <Block
             key={column.key}
+            bottom={gaps[index].bottom}
             copy={entries.length ? undefined : "empty"}
             label={`Sprint Retrospective: ${column.title.replace(/^\S+\s/, "")}`}
           >
-            <H3 tone="ink" top={index === 0 ? 0 : 16}>
+            <H3 tone="ink" top={gaps[index].top}>
               {column.title}
             </H3>
             {entries.length ? (
@@ -69,7 +72,8 @@ export function References({ doc, kind, settings }: { doc: SprintDoc; kind: Spri
         ]
       : []),
   ];
-  const extra = (doc.references ?? []).filter((reference) => reference?.url);
+  // Each keeps its place in the stored list, so a click opens the right one when a blank entry sits between.
+  const extra = (doc.references ?? []).flatMap((reference, index) => (reference?.url ? [{ reference, index }] : []));
   return (
     <Section>
       <H2>References</H2>
@@ -81,13 +85,15 @@ export function References({ doc, kind, settings }: { doc: SprintDoc; kind: Spri
         margin="0 0 16px"
         items={[
           ...fixed,
-          ...extra.map((reference, index) => (
-            <A key={index} href={reference?.url}>
+          ...extra.map(({ reference }, position) => (
+            <A key={position} href={reference?.url}>
               {reference?.label || reference?.url}
             </A>
           )),
         ]}
-        itemField={(index) => (index >= fixed.length ? tinaField(doc as any, "references", index - fixed.length) : undefined)}
+        itemField={(position) =>
+          position >= fixed.length ? tinaField(doc as any, "references", extra[position - fixed.length].index) : undefined
+        }
       />
     </Section>
   );

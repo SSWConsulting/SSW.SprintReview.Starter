@@ -6,18 +6,16 @@ import { calendarDays, formatDate, formatRange } from "../../lib/dates";
 import { DEFAULT_PORTAL_HEADING, DEFAULT_RECORDING_HEADING } from "../../lib/ssw";
 import type { Settings } from "../../lib/settings";
 import type { SprintDoc } from "./sprint-frame";
-import { plural, type Maybe, type SprintKind } from "./section-kit";
+import { plural, present, type Maybe, type SprintKind } from "./section-kit";
 
 type DetailsDoc = SprintDoc & { capacity?: Maybe<string>; reviewDate?: Maybe<string> };
-
-const filled = (values?: Maybe<Maybe<string>[]>) => (values ?? []).filter((value): value is string => !!value?.trim());
 
 function duration(doc: SprintDoc) {
   const range = formatRange(doc.startDate, doc.endDate);
   if (!range) return "";
   const days = calendarDays(doc.startDate, doc.endDate);
   if (doc.workingDays != null && days != null) {
-    const holidays = filled(doc.publicHolidays).length;
+    const holidays = present(doc.publicHolidays).length;
     const note = holidays ? `, ${plural(holidays, "public holiday")}` : "";
     return `${range} (${plural(days, "calendar day")} / ${plural(doc.workingDays, "working day")}${note})`;
   }
@@ -45,8 +43,8 @@ export function Details({
   committedPoints: number;
 }) {
   const review = kind === "review";
-  const attendees = filled(doc.attendees);
-  const holidays = filled(doc.publicHolidays);
+  const attendees = present(doc.attendees);
+  const holidays = present(doc.publicHolidays).map((holiday) => holiday.text);
   const durationText = duration(doc);
 
   const sprint: DetailRow = { label: "Sprint", value: doc.number, field: tinaField(doc as any, "number"), empty: doc.number == null, prompt: "Set the Sprint number" };
@@ -75,10 +73,10 @@ export function Details({
   };
   const attendeeRow: DetailRow = {
     label: "Attendees",
-    value: attendees.map((name, index) => (
-      <React.Fragment key={index}>
-        {index > 0 ? ", " : null}
-        <span data-tina-field={tinaField(doc as any, "attendees", index)}>{name}</span>
+    value: attendees.map((attendee, position) => (
+      <React.Fragment key={attendee.index}>
+        {position > 0 ? ", " : null}
+        <span data-tina-field={tinaField(doc as any, "attendees", attendee.index)}>{attendee.text}</span>
       </React.Fragment>
     )),
     field: attendees.length ? undefined : tinaField(doc as any, "attendees"),

@@ -4,7 +4,7 @@ import { tinaField } from "tinacms/dist/react";
 import { A, Badge, Block, Callout, Chip, Figure, Grid, H2, H3, List, Note, P, Pending, Section, Td } from "../email/primitives";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
-import { templateOf } from "../../lib/sections";
+import { hasItems, templateOf } from "../../lib/sections";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
 import { statusBadge } from "./status";
@@ -13,6 +13,7 @@ import {
   formatNumber,
   present,
   signed,
+  spaced,
   type Maybe,
   type SectionBlock,
   type SectionRenderer,
@@ -56,7 +57,7 @@ const points = (items: BacklogItem[]) => `${formatNumber(sumPoints(items))} pts`
 const Backlog: SectionRenderer = ({ section, kind, githubOwner, sprintNumber }) => {
   const items = (section.items ?? []).filter((item): item is BacklogItem => !!item);
   const review = kind === "review";
-  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the backlog items</Pending>;
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the backlog items</Pending>;
 
   const stats: React.ReactNode[] = [];
   if (review) {
@@ -182,12 +183,14 @@ const Figures: SectionRenderer = ({ section }) => {
       </Block>
     );
   }
+  const gaps = spaced(items.map((item) => !item?.image));
   return (
     <>
       {items.map((item, index) => (
         <Block
           key={index}
-          top={index ? 16 : 0}
+          top={gaps[index].top}
+          bottom={gaps[index].bottom}
           tinaField={field(item)}
           copy={item?.image ? undefined : "empty"}
           label={item?.title ? `${heading}: ${item.title}` : heading}
@@ -213,6 +216,7 @@ const Figures: SectionRenderer = ({ section }) => {
 
 const Deployments: SectionRenderer = ({ section }) => {
   const items: Maybe<Deployment>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the products</Pending>;
   return (
     <Grid top={0}>
       {items.map((deployment, index) => {
@@ -225,15 +229,15 @@ const Deployments: SectionRenderer = ({ section }) => {
               style={{
                 width: "48px",
                 fontSize: "24px",
-                fontWeight: 620,
-                letterSpacing: "-0.03em",
+                fontWeight: 700,
+                letterSpacing: "-1px",
                 lineHeight: 1.2,
                 color: shipped ? colour.doneText : colour.inkFaint,
               }}
             >
               {deployment?.count ?? 0}
             </Td>
-            <Td tinaField={field(deployment, "product")} style={{ fontWeight: 560, paddingLeft: "12px" }}>
+            <Td tinaField={field(deployment, "product")} style={{ fontWeight: 600, paddingLeft: "12px" }}>
               {deployment?.product}
             </Td>
             <Td tinaField={field(deployment, "versions")} style={{ color: colour.inkSoft, fontSize: "14px" }}>
@@ -248,6 +252,7 @@ const Deployments: SectionRenderer = ({ section }) => {
 
 const Metrics: SectionRenderer = ({ section }) => {
   const items: Maybe<Metric>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the metrics</Pending>;
   return (
     <>
       <Grid
@@ -307,6 +312,7 @@ function ProgressBar({ percent }: { percent: number }) {
 
 const ProgressSection: SectionRenderer = ({ section }) => {
   const items: Maybe<Progress>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the epics</Pending>;
   const groups = items.reduce<Record<string, Maybe<Progress>[]>>((byGroup, item) => {
     const key = item?.group ?? "";
     byGroup[key] = [...(byGroup[key] ?? []), item];
@@ -424,7 +430,7 @@ const keyed = <T,>(table: Record<string, T>, section: SectionBlock) =>
 
 const rendererFor = (section: SectionBlock) => keyed(RENDERERS, section);
 
-const noItems = (section: SectionBlock) => !(section.items ?? []).some(Boolean);
+const noItems = (section: SectionBlock) => !hasItems(section);
 
 // A section with nothing in it keeps its placeholder on the page and is left out of the copied email.
 // A custom section is never left out unless custom-sections.tsx says so in CUSTOM_EMPTY.
@@ -442,7 +448,7 @@ const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
   text: (section) => !(section.body ?? "").trim(),
 };
 
-const isEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;
+export const isEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;
 
 type Group = { main: SectionBlock; subsections: SectionBlock[] };
 
@@ -476,13 +482,15 @@ export function Sections({
     <>
       {grouped(sections).map(({ main, subsections }, index) => {
         const mainEmpty = isEmpty(main);
-        const allEmpty = mainEmpty && subsections.every(isEmpty);
+        const subEmpty = subsections.map(isEmpty);
+        const allEmpty = mainEmpty && subEmpty.every(Boolean);
         const name = main.heading || "A section";
+        const gaps = spaced([mainEmpty, ...subEmpty]);
         return (
           <Section key={index} tinaField={field(main)} empty={allEmpty} label={name}>
             {main.heading ? <H2 tinaField={field(main, "heading")}>{main.heading}</H2> : null}
             {mainEmpty && !allEmpty ? (
-              <div data-copy="empty" data-empty-label={name}>
+              <div data-copy="empty" data-empty-label={name} style={{ paddingBottom: `${gaps[0].bottom}px` }}>
                 {body(main)}
               </div>
             ) : (
@@ -492,10 +500,15 @@ export function Sections({
               <div
                 key={subIndex}
                 data-tina-field={field(sub)}
-                data-copy={isEmpty(sub) ? "empty" : undefined}
-                data-empty-label={isEmpty(sub) ? sub.heading || name : undefined}
+                data-copy={subEmpty[subIndex] ? "empty" : undefined}
+                data-empty-label={subEmpty[subIndex] ? sub.heading || name : undefined}
+                style={subEmpty[subIndex] ? { paddingBottom: `${gaps[subIndex + 1].bottom}px` } : undefined}
               >
-                {sub.heading ? <H3 tinaField={field(sub, "heading")}>{sub.heading}</H3> : null}
+                {sub.heading ? (
+                  <H3 top={gaps[subIndex + 1].top} tinaField={field(sub, "heading")}>
+                    {sub.heading}
+                  </H3>
+                ) : null}
                 {body(sub)}
               </div>
             ))}

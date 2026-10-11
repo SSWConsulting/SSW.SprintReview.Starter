@@ -47,3 +47,15 @@ export const signed = (value: number) => (value > 0 ? `+${formatNumber(value)}` 
 /** The non-blank entries of a string list, each with its place in the stored list so a click opens the right one. */
 export const present = (entries?: Maybe<Maybe<string>[]>) =>
   (entries ?? []).flatMap((text, index) => (text?.trim() ? [{ text, index }] : []));
+
+/**
+ * The space above and below each part of a run that sits 16px apart. The email drops the parts flagged
+ * empty, so the first part it keeps starts flush and has no gap of its own. A dropped part ahead of it
+ * holds that gap on the page instead, and takes it away when it goes.
+ */
+export const spaced = (dropped: boolean[], space = 16) =>
+  dropped.map((isDropped, index) => {
+    const keptBefore = dropped.slice(0, index).some((flag) => !flag);
+    if (!isDropped) return { top: keptBefore ? space : 0, bottom: 0 };
+    return { top: index ? space : 0, bottom: !keptBefore && dropped[index + 1] === false ? space : 0 };
+  });

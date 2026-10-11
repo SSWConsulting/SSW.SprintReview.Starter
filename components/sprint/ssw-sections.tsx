@@ -3,6 +3,7 @@ import React from "react";
 import { Img } from "react-email";
 import { Caption, Grid, Note, Pending, Td } from "../email/primitives";
 import { caps, colour, text } from "../email/theme";
+import { hasItems } from "../../lib/sections";
 import { field, formatNumber, oneDecimal, plural, type Maybe, type SectionRenderer } from "./section-kit";
 
 const plain = { role: "presentation", cellPadding: 0, cellSpacing: 0, border: 0 } as const;
@@ -21,7 +22,7 @@ const mean = (values: number[]) => (values.length ? values.reduce((sum, value) =
 
 export const Velocity: SectionRenderer = ({ section }) => {
   const items: Maybe<VelocityRow>[] = section.items ?? [];
-  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the recent Sprints</Pending>;
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the recent Sprints</Pending>;
 
   const past = items.filter((row): row is VelocityRow => !!row && !row.isCurrent);
   const delivered = past.map((row) => row.delivered).filter((value): value is number => value != null);
@@ -87,7 +88,7 @@ type AiRow = { member?: Maybe<string>; tools?: Maybe<string>; limits?: Maybe<str
 
 export const AiTools: SectionRenderer = ({ section }) => {
   const items: Maybe<AiRow>[] = section.items ?? [];
-  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the team members</Pending>;
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the team members</Pending>;
   const caption = section.caption?.trim();
   return (
     <>
@@ -128,7 +129,7 @@ function chunk<T>(items: T[], perRow: number): (T | null)[][] {
 
 export const Cards: SectionRenderer = ({ section }) => {
   const items: Maybe<CardItem>[] = section.items ?? [];
-  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the snapshot numbers</Pending>;
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the snapshot numbers</Pending>;
   return (
     <table {...plain} style={table}>
       <tbody>
@@ -180,7 +181,7 @@ const AVATAR = 56;
 
 export const Team: SectionRenderer = ({ section }) => {
   const items: Maybe<Member>[] = section.items ?? [];
-  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the team members</Pending>;
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the team members</Pending>;
   // Balanced rows of at most six, so eight people are two rows of four, not six and two.
   const perRow = Math.ceil(items.length / Math.ceil(items.length / 6));
   return (
