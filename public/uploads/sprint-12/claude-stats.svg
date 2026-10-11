@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="220" viewBox="0 0 800 220" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#666666">
+<rect width="800" height="220" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="700" fill="#333333">Claude Code usage, Sprint 12</text>
+<text x="24" y="56" fill="#888888">Team total, 22 to 28 Sep 2026</text>
+<rect x="24" y="76" width="176" height="120" rx="8" fill="#f8f9fa"/>
+<text x="112" y="132" text-anchor="middle" font-size="32" font-weight="700" fill="#cc4141">214</text>
+<text x="112" y="164" text-anchor="middle" font-size="12" fill="#555555">SESSIONS</text>
+<rect x="216" y="76" width="176" height="120" rx="8" fill="#f8f9fa"/>
+<text x="304" y="132" text-anchor="middle" font-size="32" font-weight="700" fill="#cc4141">1,870</text>
+<text x="304" y="164" text-anchor="middle" font-size="12" fill="#555555">PROMPTS</text>
+<rect x="408" y="76" width="176" height="120" rx="8" fill="#f8f9fa"/>
+<text x="496" y="132" text-anchor="middle" font-size="32" font-weight="700" fill="#cc4141">9,420</text>
+<text x="496" y="164" text-anchor="middle" font-size="12" fill="#555555">LINES ACCEPTED</text>
+<rect x="600" y="76" width="176" height="120" rx="8" fill="#f8f9fa"/>
+<text x="688" y="132" text-anchor="middle" font-size="32" font-weight="700" fill="#cc4141">5</text>
+<text x="688" y="164" text-anchor="middle" font-size="12" fill="#555555">ACTIVE DAYS</text>
+
+</svg>

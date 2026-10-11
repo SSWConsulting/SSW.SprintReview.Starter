@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#666666">
+<rect width="800" height="300" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="700" fill="#333333">Internal hours by person, Sprint 12</text>
+<text x="24" y="56" fill="#888888">Hours logged to internal projects, 22 to 28 Sep 2026</text>
+<text x="24" y="103" fill="#333333">Priya</text>
+<rect x="110" y="84" width="650" height="26" rx="3" fill="#f1f3f5"/>
+<rect x="110" y="84" width="494" height="26" rx="3" fill="#cc4141"/>
+<text x="596" y="103" text-anchor="end" font-weight="700" fill="#ffffff">38 h</text>
+<text x="24" y="143" fill="#333333">Jordan</text>
+<rect x="110" y="124" width="650" height="26" rx="3" fill="#f1f3f5"/>
+<rect x="110" y="124" width="468" height="26" rx="3" fill="#cc4141"/>
+<text x="570" y="143" text-anchor="end" font-weight="700" fill="#ffffff">36 h</text>
+<text x="24" y="183" fill="#333333">Mei</text>
+<rect x="110" y="164" width="650" height="26" rx="3" fill="#f1f3f5"/>
+<rect x="110" y="164" width="520" height="26" rx="3" fill="#cc4141"/>
+<text x="622" y="183" text-anchor="end" font-weight="700" fill="#ffffff">40 h</text>
+<text x="24" y="223" fill="#333333">Tom</text>
+<rect x="110" y="204" width="650" height="26" rx="3" fill="#f1f3f5"/>
+<rect x="110" y="204" width="416" height="26" rx="3" fill="#cc4141"/>
+<text x="518" y="223" text-anchor="end" font-weight="700" fill="#ffffff">32 h</text>
+<text x="24" y="263" fill="#333333">Alex</text>
+<rect x="110" y="244" width="650" height="26" rx="3" fill="#f1f3f5"/>
+<rect x="110" y="244" width="455" height="26" rx="3" fill="#cc4141"/>
+<text x="557" y="263" text-anchor="end" font-weight="700" fill="#ffffff">35 h</text>
+
+</svg>
