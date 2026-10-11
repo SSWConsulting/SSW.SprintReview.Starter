@@ -33,6 +33,7 @@ export const colour = {
   callBody: "#fefce8",
   callTag: "#fef3c7",
   callText: "#92400e",
+  frame: "#fafafa",
 };
 
 // No web font: Outlook cannot load one, so the page shows the same system face the email gets.

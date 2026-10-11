@@ -169,7 +169,11 @@ export const Caption = ({
 
 const withFigurePrefix = (caption: string) => (/^(Figure|Table):/i.test(caption.trim()) ? caption : `Figure: ${caption}`);
 
-/** A pasted screenshot with its caption, or the dashed prompt to add one. */
+// The template wraps a pasted screenshot and its caption in a rounded grey frame with 16px of padding.
+const FIGURE_PAD = 16;
+const FIGURE_WIDTH = CONTENT_WIDTH - 2 * FIGURE_PAD;
+
+/** A pasted screenshot with its caption in the template's grey frame, or the dashed prompt to add one. */
 export function Figure({
   image,
   caption,
@@ -185,34 +189,32 @@ export function Figure({
   captionField?: string;
   pending?: string;
 }) {
-  return (
-    <>
-      {image ? (
-        <table {...plain} style={{ ...table, maxWidth: `${CONTENT_WIDTH}px` }}>
-          <tbody>
-            <tr>
-              <td style={{ padding: "8px 0" }}>
-                <Img
-                  src={image}
-                  alt={caption ?? ""}
-                  width={CONTENT_WIDTH}
-                  style={{ width: "100%", maxWidth: `${CONTENT_WIDTH}px`, height: "auto" }}
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      ) : (
+  const captioned =
+    caption || sourceLabel ? (
+      <Caption tinaField={captionField}>
+        {caption ? withFigurePrefix(caption) : null}
+        {sourceLabel ? (
+          <>
+            {caption ? " - " : null}
+            <A href={sourceUrl}>{sourceLabel}</A>
+          </>
+        ) : null}
+      </Caption>
+    ) : null;
+
+  if (!image) {
+    return (
+      <>
         <table {...plain} data-copy="skip" style={table}>
           <tbody>
             <tr>
               <td
                 style={text(16, colour.inkFaint, {
                   height: "80px",
-                  padding: "16px",
+                  padding: `${FIGURE_PAD}px`,
                   textAlign: "center",
                   fontStyle: "italic",
-                  backgroundColor: "#fafafa",
+                  backgroundColor: colour.frame,
                   border: "2px dashed #cccccc",
                   borderRadius: "6px",
                 })}
@@ -222,19 +224,38 @@ export function Figure({
             </tr>
           </tbody>
         </table>
-      )}
-      {caption || sourceLabel ? (
-        <Caption tinaField={captionField}>
-          {caption ? withFigurePrefix(caption) : null}
-          {sourceLabel ? (
-            <>
-              {caption ? " - " : null}
-              <A href={sourceUrl}>{sourceLabel}</A>
-            </>
-          ) : null}
-        </Caption>
-      ) : null}
-    </>
+        {captioned}
+      </>
+    );
+  }
+
+  return (
+    <table {...plain} style={table}>
+      <tbody>
+        <tr>
+          <td
+            {...({ bgcolor: colour.frame } as object)}
+            style={{ backgroundColor: colour.frame, padding: `${FIGURE_PAD}px`, borderRadius: "6px", verticalAlign: "top" }}
+          >
+            <table {...plain} style={{ ...table, maxWidth: `${FIGURE_WIDTH}px` }}>
+              <tbody>
+                <tr>
+                  <td style={{ padding: "8px 0" }}>
+                    <Img
+                      src={image}
+                      alt={caption ?? ""}
+                      width={FIGURE_WIDTH}
+                      style={{ width: "100%", maxWidth: `${FIGURE_WIDTH}px`, height: "auto" }}
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            {captioned}
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -440,7 +461,7 @@ export function Callout({ children, top = 6, tinaField }: Tina & { children: Rea
                   <td
                     {...({ bgcolor: colour.callBody } as object)}
                     data-tina-field={tinaField}
-                    style={text(13, colour.inkLabel, { backgroundColor: colour.callBody, padding: "6px 10px" })}
+                    style={text(16, colour.ink, { backgroundColor: colour.callBody, padding: "6px 10px" })}
                   >
                     <table {...plain}>
                       <tbody>
