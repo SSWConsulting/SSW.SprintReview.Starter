@@ -76,8 +76,8 @@ is a link.
 ### What an empty part does
 
 The page always shows a placeholder, so people can see what to fill in. The copied email leaves out
-every part with nothing in it, its heading and rule with it: a section with no items, a figure with no
-image, a retro column with no entries, a Details row with no value, the goals, the greeting. A note
+every part with nothing in it, its heading and rule with it: a section with no items (or only blank
+ones, such as a Sprint Backlog row with no title, ID or link), a figure with no image, a retro column with no entries, a Details row with no value, the goals, the greeting. A note
 beside the Copy for Email button lists what was left out, so it is never a surprise. A section you write
 yourself is always copied unless you say when it is empty (`CLAUDE.md` shows how).
 
@@ -119,7 +119,9 @@ script writes the new shapes, the nine statuses and the new sections are filled 
   (the building blocks are in `tina/collections/fields.ts`) and its renderer, under the same name, in
   `components/sprint/custom-sections.tsx`. Keeping them there leaves the rest of the starter
   untouched, so later starter changes copy straight across.
-- **Issue links** for a tracker other than GitHub are in `lib/refs.tsx`.
+- **Issue links** for a tracker other than GitHub are in `lib/refs.tsx`. A Sprint Backlog row with a link
+  and no ID shows the number from a GitHub, Azure DevOps link or the key from a Jira or Linear one
+  (`ABC-123`), and the word Link for anything else. Type the ID to show something different.
 
 ## Keeping the email right
 

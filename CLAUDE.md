@@ -87,13 +87,30 @@ built so the page and the email cannot drift apart:
   empty means for each template. A custom section is never empty unless
   `components/sprint/custom-sections.tsx` exports a test for it in `CUSTOM_EMPTY`. The copy reports what
   it left out beside the button.
+- A list of items is empty when no item says anything (`hasItems` in `lib/sections.ts`). Tina saves `{}`
+  for an item added and left blank, and a new review starts with snapshot cards that have labels and no
+  numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
+  The page keeps its placeholder in that case too.
+- A document's own Sprint Details or References section replaces the fixed block of that name only once
+  it has content. A blank one is left off the page and the fixed block shows, so the SSW rule and Project
+  Portal links stay in the email.
+- The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
+  `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
+  dropped part ahead of it carries that gap on the page and takes it away when it goes.
+- A figure with an image sits in the template's grey frame (`colour.frame`, 16px padding, 6px radius)
+  with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
+- The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.
 - `lib/copy-for-email.ts` strips editing hooks, leaves out the empty parts, freezes column widths,
   redraws the masthead text and embeds images. It reads two things off the page: column widths, and the
-  box of each `[data-raster]` span. It never reads styles, so do not add style fix-ups there. Fix the
-  primitive instead.
+  box of each `[data-raster]` span. Both are read with the sheet at its full 900px (`atEmailWidth`),
+  whatever the window width, so a narrow window or a zoomed page cannot bake a wrapped title into the
+  email. It never reads styles, so do not add style fix-ups there. Fix the primitive instead.
+- An image is embedded as a data URI. A logo on the band, and any SVG, is redrawn as a PNG; one from
+  another origin is fetched first, because drawing it directly taints the canvas. A URL that is not an
+  image, or that answers with an error, stays linked.
 
 ## Check the email after every change
 
@@ -151,6 +168,8 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.
 - Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
+- Narrow window: copy a review with the window 700px wide and again at 1100px. The two copies must be
+  identical (compare a hash of the HTML), and the title picture one line, 658px by 38px.
 
 The check proves the copied HTML renders like the page in Chrome. It cannot see what Outlook's paste
 filter strips, and the guard only knows the drops found so far. So when a change uses a style property
@@ -165,8 +184,8 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 
 - `opacity` on the unavailable team avatar. Fallback: a full-opacity avatar, with the strike and red
   text carrying the state.
-- `border-radius` on the avatar, the cards and the card table. Desktop Word shows square corners, which
-  is accepted.
+- `border-radius` on the avatar, the cards, the figure frame and the card table. Desktop Word shows
+  square corners, which is accepted.
 - `overflow: hidden` on the card table.
 - `border-left` and `border-top` on a cell or a nested table (goal cards, quote, team cards).
 - `text-decoration: line-through` on the unavailable name and handle.
