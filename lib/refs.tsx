@@ -45,3 +45,26 @@ export function linkify(text: string, githubOwner?: string | null) {
 
   return parts;
 }
+
+// Jira and Linear style keys: ABC-123.
+const TRACKER_KEY = /\b[A-Z][A-Z0-9]+-\d+\b/;
+
+/** What the backlog ID column shows: a typed ID, else one read from the link, else the word Link. Never the whole URL. */
+export function itemId(item: { id?: string | null; url?: string | null }) {
+  if (item.id?.trim()) return item.id.trim();
+  const url = item.url?.trim();
+  if (!url) return null;
+  const github = url.match(/github\.com\/[^/]+\/([^/]+)\/(?:issues|pull)\/(\d+)/);
+  if (github) return `${github[1].replace(/^SSW\./, "")}#${github[2]}`;
+  const segments = url
+    .split(/[?#]/)[0]
+    .replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")
+    .split("/")
+    .filter(Boolean);
+  // A number after "projects" or "views" is a GitHub Projects board or view, not an item.
+  const numeric = [...segments]
+    .reverse()
+    .find((segment, index, reversed) => /^\d+$/.test(segment) && !/^(projects|views)$/i.test(reversed[index + 1] ?? ""));
+  if (numeric) return `#${numeric}`;
+  return segments.join("/").match(TRACKER_KEY)?.[0] ?? "Link";
+}

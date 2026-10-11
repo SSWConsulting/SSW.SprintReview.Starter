@@ -1,9 +1,11 @@
 {
-  "teamName": "Acme Platform",
-  "logo": "",
-  "logoWidth": 160,
-  "boardLabel": "Sprint board",
-  "boardUrl": "https://github.com/orgs/your-org/projects/1",
-  "githubOwner": "your-org",
-  "signature": "Alex Morgan\nScrum Master, Acme Platform\nalex.morgan@example.com"
+  "teamName": "SSW.ExampleApp",
+  "logo": "/uploads/brand/ssw-logo-darkmode.png",
+  "logoWidth": 80,
+  "boardHeading": "Project Portal",
+  "boardLabel": "SSWConsulting / ExampleApp Product Backlog",
+  "boardUrl": "https://github.com/orgs/SSWConsulting/projects/1",
+  "recordingHeading": "Summary Recording",
+  "githubOwner": "SSWConsulting",
+  "signature": "Alex Morgan\nScrum Master, SSW.ExampleApp\nalex.morgan@example.com"
 }

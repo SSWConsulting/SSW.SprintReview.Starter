@@ -1,15 +1,19 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Figure, Grid, H2, H3, List, Note, P, Pending, Pill, Section, Tag, Td } from "../email/primitives";
+import { A, Badge, Block, Callout, Chip, Figure, Grid, H2, H3, List, Note, P, Pending, Section, Td } from "../email/primitives";
 import { caps, colour, label } from "../email/theme";
-import { linkify } from "../../lib/refs";
-import { backlogPoints, templateOf } from "../../lib/sections";
-import { CUSTOM_RENDERERS } from "./custom-sections";
+import { itemId, linkify } from "../../lib/refs";
+import { hasItems, templateOf } from "../../lib/sections";
+import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
+import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
+import { statusBadge } from "./status";
 import {
   field,
   formatNumber,
+  present,
   signed,
+  spaced,
   type Maybe,
   type SectionBlock,
   type SectionRenderer,
@@ -19,13 +23,17 @@ import {
 type BacklogItem = {
   title?: Maybe<string>;
   url?: Maybe<string>;
+  id?: Maybe<string>;
   assignees?: Maybe<string>;
   estimate?: Maybe<number>;
   status?: Maybe<string>;
   bonus?: Maybe<boolean>;
+  movedTo?: Maybe<number>;
+  origin?: Maybe<string>;
   bold?: Maybe<boolean>;
 };
 type FigureItem = {
+  title?: Maybe<string>;
   image?: Maybe<string>;
   caption?: Maybe<string>;
   sourceLabel?: Maybe<string>;
@@ -43,57 +51,164 @@ type Progress = {
   previousPercent?: Maybe<number>;
 };
 
-const Backlog: SectionRenderer = ({ section, kind }) => {
-  const items: Maybe<BacklogItem>[] = section.items ?? [];
+const sumPoints = (items: BacklogItem[]) => items.reduce((total, item) => total + (item.estimate ?? 0), 0);
+const points = (items: BacklogItem[]) => `${formatNumber(sumPoints(items))} pts`;
+
+const Backlog: SectionRenderer = ({ section, kind, githubOwner, sprintNumber }) => {
+  const items = (section.items ?? []).filter((item): item is BacklogItem => !!item);
+  const review = kind === "review";
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the backlog items</Pending>;
+
+  const stats: React.ReactNode[] = [];
+  if (review) {
+    const done = items.filter((item) => item.status === "done");
+    // An item moved to a later Sprint is counted there, not as still in progress.
+    const inProgress = items.filter((item) => item.status === "inProgress" && item.movedTo == null);
+    const moved = items.filter((item) => item.movedTo != null);
+    const targets = [...new Set(moved.map((item) => item.movedTo as number))].sort((a, b) => a - b);
+    const bonus = items.filter((item) => item.bonus).length;
+    stats.push(`${done.length} completed (${points(done)})`);
+    if (inProgress.length) stats.push(`${inProgress.length} in progress (${points(inProgress)})`);
+    targets.forEach((target) => {
+      const group = moved.filter((item) => item.movedTo === target);
+      stats.push(`${group.length} moved to Sprint ${target} (${points(group)})`);
+    });
+    if (bonus) stats.push(`${bonus} bonus`);
+  } else {
+    const carried = items.filter((item) => item.origin === "carryOver").length;
+    const added = items.filter((item) => item.origin === "new").length;
+    stats.push(`${items.length} items${carried + added ? ` (${carried} carry-over + ${added} new)` : ""}`);
+    stats.push(<strong key="total">Total committed: {points(items)}</strong>);
+  }
+  if (section.netChange?.trim()) {
+    stats.push(
+      <span key="net" data-tina-field={field(section, "netChange")}>
+        Net change: {linkify(section.netChange, githubOwner)}
+      </span>
+    );
+  }
+
   return (
     <>
-      <Note top={0}>
-        {kind === "review"
-          ? `${backlogPoints(items, "done")} of ${backlogPoints(items)} points closed across ${items.length} items.`
-          : `${items.length} items, ${backlogPoints(items)} points forecast.`}
-      </Note>
-      <Grid head={[{ label: "Title" }, { label: "Assignees" }, { label: "Estimate", num: true }, { label: "Status", indent: true }]}>
-        {items.map((item, index) => (
-          <tr key={index}>
-            <Td tinaField={field(item, "title")}>
-              <A href={item?.url} bold={item?.bold}>
-                {item?.title}
-              </A>
-              {item?.bonus ? <Tag>Bonus</Tag> : null}
-            </Td>
-            <Td tinaField={field(item, "assignees")} style={{ color: colour.inkSoft, fontSize: "13.9px" }}>
-              {item?.assignees}
-            </Td>
-            <Td num tinaField={field(item, "estimate")}>
-              {item?.estimate}
-            </Td>
-            <Td tinaField={field(item, "status")} style={{ paddingLeft: "12px" }}>
-              <Pill status={item?.status} />
-            </Td>
-          </tr>
-        ))}
+      {review ? (
+        <Note top={0} bottom={12} size={16} italic>
+          Items assigned to Sprint {sprintNumber} on the project board (single source of truth). <strong>Bold</strong> items were
+          discussed during the review.
+        </Note>
+      ) : null}
+      <Grid
+        head={[
+          { label: "ID" },
+          { label: "Title" },
+          { label: "Assignee" },
+          ...(review ? [{ label: "Status" }] : []),
+          { label: "Effort" },
+        ]}
+      >
+        {items.map((item, index) => {
+          const id = itemId(item);
+          const badge = statusBadge(item.status);
+          return (
+            <tr key={index}>
+              <Td tinaField={field(item, item.url ? "url" : "id")} style={{ whiteSpace: "nowrap" }}>
+                {id ? item.url ? <A href={item.url}>{id}</A> : id : null}
+              </Td>
+              <Td tinaField={field(item, "title")}>
+                {item.bold ? <strong>{item.title}</strong> : item.title}
+                {review && item.bonus ? (
+                  <Chip kind="bonus" tinaField={field(item, "bonus")}>
+                    Bonus
+                  </Chip>
+                ) : null}
+                {review && item.movedTo != null ? (
+                  <Chip kind="movedTo" tinaField={field(item, "movedTo")}>
+                    {`Moved to S${item.movedTo}`}
+                  </Chip>
+                ) : null}
+                {!review && item.origin === "carryOver" ? (
+                  <Chip kind="carryOver" tinaField={field(item, "origin")}>
+                    Carry over
+                  </Chip>
+                ) : null}
+                {!review && item.origin === "new" ? (
+                  <Chip kind="new" tinaField={field(item, "origin")}>
+                    New
+                  </Chip>
+                ) : null}
+              </Td>
+              <Td tinaField={field(item, "assignees")}>
+                {item.assignees?.trim() ? item.assignees : <span style={{ color: colour.inkFaint }}>-</span>}
+              </Td>
+              {review ? (
+                <Td tinaField={field(item, "status")}>
+                  <Badge badge={badge} label={badge.label} />
+                </Td>
+              ) : null}
+              <Td tinaField={field(item, "estimate")} style={{ whiteSpace: "nowrap" }}>
+                {item.estimate != null ? `${formatNumber(item.estimate)} pts` : null}
+              </Td>
+            </tr>
+          );
+        })}
       </Grid>
-      {section.note ? <Note tinaField={field(section, "note")}>{section.note}</Note> : null}
+      <Note>
+        {stats.map((stat, index) => (
+          <React.Fragment key={index}>
+            {index > 0 ? " \u00b7 " : null}
+            {stat}
+          </React.Fragment>
+        ))}
+      </Note>
+      {section.note?.trim() ? (
+        <Note top={8} size={13} tinaField={field(section, "note")}>
+          {linkify(section.note, githubOwner)}
+        </Note>
+      ) : null}
+      {!review && section.fromCall?.trim() ? (
+        <Callout top={12} tinaField={field(section, "fromCall")}>
+          {linkify(section.fromCall, githubOwner)}
+        </Callout>
+      ) : null}
     </>
   );
 };
 
 const Figures: SectionRenderer = ({ section }) => {
   const items: Maybe<FigureItem>[] = section.items ?? [];
-  if (!items.length) return <Figure top={0} tinaField={field(section, "items")} />;
+  const heading = section.heading || "Figure";
+  if (!items.length) {
+    return (
+      <Block tinaField={field(section, "items")}>
+        <Figure pending={`Paste screenshot of ${heading} in the editor`} />
+      </Block>
+    );
+  }
+  const gaps = spaced(items.map((item) => !item?.image));
   return (
     <>
       {items.map((item, index) => (
-        <Figure
+        <Block
           key={index}
-          top={index === 0 ? 0 : 20}
-          image={item?.image}
-          caption={item?.caption}
-          sourceLabel={item?.sourceLabel}
-          sourceUrl={item?.sourceUrl}
-          pending={item?.placeholder || undefined}
+          top={gaps[index].top}
+          bottom={gaps[index].bottom}
           tinaField={field(item)}
-        />
+          copy={item?.image ? undefined : "empty"}
+          label={item?.title ? `${heading}: ${item.title}` : heading}
+        >
+          {item?.title ? (
+            <H3 top={0} tinaField={field(item, "title")}>
+              {item.title}
+            </H3>
+          ) : null}
+          <Figure
+            image={item?.image}
+            caption={item?.caption}
+            sourceLabel={item?.sourceLabel}
+            sourceUrl={item?.sourceUrl}
+            captionField={field(item, "caption")}
+            pending={item?.placeholder || (item?.title ? `Paste ${item.title} screenshot in the editor` : `Paste screenshot of ${heading} in the editor`)}
+          />
+        </Block>
       ))}
     </>
   );
@@ -101,6 +216,7 @@ const Figures: SectionRenderer = ({ section }) => {
 
 const Deployments: SectionRenderer = ({ section }) => {
   const items: Maybe<Deployment>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the products</Pending>;
   return (
     <Grid top={0}>
       {items.map((deployment, index) => {
@@ -113,15 +229,15 @@ const Deployments: SectionRenderer = ({ section }) => {
               style={{
                 width: "48px",
                 fontSize: "24px",
-                fontWeight: 620,
-                letterSpacing: "-0.03em",
+                fontWeight: 700,
+                letterSpacing: "-1px",
                 lineHeight: 1.2,
                 color: shipped ? colour.doneText : colour.inkFaint,
               }}
             >
               {deployment?.count ?? 0}
             </Td>
-            <Td tinaField={field(deployment, "product")} style={{ fontWeight: 560, paddingLeft: "12px" }}>
+            <Td tinaField={field(deployment, "product")} style={{ fontWeight: 600, paddingLeft: "12px" }}>
               {deployment?.product}
             </Td>
             <Td tinaField={field(deployment, "versions")} style={{ color: colour.inkSoft, fontSize: "14px" }}>
@@ -136,6 +252,7 @@ const Deployments: SectionRenderer = ({ section }) => {
 
 const Metrics: SectionRenderer = ({ section }) => {
   const items: Maybe<Metric>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the metrics</Pending>;
   return (
     <>
       <Grid
@@ -195,6 +312,7 @@ function ProgressBar({ percent }: { percent: number }) {
 
 const ProgressSection: SectionRenderer = ({ section }) => {
   const items: Maybe<Progress>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the epics</Pending>;
   const groups = items.reduce<Record<string, Maybe<Progress>[]>>((byGroup, item) => {
     const key = item?.group ?? "";
     byGroup[key] = [...(byGroup[key] ?? []), item];
@@ -254,18 +372,18 @@ const ProgressSection: SectionRenderer = ({ section }) => {
 };
 
 const ListSection: SectionRenderer = ({ section, githubOwner }) => {
-  const items = section.entries ?? [];
-  if (!items.length) {
+  const entries = present(section.entries);
+  if (!entries.length) {
     return (
-      <div data-tina-field={field(section, "entries")}>
-        <Pending>{section.placeholder || "Nothing added yet"}</Pending>
-      </div>
+      <Pending size={14} tinaField={field(section, "entries")}>
+        {section.placeholder || "Click here to add items..."}
+      </Pending>
     );
   }
   return (
     <List
-      items={items.map((item) => linkify(item ?? "", githubOwner))}
-      itemField={(index) => tinaField(section as any, "entries", index)}
+      items={entries.map((entry) => linkify(entry.text, githubOwner))}
+      itemField={(item) => tinaField(section as any, "entries", entries[item].index)}
     />
   );
 };
@@ -273,11 +391,7 @@ const ListSection: SectionRenderer = ({ section, githubOwner }) => {
 const TextSection: SectionRenderer = ({ section, githubOwner }) => {
   const paragraphs = (section.body ?? "").split(/\n\s*\n/).filter((paragraph) => paragraph.trim());
   if (!paragraphs.length) {
-    return (
-      <div data-tina-field={field(section, "body")}>
-        <Pending>{section.placeholder || "Nothing added yet"}</Pending>
-      </div>
-    );
+    return <Pending tinaField={field(section, "body")}>{section.placeholder || "Nothing added yet"}</Pending>;
   }
   return (
     <div data-tina-field={field(section, "body")}>
@@ -299,6 +413,10 @@ const TextSection: SectionRenderer = ({ section, githubOwner }) => {
 const RENDERERS: Record<string, SectionRenderer> = {
   backlog: Backlog,
   figures: Figures,
+  velocity: Velocity,
+  aiTools: AiTools,
+  cards: Cards,
+  team: Team,
   deployments: Deployments,
   metrics: Metrics,
   progress: ProgressSection,
@@ -307,8 +425,30 @@ const RENDERERS: Record<string, SectionRenderer> = {
   ...CUSTOM_RENDERERS,
 };
 
-const rendererFor = (section: SectionBlock) =>
-  Object.entries(RENDERERS).find(([name]) => name.toLowerCase() === templateOf(section))?.[1];
+const keyed = <T,>(table: Record<string, T>, section: SectionBlock) =>
+  Object.entries(table).find(([name]) => name.toLowerCase() === templateOf(section))?.[1];
+
+const rendererFor = (section: SectionBlock) => keyed(RENDERERS, section);
+
+const noItems = (section: SectionBlock) => !hasItems(section);
+
+// A section with nothing in it keeps its placeholder on the page and is left out of the copied email.
+// A custom section is never left out unless custom-sections.tsx says so in CUSTOM_EMPTY.
+const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
+  backlog: noItems,
+  deployments: noItems,
+  metrics: noItems,
+  progress: noItems,
+  velocity: noItems,
+  aiTools: noItems,
+  cards: noItems,
+  team: noItems,
+  figures: (section) => !(section.items ?? []).some((item) => item?.image),
+  list: (section) => !present(section.entries).length,
+  text: (section) => !(section.body ?? "").trim(),
+};
+
+export const isEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;
 
 type Group = { main: SectionBlock; subsections: SectionBlock[] };
 
@@ -327,29 +467,54 @@ export function Sections({
   sections,
   kind,
   githubOwner,
+  sprintNumber,
 }: {
   sections?: Maybe<Maybe<SectionBlock>[]>;
   kind: SprintKind;
   githubOwner?: string | null;
+  sprintNumber?: number | null;
 }) {
   const body = (section: SectionBlock) => {
     const Renderer = rendererFor(section)!;
-    return <Renderer section={section} kind={kind} githubOwner={githubOwner} />;
+    return <Renderer section={section} kind={kind} githubOwner={githubOwner} sprintNumber={sprintNumber} />;
   };
   return (
     <>
-      {grouped(sections).map(({ main, subsections }, index) => (
-        <Section key={index} tinaField={field(main)}>
-          {main.heading ? <H2 tinaField={field(main, "heading")}>{main.heading}</H2> : null}
-          {body(main)}
-          {subsections.map((sub, subIndex) => (
-            <div key={subIndex} data-tina-field={field(sub)}>
-              {sub.heading ? <H3 tinaField={field(sub, "heading")}>{sub.heading}</H3> : null}
-              {body(sub)}
-            </div>
-          ))}
-        </Section>
-      ))}
+      {grouped(sections).map(({ main, subsections }, index) => {
+        const mainEmpty = isEmpty(main);
+        const subEmpty = subsections.map(isEmpty);
+        const allEmpty = mainEmpty && subEmpty.every(Boolean);
+        const name = main.heading || "A section";
+        const gaps = spaced([mainEmpty, ...subEmpty]);
+        return (
+          <Section key={index} tinaField={field(main)} empty={allEmpty} label={name}>
+            {main.heading ? <H2 tinaField={field(main, "heading")}>{main.heading}</H2> : null}
+            {mainEmpty && !allEmpty ? (
+              <div data-copy="empty" data-empty-label={name} style={{ paddingBottom: `${gaps[0].bottom}px` }}>
+                {body(main)}
+              </div>
+            ) : (
+              body(main)
+            )}
+            {subsections.map((sub, subIndex) => (
+              <div
+                key={subIndex}
+                data-tina-field={field(sub)}
+                data-copy={subEmpty[subIndex] ? "empty" : undefined}
+                data-empty-label={subEmpty[subIndex] ? sub.heading || name : undefined}
+                style={subEmpty[subIndex] ? { paddingBottom: `${gaps[subIndex + 1].bottom}px` } : undefined}
+              >
+                {sub.heading ? (
+                  <H3 top={gaps[subIndex + 1].top} tinaField={field(sub, "heading")}>
+                    {sub.heading}
+                  </H3>
+                ) : null}
+                {body(sub)}
+              </div>
+            ))}
+          </Section>
+        );
+      })}
     </>
   );
 }

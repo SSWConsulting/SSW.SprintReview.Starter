@@ -1,95 +1,155 @@
 {
   "number": 13,
-  "startDate": "2026-09-28T00:00:00.000Z",
-  "endDate": "2026-10-12T00:00:00.000Z",
-  "durationLabel": "2 weeks",
+  "startDate": "2026-09-29T00:00:00.000Z",
+  "endDate": "2026-10-05T00:00:00.000Z",
+  "workingDays": 4,
+  "publicHolidays": [
+    "Mon 5 Oct (Labour Day)"
+  ],
   "productOwner": "Sam Lee",
-  "recordingUrl": "https://example.com/recordings/sprint-12",
-  "recordingMinutes": 42,
   "attendees": [
-    "Sam",
-    "Alex",
-    "Priya",
-    "Jordan",
-    "Mei",
-    "Tom"
+    "Sam Lee",
+    "Priya Nair",
+    "Jordan Blake",
+    "Mei Tanaka",
+    "Tom Reyes"
   ],
   "email": {
     "subject": "",
     "to": "sam.lee@example.com",
     "cc": "product-team@example.com; stakeholders@example.com"
   },
+  "capacity": "~25 pts (4 working days x 7 pts/day avg, minus 10% buffer)",
+  "reviewDate": "2026-10-06T00:00:00.000Z",
   "goals": [
     {
+      "status": "suggested",
+      "title": "Billing queue",
       "text": "Move the nightly billing jobs onto the new queue (api#58)"
     },
     {
-      "text": "Customers can invite a teammate to their account (web#115)"
+      "text": "Customers can invite a teammate to their account (web#115)",
+      "fromCall": "Sam asked for roles to be a follow-up, so Sprint 13 covers send and accept only."
+    },
+    {
+      "text": "Edge caching is live for the marketing site (web#119)"
     }
   ],
-  "scopeNote": "The team will do its best to deliver this scope to the Definition of Done by the end of the Sprint. It is a forecast, not a commitment.",
+  "scopeNote": "",
   "sections": [
     {
-      "heading": "Forecast Backlog",
+      "heading": "The Team",
+      "items": [
+        {
+          "name": "Priya Nair",
+          "handle": "example-priya",
+          "avatar": "/uploads/sprint-13/avatars/priya.svg",
+          "availability": "4 days"
+        },
+        {
+          "name": "Jordan Blake",
+          "handle": "example-jordan",
+          "avatar": "/uploads/sprint-13/avatars/jordan.svg",
+          "availability": "4 days"
+        },
+        {
+          "name": "Mei Tanaka",
+          "handle": "example-mei",
+          "avatar": "/uploads/sprint-13/avatars/mei.svg",
+          "unavailable": true,
+          "reason": "Annual leave"
+        },
+        {
+          "name": "Tom Reyes",
+          "handle": "example-tom",
+          "avatar": "/uploads/sprint-13/avatars/tom.svg",
+          "availability": "4 days"
+        },
+        {
+          "name": "Alex Morgan",
+          "handle": "example-alex",
+          "avatar": "/uploads/sprint-13/avatars/alex.svg",
+          "availability": "2 days (part-time)"
+        }
+      ],
+      "_template": "team"
+    },
+    {
+      "heading": "Sprint Backlog",
       "items": [
         {
           "title": "Move nightly billing jobs to the new queue",
-          "url": "https://github.com/your-org/api/issues/58",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApi/issues/58",
           "assignees": "Tom",
           "estimate": 8,
+          "status": "blocked",
+          "origin": "carryOver",
+          "bold": true
+        },
+        {
+          "title": "Audit log export as CSV",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApi/issues/63",
+          "assignees": "Mei",
+          "estimate": 3,
           "status": "inProgress",
-          "bold": true
-        },
-        {
-          "title": "Invite a teammate - send and accept",
-          "url": "https://github.com/your-org/web/issues/115",
-          "assignees": "Priya, Jordan",
-          "estimate": 8,
-          "status": "backlog",
-          "bold": true
-        },
-        {
-          "title": "Invite a teammate - roles",
-          "url": "https://github.com/your-org/web/issues/116",
-          "assignees": "Priya",
-          "estimate": 5,
-          "status": "backlog",
-          "bold": false
+          "origin": "carryOver"
         },
         {
           "title": "Upgrade to the latest framework major",
-          "url": "https://github.com/your-org/web/issues/88",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/88",
           "assignees": "Alex",
-          "estimate": 5,
+          "estimate": 1,
           "status": "inReview",
-          "bold": false
+          "origin": "carryOver"
+        },
+        {
+          "title": "SSO login for partner accounts",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/91",
+          "assignees": "Jordan",
+          "estimate": 3,
+          "status": "blocked",
+          "origin": "carryOver"
+        },
+        {
+          "title": "Invite a teammate: send and accept",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/115",
+          "assignees": "Priya",
+          "estimate": 5,
+          "status": "backlog",
+          "origin": "new",
+          "bold": true
         },
         {
           "title": "Edge caching for the marketing site",
-          "url": "https://github.com/your-org/web/issues/119",
-          "assignees": "Mei",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/119",
+          "assignees": "Mei, Tom",
           "estimate": 5,
-          "status": "backlog",
-          "bold": false
-        },
-        {
-          "title": "Support - triage the shared inbox",
-          "url": "https://github.com/your-org/ops/issues/13",
-          "assignees": "Alex",
-          "estimate": 5,
-          "status": "backlog",
-          "bold": false
+          "status": "ready",
+          "origin": "new"
         }
       ],
+      "netChange": "+4 (backlog growing: 18 created, 14 closed)",
+      "fromCall": "Tom will confirm the vendor's new rate limit on Monday; if it is not raised, the billing queue moves to Sprint 14.",
       "note": "",
       "_template": "backlog"
     },
     {
-      "heading": "Risks",
-      "entries": [
-        "The vendor's rate limit may still block the billing queue (api#58)"
+      "heading": "AI Stats",
+      "items": [
+        {
+          "image": "/uploads/sprint-12/claude-stats.svg",
+          "title": "Claude Stats",
+          "caption": "Claude Code usage, Sprint 12",
+          "placeholder": "Paste Claude Stats screenshot in the editor"
+        },
+        {
+          "image": "/uploads/sprint-12/copilot-stats.svg",
+          "title": "Copilot Stats",
+          "caption": "Copilot usage, Sprint 12",
+          "placeholder": "Paste Copilot Stats screenshot in the editor"
+        }
       ],
-      "_template": "list"
+      "_template": "figures"
     }
   ]
 }
