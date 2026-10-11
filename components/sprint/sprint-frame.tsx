@@ -179,7 +179,7 @@ const cleanHtml = (html: string) => {
   return doc.body.innerHTML;
 };
 
-/** Rendered only in the copied email, below the sheet's last section. */
+/** Rendered only in the copied email, below the card. */
 export function Signature({ signature }: { signature?: string | null }) {
   const html = signature?.trim().startsWith("<") ? signature : null;
   const holder = useRef<HTMLDivElement>(null);
