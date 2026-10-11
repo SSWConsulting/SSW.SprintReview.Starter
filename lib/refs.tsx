@@ -45,3 +45,18 @@ export function linkify(text: string, githubOwner?: string | null) {
 
   return parts;
 }
+
+/** What the backlog ID column shows: a typed ID, else one read from the link, else nothing. */
+export function itemId(item: { id?: string | null; url?: string | null }) {
+  if (item.id?.trim()) return item.id.trim();
+  const url = item.url?.trim();
+  if (!url) return null;
+  const github = url.match(/github\.com\/[^/]+\/([^/]+)\/(?:issues|pull)\/(\d+)/);
+  if (github) return `${github[1].replace(/^SSW\./, "")}#${github[2]}`;
+  const numeric = url
+    .split(/[?#]/)[0]
+    .split("/")
+    .reverse()
+    .find((segment) => /^\d+$/.test(segment));
+  return numeric ? `#${numeric}` : url;
+}
