@@ -20,6 +20,7 @@ export const placeholder = (description: string): TinaField => ({
 
 export const figureFields: TinaField[] = [
   { type: "image", name: "image", label: "Figure" },
+  { type: "string", name: "title", label: "Title", description: "A small heading above the figure, for example Claude Stats" },
   { type: "string", name: "caption", label: "Caption", ui: textarea },
   { type: "string", name: "sourceLabel", label: "Source" },
   { type: "string", name: "sourceUrl", label: "Source link" },

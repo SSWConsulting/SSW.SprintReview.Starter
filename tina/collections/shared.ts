@@ -3,18 +3,37 @@ import { customSectionTemplates } from "./custom-sections";
 import { figureFields, heading, placeholder, sectionLabel, subsection, textarea } from "./fields";
 
 export const STATUSES = [
-  { value: "done", label: "✅ Done" },
-  { value: "inReview", label: "👀 In review" },
-  { value: "inProgress", label: "🏗 In progress" },
-  { value: "blocked", label: "🚧 Blocked" },
-  { value: "backlog", label: "📋 Backlog - Not Ready" },
-  { value: "wontDo", label: "❌ Won't do" },
+  { value: "done", label: "Done" },
+  { value: "pendingRelease", label: "Pending Release" },
+  { value: "inReview", label: "In Review" },
+  { value: "inProgress", label: "In Progress" },
+  { value: "blocked", label: "Blocked" },
+  { value: "ready", label: "Ready" },
+  { value: "backlog", label: "Backlog" },
+  { value: "needsTriage", label: "Needs Triage" },
+  { value: "wontDo", label: "Won't Do" },
 ];
 
-// A goal can also be missed outright, which no backlog item ever is.
-export const GOAL_STATUSES = [...STATUSES, { value: "missed", label: "❌ Missed" }];
+// What a Sprint goal ended as. Blank reads as suggested.
+export const GOAL_STATUSES = [
+  { value: "suggested", label: "Suggested" },
+  { value: "done", label: "Done" },
+  { value: "partial", label: "Partial" },
+  { value: "missed", label: "Missed" },
+];
 
-const backlogTemplate = ({ bonus }: { bonus: boolean }): Template => ({
+export const LIMITS = [
+  { value: "never", label: "✅ Never" },
+  { value: "sometimes", label: "⚠️ Sometimes" },
+  { value: "often", label: "❌ Often" },
+];
+
+export const ORIGINS = [
+  { value: "carryOver", label: "Carry over" },
+  { value: "new", label: "New" },
+];
+
+const backlogTemplate = ({ kind }: { kind: "review" | "forecast" }): Template => ({
   name: "backlog",
   label: "Backlog",
   ui: { defaultItem: { heading: "Sprint Backlog" } },
@@ -27,14 +46,42 @@ const backlogTemplate = ({ bonus }: { bonus: boolean }): Template => ({
       fields: [
         { type: "string", name: "title", label: "Title" },
         { type: "string", name: "url", label: "Link" },
-        { type: "string", name: "assignees", label: "Assignees" },
-        { type: "number", name: "estimate", label: "Estimate" },
+        {
+          type: "string",
+          name: "id",
+          label: "ID",
+          description: "Shown in the ID column. Left blank, it is read from the link",
+        },
+        { type: "string", name: "assignees", label: "Assignee" },
+        { type: "number", name: "estimate", label: "Effort (points)" },
         { type: "string", name: "status", label: "Status", options: STATUSES },
-        ...(bonus ? [{ type: "boolean", name: "bonus", label: "Bonus (pulled in mid-Sprint)" } as TinaField] : []),
+        ...(kind === "review"
+          ? ([
+              { type: "boolean", name: "bonus", label: "Bonus (pulled in mid-Sprint)" },
+              { type: "number", name: "movedTo", label: "Moved to Sprint" },
+            ] as TinaField[])
+          : ([{ type: "string", name: "origin", label: "Carry over or new", options: ORIGINS }] as TinaField[])),
         { type: "boolean", name: "bold", label: "Bold (worth mentioning in the meeting)" },
       ],
       ui: { itemProps: (item) => ({ label: item?.title }) },
     },
+    {
+      type: "string",
+      name: "netChange",
+      label: "Net change",
+      description: "For example: +6 (backlog growing: 29 created, 23 closed)",
+    },
+    ...(kind === "forecast"
+      ? ([
+          {
+            type: "string",
+            name: "fromCall",
+            label: "From the call",
+            description: "A yellow FROM CALL note under the table",
+            ui: textarea,
+          },
+        ] as TinaField[])
+      : []),
     { type: "string", name: "note", label: "Note", ui: textarea },
   ],
 });
@@ -51,7 +98,112 @@ const sharedTemplates: Template[] = [
         label: "Figures",
         list: true,
         fields: figureFields,
-        ui: { itemProps: (item) => ({ label: item?.caption || item?.placeholder }) },
+        ui: { itemProps: (item) => ({ label: item?.title || item?.caption || item?.placeholder }) },
+      },
+    ],
+  },
+  {
+    name: "velocity",
+    label: "Recent Velocity",
+    ui: { defaultItem: { heading: "Recent Velocity" } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "Sprints (newest first)",
+        list: true,
+        fields: [
+          { type: "number", name: "sprint", label: "Sprint" },
+          { type: "number", name: "committed", label: "Originally committed (points)" },
+          { type: "number", name: "delivered", label: "Delivered (points)" },
+          { type: "number", name: "workingDays", label: "Working days" },
+          { type: "string", name: "workingNote", label: "Working days note", description: "For example: Easter" },
+          { type: "boolean", name: "isCurrent", label: "Current Sprint (highlighted row)" },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.sprint != null ? `Sprint ${item.sprint}` : "Sprint" }) },
+      },
+      {
+        type: "number",
+        name: "averageVelocity",
+        label: "Average velocity (points per Sprint)",
+        description: "Left blank, it is worked out from the past Sprints",
+      },
+      {
+        type: "number",
+        name: "pointsPerDay",
+        label: "Points per working day",
+        description: "Left blank, it is worked out from the past Sprints",
+      },
+    ],
+  },
+  {
+    name: "aiTools",
+    label: "AI Tool Usage",
+    ui: { defaultItem: { heading: "AI Tool Usage" } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "Team members",
+        list: true,
+        fields: [
+          { type: "string", name: "member", label: "Team member" },
+          { type: "string", name: "tools", label: "AI tools" },
+          { type: "string", name: "limits", label: "Hitting limits", options: LIMITS },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.member }) },
+      },
+      {
+        type: "string",
+        name: "caption",
+        label: "Caption",
+        description: "What the table shows. The email adds the Table: prefix",
+        ui: textarea,
+      },
+    ],
+  },
+  {
+    name: "cards",
+    label: "Cards (project snapshot numbers)",
+    ui: { defaultItem: { heading: "Overall Project Snapshot" } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "Cards",
+        list: true,
+        fields: [
+          { type: "string", name: "value", label: "Number" },
+          { type: "string", name: "label", label: "Label" },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.label }) },
+      },
+    ],
+  },
+  {
+    name: "team",
+    label: "The Team (cards with availability)",
+    ui: { defaultItem: { heading: "The Team" } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "Team members",
+        list: true,
+        fields: [
+          { type: "string", name: "name", label: "Name" },
+          { type: "string", name: "handle", label: "GitHub handle", description: "Without the @" },
+          {
+            type: "image",
+            name: "avatar",
+            label: "Avatar",
+            description: "Left blank, the GitHub picture for the handle is used",
+          },
+          { type: "string", name: "availability", label: "Availability", description: "For example: 4 days" },
+          { type: "boolean", name: "unavailable", label: "Unavailable this Sprint" },
+          { type: "string", name: "reason", label: "Reason", description: "For example: Annual leave" },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.name }) },
       },
     ],
   },
@@ -162,25 +314,49 @@ const withCommonFields = (template: Template): Template => ({
   fields: [heading, subsection, ...template.fields],
 });
 
-/** The sections a team adds, removes and reorders between the goals and the end of the page. */
-export const sectionsField = ({ bonus }: { bonus: boolean }): TinaField => ({
+/** The sections a team adds, removes and reorders between the Sprint Details and the Retrospective. */
+export const sectionsField = ({ kind }: { kind: "review" | "forecast" }): TinaField => ({
   type: "object",
   name: "sections",
   label: "Sections",
   list: true,
-  templates: [backlogTemplate({ bonus }), ...sharedTemplates, ...customSectionTemplates].map(withCommonFields),
+  templates: [backlogTemplate({ kind }), ...sharedTemplates, ...customSectionTemplates].map(withCommonFields),
 });
 
 // Fields every sprint document carries, in the order the editor shows them.
 export const sprintFields: TinaField[] = [
   { type: "number", name: "number", label: "Sprint number", required: true },
   { type: "datetime", name: "startDate", label: "Sprint start" },
-  { type: "datetime", name: "endDate", label: "Sprint end" },
-  { type: "string", name: "durationLabel", label: "Duration", description: "For example: 2 weeks" },
+  {
+    type: "datetime",
+    name: "endDate",
+    label: "Sprint end",
+    description: "The last day of the Sprint, so a Sprint of 15 to 21 September ends on the 21st",
+  },
+  { type: "number", name: "workingDays", label: "Working days", description: "Shown in Sprint Details beside the calendar days" },
+  { type: "string", name: "publicHolidays", label: "Public holidays", list: true, description: "For example: Mon 5 Oct (Labour Day)" },
+  {
+    type: "string",
+    name: "durationLabel",
+    label: "Duration note (used when working days are blank)",
+    description: "For example: 1 week",
+  },
   { type: "string", name: "productOwner", label: "Product Owner" },
   { type: "string", name: "recordingUrl", label: "Meeting recording" },
   { type: "number", name: "recordingMinutes", label: "Recording length (minutes)" },
   { type: "string", name: "attendees", label: "Attendees", list: true },
+  {
+    type: "object",
+    name: "references",
+    label: "More references",
+    description: "Added to the References list after the SSW rule and the Project Portal",
+    list: true,
+    fields: [
+      { type: "string", name: "label", label: "Label" },
+      { type: "string", name: "url", label: "Link" },
+    ],
+    ui: { itemProps: (item) => ({ label: item?.label }) },
+  },
   {
     type: "object",
     name: "email",
