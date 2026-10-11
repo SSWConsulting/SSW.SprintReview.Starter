@@ -27,14 +27,37 @@ const rasterise = (image: HTMLImageElement, width: number, height: number, backg
   return canvas.toDataURL("image/png");
 };
 
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Could not load ${src}`));
+    image.src = src;
+  });
+
 const toDataUri = async (image: HTMLImageElement, width: number, height: number) => {
   const background = image.dataset.rasterBg;
-  if (background || /\.svg(\?|$)/i.test(image.src)) {
-    const png = rasterise(image, width, height, background);
-    if (png) return png;
+  const redraw = !!background || /\.svg(\?|$)/i.test(image.src);
+  if (redraw) {
+    try {
+      const png = rasterise(image, width, height, background);
+      if (png) return png;
+    } catch {
+      // Drawing another origin's image taints the canvas, so it cannot be read back. The fetched copy
+      // below is a blob of this origin, which can.
+    }
   }
   const response = await fetch(image.src);
-  return readAsDataUri(await response.blob());
+  const blob = await response.blob();
+  // An error page that allows CORS would otherwise be embedded as the picture.
+  if (!response.ok || !blob.type.startsWith("image/")) throw new Error(`${image.src} is not an image`);
+  if (!redraw) return readAsDataUri(blob);
+  const url = URL.createObjectURL(blob);
+  try {
+    return rasterise(await loadImage(url), width, height, background) ?? (await readAsDataUri(blob));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 };
 
 const whenLoaded = (image: HTMLImageElement) =>
@@ -50,9 +73,6 @@ const whenLoaded = (image: HTMLImageElement) =>
 // tables out in Word, which sizes unsized columns to their content and breaks words to squeeze them
 // (ESTIM / ATE). Writing the browser's widths onto every column makes Word draw the page's layout.
 const freezeColumnWidths = (source: HTMLElement, clone: HTMLElement) => {
-  // Measure at the email's own width, not however narrow the window happens to be.
-  const { maxWidth } = source.style;
-  source.style.maxWidth = "none";
   const clonedTables = Array.from(clone.querySelectorAll("table"));
   Array.from(source.querySelectorAll("table")).forEach((table, index) => {
     // The widest row with no spanning cells defines the columns; single-cell layout rows have none.
@@ -72,7 +92,18 @@ const freezeColumnWidths = (source: HTMLElement, clone: HTMLElement) => {
       copy.style.boxSizing = "border-box";
     });
   });
-  source.style.maxWidth = maxWidth;
+};
+
+// NOTE: [12 Oct 2026] EK - The copy reads the page at the email's own 900px, however narrow the window.
+// The masthead title is redrawn from its measured box, so a squeezed one bakes a wrapped title into the email.
+const atEmailWidth = <T>(source: HTMLElement, read: () => T): T => {
+  const { maxWidth } = source.style;
+  source.style.maxWidth = "none";
+  try {
+    return read();
+  } finally {
+    source.style.maxWidth = maxWidth;
+  }
 };
 
 // Parts the email leaves out: page-only prompts, and sections or rows with nothing in them.
@@ -122,8 +153,12 @@ const drawText = (span: HTMLElement) => {
 
 export async function buildEmailHtml(source: HTMLElement) {
   const clone = source.cloneNode(true) as HTMLElement;
-  // Pairs tables by index, so nothing may be removed from the clone before it runs.
-  freezeColumnWidths(source, clone);
+  const originalText = Array.from(source.querySelectorAll<HTMLElement>("[data-raster]")).filter((span) => !inLeftOutPart(span));
+  const pictures = atEmailWidth(source, () => {
+    // Pairs tables by index, so nothing may be removed from the clone before it runs.
+    freezeColumnWidths(source, clone);
+    return originalText.map(drawText);
+  });
 
   // Outermost first: a part inside one already removed is gone with it and not reported.
   const left: string[] = [];
@@ -166,10 +201,8 @@ export async function buildEmailHtml(source: HTMLElement) {
     })
   );
 
-  const originalText = Array.from(source.querySelectorAll<HTMLElement>("[data-raster]")).filter((span) => !inLeftOutPart(span));
   const clonedText = Array.from(clone.querySelectorAll<HTMLElement>("[data-raster]"));
-  originalText.forEach((span, index) => {
-    const picture = drawText(span);
+  pictures.forEach((picture, index) => {
     if (!picture) return;
     const image = document.createElement("img");
     image.setAttribute("src", picture.src);
