@@ -12,3 +12,7 @@ export const backlogOf = (sections?: Maybe<Maybe<SectionBlock>[]>) =>
 
 export const backlogPoints = (items: Maybe<Estimated>[], status?: string) =>
   items.filter((item) => !status || item?.status === status).reduce((sum, item) => sum + (item?.estimate ?? 0), 0);
+
+/** Whether the document already has a section with this heading, so the fixed block of that name steps aside. */
+export const hasSection = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string) =>
+  (sections ?? []).some((section) => section?.heading?.trim().toLowerCase() === heading.toLowerCase());
