@@ -56,7 +56,7 @@ const points = (items: BacklogItem[]) => `${formatNumber(sumPoints(items))} pts`
 const Backlog: SectionRenderer = ({ section, kind, githubOwner, sprintNumber }) => {
   const items = (section.items ?? []).filter((item): item is BacklogItem => !!item);
   const review = kind === "review";
-  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the Sprint's backlog items</Pending>;
+  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the backlog items</Pending>;
 
   const stats: React.ReactNode[] = [];
   if (review) {

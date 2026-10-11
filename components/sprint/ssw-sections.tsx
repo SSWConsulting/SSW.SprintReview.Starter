@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { Img } from "react-email";
 import { Caption, Grid, Note, Pending, Td } from "../email/primitives";
 import { caps, colour, text } from "../email/theme";
 import { field, formatNumber, oneDecimal, plural, type Maybe, type SectionRenderer } from "./section-kit";
@@ -218,7 +219,7 @@ export const Team: SectionRenderer = ({ section }) => {
                                 <tbody>
                                   <tr>
                                     <td style={{ padding: "0 0 8px" }}>
-                                      <img
+                                      <Img
                                         src={avatar}
                                         alt={member.name ?? ""}
                                         width={AVATAR}

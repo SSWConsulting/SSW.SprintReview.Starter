@@ -1,43 +1,70 @@
-# Sprint review site
+# SSW sprint review site
 
-A Next.js and TinaCMS site for Sprint Reviews, Retros and Forecasts, made from
-https://github.com/tinacms/sprint-review-starter. `README.md` covers running it and using the editor.
-This file holds the rules for changing its code. A team keeps its own notes in `.claude/CLAUDE.md`,
-which the starter never ships, so starter updates merge without touching them.
+SSW's own Next.js and TinaCMS site for Sprint Reviews, Retros and Forecasts, in the layout and design
+of the email the `prepare-sprint-review` skill (ssw-scrum plugin, SSW.AISkills) drafts. It was made
+from https://github.com/tinacms/sprint-review-starter and keeps all of its functionality. `README.md`
+covers running it and using the editor. This file holds the rules for changing its code. A team keeps
+its own notes in `.claude/CLAUDE.md`, which the starter never ships.
+
+The look comes from `templates/review-retro-interactive.html` and `templates/forecast-interactive.html`
+in that skill. Where the templates and a real email disagree, the template wins. When a template
+changes, change `components/email/theme.ts` and the primitives to match, and run the checks below.
 
 ## Where a change goes
 
 - A team's changes go in the files its site owns: `content/`, `public/uploads/`,
   `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx`, the colours in
-  `components/email/theme.ts`, and `.claude/`. Everything else is starter code. Fix it in the starter
-  (an issue or pull request on tinacms/sprint-review-starter), so every team gets the fix and
-  `git merge starter/main` stays clean.
+  `components/email/theme.ts`, and `.claude/`. Everything else is starter code. Fix it in this repo
+  (https://github.com/SSWConsulting/SSW.SprintReview.Starter), so every team gets the fix.
+- The `tinacms` remote (tinacms/sprint-review-starter) is for reference only. A merge from it conflicts
+  in the email files, so take a functional fix from it by cherry-pick.
 - After a schema change, such as a new custom section, run `npm run dev` once and commit
   `tina/tina-lock.json` with it. The TinaCloud build fails its schema check without it.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
+- The sample content keeps the names `content/sprint-review/sprint-12.json` and
+  `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
+  aside when it sets a team up. Do not add a third sample file.
+- A new field name inside any section's `items` must keep one type across all templates. GraphQL
+  rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
+  `isCurrent`.
 
 ## The sheet is the email
 
-Copy for Email copies each page's bordered sheet into the clipboard for Outlook or Gmail. The sheet is
+Copy for Email copies each page's bordered card into the clipboard for Outlook or Gmail. The card is
 built so the page and the email cannot drift apart:
 
-- Everything inside the sheet is built from `components/email/primitives.tsx` (on `react-email`) and
-  the tokens in `components/email/theme.ts`: inline styles only, px and hex only, tables for layout.
-- No CSS class may style anything inside the sheet. `app/globals.css` styles only the page chrome
-  (actions bar, home page), and `.sheet-host` resets the sheet to browser defaults so page styles cannot
-  leak in. If a change seems to need a class inside the sheet, it needs an inline style.
+- `#sheet` is a div holding the card (a table, 900px wide with its 2px accent border inside, radius 8,
+  `overflow: hidden`) and, after it, the copy-only signature. The masthead and the footer are bands that
+  run edge to edge; every other part is a `Section` with `24px 32px` cell padding and a 1px hairline.
+- Everything inside the card is built from `components/email/primitives.tsx` (on `react-email`) and the
+  tokens in `components/email/theme.ts`: inline styles only, px and hex only, tables for layout. The
+  hexes are repeated as custom properties in `app/globals.css` for the page around the card.
+- No CSS class may style anything inside the card. `app/globals.css` styles only the page chrome
+  (actions bar, home page), and `.sheet-host` resets the card to browser defaults so page styles cannot
+  leak in. If a change seems to need a class inside the card, it needs an inline style.
 - Spacing is cell padding (`Block`, `Section`), never margins on tables or padding on divs: Outlook
   ignores both.
 - Every text element names its own font, size and colour through `text()`. Nothing inherits.
 - No web font. The page uses the same system font stack the email gets.
+- A heading is a two-row table (`H2`): the text, then an empty cell whose `border-top` is the red rule.
+  Never a border on the h2, which Outlook draws thick. The 16px under the rule (`RULE_GAP`) is that
+  cell's padding, so what follows it starts with no margin of its own (`Grid` top 0, the first `H3` in a
+  part top 0, a list under it margin 0).
 - Outlook's paste filter drops some styles, found by a real paste on 26 Sep 2026: `text-transform` and
   `text-decoration-color` everywhere, and padding, margin and `white-space` on inline elements (span,
   a). So small caps are written in capitals (`caps()`), inline spacing is non-breaking spaces (`gap()`),
-  and anything boxed (pills, tags) gets its shape from text and background, not padding.
-  `lib/outlook-safe.ts` flags these, and Copy for Email reports them on the page.
-- Text that must stay on one line (table headers, pills) joins its words with `gap()` and sits in a cell
-  with `white-space: nowrap`. Non-breaking spaces hold in every client; `Grid` does this for every
+  and anything boxed gets its shape from text and background, not padding. `lib/outlook-safe.ts` flags
+  these, and Copy for Email reports them on the page.
+- A status badge (`Badge`, `GoalBadge`) is a one-cell table with `bgcolor`, `nowrap` and padding on the
+  cell, its words joined by `gap()`. Do not give that cell `width="1%"`: a percentage cell makes a
+  shrink-to-fit table fill its column, so the badge stretches. The goal row's own cell holding the badge
+  is `1%`, which is fine because that table is `width: 100%`.
+- A chip after a title (`Chip`: BONUS, MOVED TO, CARRY OVER, NEW) is a run of text with a background and
+  `gap(2)` either side. It has no padding, margin or radius, because Outlook drops padding and margin on
+  a span.
+- Text that must stay on one line (table headers, badges) joins its words with `gap()` and sits in a
+  cell with `white-space: nowrap`. Non-breaking spaces hold in every client; `Grid` does this for every
   header.
 - Columns get spare room, never an exact fit. `Grid` measures each column's narrowest width, adds 25%
   (`COLUMN_SLACK`), gives the rest to the columns that want to grow, and sets the result as percentages
@@ -45,15 +72,28 @@ built so the page and the email cannot drift apart:
   it strips `width` attributes and `nowrap` from header cells, and it drew text about 20% wider than
   Chrome measured. The copy step then freezes every column's width into the email. Never hand-set
   column widths on a `Grid` with a header row; a header-less one (deployments, epics) keeps the fixed
-  widths its count and progress cells set.
+  widths its count and progress cells set. `DetailsTable` spans the card with a `1%` label column for
+  the same reason: sized to its longest row, that row wrapped in the copy.
 - Every list item is editable on its own: table cells carry `tinaField(row, "<field>")`, string list
   items carry `tinaField(doc, "<list>", index)` (`List` takes `itemField` for this), and an item's box
   carries `tinaField(item)`. A list-level hook goes only on the empty-state placeholder, so the first
   item can be added. On a populated list it makes a click select the whole list, and for a list of
-  objects Tina opens an empty input you cannot type in.
-- `lib/copy-for-email.ts` strips editing hooks, freezes column widths and embeds images. Column widths
-  are the only thing it reads off the page; it never reads styles, so do not add style fix-ups there.
-  Fix the primitive instead.
+  objects Tina opens an empty input you cannot type in. Fixed text has no hook: the details labels, the
+  rule links, the footer and the headings of the fixed parts.
+- A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
+  hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
+  a details row): `data-copy="skip"` is a prompt or dashed box, and `data-copy="empty"` with
+  `data-empty-label` is a part with no content. `EMPTY` in `components/sprint/sections.tsx` says what
+  empty means for each template. A custom section is never empty unless
+  `components/sprint/custom-sections.tsx` exports a test for it in `CUSTOM_EMPTY`. The copy reports what
+  it left out beside the button.
+- The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
+  Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
+  band and flattens a transparent PNG against white.
+- `lib/copy-for-email.ts` strips editing hooks, leaves out the empty parts, freezes column widths,
+  redraws the masthead text and embeds images. It reads two things off the page: column widths, and the
+  box of each `[data-raster]` span. It never reads styles, so do not add style fix-ups there. Fix the
+  primitive instead.
 
 ## Check the email after every change
 
@@ -62,11 +102,12 @@ copy code, run this parity check in a browser on a review (`/review/...`) and a 
 (`/forecast/...`), with the window at least 1100px wide; a narrower one shrinks the sheet and every
 position then differs. It copies the email, renders it in a standards-mode iframe (the `<!DOCTYPE>`
 matters: quirks mode lays tables out differently), and compares the position and size of every leaf
-element against the page:
+element against the page. Parts the copy leaves out are skipped on the page side. The signature sits
+after the card, outside the compared tree:
 
 ```js
 const pick = (el, b) => [...el.querySelectorAll("h1,h2,h3,img,td,p,li,span,th")]
-  .filter((e) => (e.children.length === 0 || e.tagName === "IMG") && !e.closest("[data-copy=only]"))
+  .filter((e) => (e.children.length === 0 || e.tagName === "IMG") && !e.closest("[data-copy=only],[data-copy=skip],[data-copy=empty]"))
   .map((e) => { const r = e.getBoundingClientRect();
     return [e.tagName, (e.textContent || e.getAttribute("alt") || "").trim().slice(0, 22),
       Math.round(r.top - b.top), Math.round(r.left - b.left), Math.round(r.width), Math.round(r.height)]; });
@@ -93,14 +134,42 @@ f.remove();
 `diffs` must be 0, and the Copy for Email message must read "Copied - paste with Keep source
 formatting". "Copied, but N things Outlook will render differently" means the change used a style
 Outlook's filter removes, and the console lists them. Reload the page afterwards, since the check stubs
-the clipboard.
+the clipboard. The masthead matches because the picture takes the span's measured box; if a masthead row
+differs by more than 1px, adjust the image `display` and the span `vertical-align` until it does not.
 
 Then stress the headers the way Outlook treats them. Render the copy with `overflow-wrap: break-word` on
-the body, and on every `th` remove the `width` attribute and `white-space`, set `font-size: 13.8px` (20%
-wider) and turn non-breaking spaces back into spaces. No header may break onto a second line. At 16px it
-should break, which proves the test can fail.
+the body, and on every `th` remove the `width` and `nowrap` attributes and `white-space` (keep the frozen
+`style.width`), set `font-size: 16.8px` (14px, 20% wider) and turn non-breaking spaces back into spaces.
+No header may break onto a second line. At 20px the Velocity and AI Tool Usage headers do break, which
+proves the test can fail.
+
+Then three more, on a copy of a sample under a throwaway name (move it to `junk/` after):
+
+- Drop test: blank the goals, the Details values, every image and every team member. The copied email
+  has none of the placeholder text, no heading of an empty part and no FROM CALL, and the note beside
+  the button lists each heading it left out.
+- Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
+  renders with no console error and every non-empty section in the copy.
+- Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
 
 The check proves the copied HTML renders like the page in Chrome. It cannot see what Outlook's paste
 filter strips, and the guard only knows the drops found so far. So when a change uses a style property
 the sheet has not used before, also paste into a fresh Outlook web draft with Keep source formatting and
 look. Add anything newly dropped to `lib/outlook-safe.ts`.
+
+## Not yet checked in Outlook
+
+These are new to the sheet and have not been pasted into Outlook yet. Paste both documents into a fresh
+Outlook web draft with Keep source formatting and compare with the page. Anything dropped goes into
+`lib/outlook-safe.ts`, and the part gets a fallback.
+
+- `opacity` on the unavailable team avatar. Fallback: a full-opacity avatar, with the strike and red
+  text carrying the state.
+- `border-radius` on the avatar, the cards and the card table. Desktop Word shows square corners, which
+  is accepted.
+- `overflow: hidden` on the card table.
+- `border-left` and `border-top` on a cell or a nested table (goal cards, quote, team cards).
+- `text-decoration: line-through` on the unavailable name and handle.
+- `bgcolor` with `background-color` on the masthead band.
+- `letter-spacing` on the snapshot labels.
+- The redrawn masthead title in Outlook Web, desktop and Mac.
