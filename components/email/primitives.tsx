@@ -350,8 +350,9 @@ export const Td = ({
 
 type Colours = { background: string; text: string };
 
-// NOTE: [12 Oct 2026] EK - A badge is a one-cell table with bgcolor, width 1% and nowrap, and its
-// words joined by non-breaking spaces. Word squashed a bare short cell (DONE) letter by letter.
+// NOTE: [12 Oct 2026] EK - A badge is a one-cell table with bgcolor and nowrap, and its words joined
+// by non-breaking spaces, as the template's rows have it. A width of 1% here would stretch it across
+// its column, because a percentage cell makes a shrink-to-fit table fill the room it has.
 function BadgeCell({
   colours,
   children,
@@ -365,14 +366,13 @@ function BadgeCell({
       <tbody>
         <tr>
           <td
-            {...({ bgcolor: colours.background, width: "1%", nowrap: "nowrap" } as object)}
+            {...({ bgcolor: colours.background, nowrap: "nowrap" } as object)}
             data-tina-field={tinaField}
             style={text(size, colours.text, {
               fontWeight: weight,
               backgroundColor: colours.background,
               padding,
               whiteSpace: "nowrap",
-              width: "1%",
             })}
           >
             {children}

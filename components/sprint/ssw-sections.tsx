@@ -190,7 +190,9 @@ export const Team: SectionRenderer = ({ section }) => {
             {row.map((member, index) => {
               const away = !!member?.unavailable;
               const handle = member?.handle?.trim().replace(/^@/, "");
-              const avatar = member?.avatar || (handle ? `https://github.com/${handle}.png?size=112` : "");
+              // NOTE: [12 Oct 2026] EK - Only avatars.githubusercontent.com sends CORS headers, which the copy
+              // needs to embed the picture. github.com/<handle>.png redirects there without them.
+              const avatar = member?.avatar || (handle ? `https://avatars.githubusercontent.com/${handle}?size=112` : "");
               const struck = away ? { color: colour.inkStruck, textDecoration: "line-through" } : {};
               return (
                 <td
