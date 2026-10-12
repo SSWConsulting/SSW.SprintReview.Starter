@@ -5,6 +5,9 @@ export const FIGURE_SHAPE: Shape = { images: true, headings: true };
 
 export const isFigureBodyEmpty = (value: RichTextValue) => isRichTextEmpty(value, FIGURE_SHAPE);
 
+// NOTE: [12 Oct 2026] EK - The prepare-sprint-review skill writes bodies in this shape (a heading, the picture, the caption
+// paragraph) into Sprint files, so a change to how a body is cut into parts needs the same change in that writer.
+// See https://github.com/SSWConsulting/SSW.AISkills/blob/main/plugins/ssw-scrum/skills/prepare-sprint-review/scripts/tina-site.mjs
 /**
  * One piece of the Figures body, drawn as one block. A heading belongs to what follows it: a picture
  * (a figure's title) or a run of paragraphs and lists. A heading with nothing after it stands alone.
