@@ -135,20 +135,7 @@
     },
     {
       "heading": "AI Stats",
-      "items": [
-        {
-          "image": "/uploads/sprint-12/claude-stats.svg",
-          "title": "Claude Stats",
-          "caption": "Claude Code usage, Sprint 12",
-          "placeholder": "Paste Claude Stats screenshot in the editor"
-        },
-        {
-          "image": "/uploads/sprint-12/copilot-stats.svg",
-          "title": "Copilot Stats",
-          "caption": "Copilot usage, Sprint 12",
-          "placeholder": "Paste Copilot Stats screenshot in the editor"
-        }
-      ],
+      "body": "### Claude Stats\n\n![](/uploads/sprint-12/claude-stats.svg)\n\nClaude Code usage, Sprint 12\n\n### Copilot Stats\n\n![](/uploads/sprint-12/copilot-stats.svg)\n\nCopilot usage, Sprint 12\n",
       "_template": "figures"
     }
   ]
