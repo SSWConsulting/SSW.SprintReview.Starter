@@ -94,11 +94,17 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
-- The retro columns and every caption (`figures`, `aiTools`) are Tina rich-text fields. `richText()` in
+- The retro columns, every caption (`figures`, `aiTools`) and the body of a Text section are Tina rich-text fields. `richText()` in
   `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
   so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
   A caption has no bold button because the template's captions are bold already. The default `mdx` parser
-  rejects text such as `<T>` or `{braces}` as unreadable, so it is not used.
+  rejects text such as `<T>` or `{braces}` as unreadable, so it is not used. A Text body saved as a plain
+  string reads as markdown, so its `[label](url)` links and blank-line paragraphs render as before; `RichText`
+  is given `githubOwner` there, so `web#42` still links, as it does in a goal or list.
+- AI Tool Usage shows `planUsed`, a number from 0 to 100, as a dot and the percent: green from 75, yellow
+  from 50, red below. A row with no percent shows its saved `limits` answer, and while no row has a percent
+  the column keeps its old Hitting Limits heading, so a document saved before the field existed renders as it did.
+  The editor still offers `limits`, labelled old; nothing writes it any more.
 - A rich-text field is drawn only by `RichText` (`components/email/rich-text.tsx`) through `TinaMarkdown`,
   after `toBlocks()` in `lib/rich-text.ts` has cut the tree down to paragraphs, lists, links, bold, italic and
   line breaks. A heading, quote, code block, image, table or other mark that gets in by paste or shortcut

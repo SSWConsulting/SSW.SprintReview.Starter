@@ -1,10 +1,11 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Badge, Block, Callout, Chip, Figure, Grid, H2, H3, List, Note, P, Pending, Section, Td } from "../email/primitives";
+import { A, Badge, Block, Callout, Chip, Figure, Grid, H2, H3, List, Note, Pending, Section, Td } from "../email/primitives";
+import { RichText } from "../email/rich-text";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
-import type { RichTextValue } from "../../lib/rich-text";
+import { isRichTextEmpty, type RichTextValue } from "../../lib/rich-text";
 import { hasItems, templateOf } from "../../lib/sections";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
@@ -390,24 +391,19 @@ const ListSection: SectionRenderer = ({ section, githubOwner }) => {
 };
 
 const TextSection: SectionRenderer = ({ section, githubOwner }) => {
-  const paragraphs = (section.body ?? "").split(/\n\s*\n/).filter((paragraph) => paragraph.trim());
-  if (!paragraphs.length) {
+  if (isRichTextEmpty(section.body)) {
     return <Pending tinaField={field(section, "body")}>{section.placeholder || "Nothing added yet"}</Pending>;
   }
   return (
-    <div data-tina-field={field(section, "body")}>
-      {paragraphs.map((paragraph, index) =>
-        section.small ? (
-          <Note key={index} top={index ? 12 : 0}>
-            {linkify(paragraph, githubOwner)}
-          </Note>
-        ) : (
-          <P key={index} style={{ marginTop: index ? "12px" : 0 }}>
-            {linkify(paragraph, githubOwner)}
-          </P>
-        )
-      )}
-    </div>
+    <RichText
+      value={section.body}
+      size={section.small ? 14 : 16}
+      colour={section.small ? colour.inkSoft : colour.ink}
+      gap={12}
+      linkIssues
+      githubOwner={githubOwner}
+      tinaField={field(section, "body")}
+    />
   );
 };
 
@@ -446,7 +442,7 @@ const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
   team: noItems,
   figures: (section) => !(section.items ?? []).some((item) => item?.image),
   list: (section) => !present(section.entries).length,
-  text: (section) => !(section.body ?? "").trim(),
+  text: (section) => isRichTextEmpty(section.body),
 };
 
 export const isEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;

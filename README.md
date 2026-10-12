@@ -57,27 +57,33 @@ and Overall Project Snapshot. A new forecast starts with The Team, Sprint Backlo
 | Backlog          | The Sprint's backlog: ID, title, assignee, status badge (nine statuses), effort, BONUS, MOVED TO and CARRY OVER tags, and the stats line |
 | Figures          | Internal hours, AI stats, dashboards and screenshots, each with a caption and source link |
 | Recent Velocity  | Committed against delivered for the last Sprints, with the current one highlighted    |
-| AI Tool Usage    | Who uses which AI tools and who hits limits                                           |
+| AI Tool Usage    | Who uses which AI tools and how much of their plan they used                          |
 | Cards            | Big numbers, four to a row (the Overall Project Snapshot)                             |
 | The Team         | Avatar, GitHub handle and availability, with unavailable people struck through        |
 | Deployments      | Releases per product this Sprint                                                      |
 | Metrics          | A number last Sprint against this Sprint, with the change coloured                    |
 | Progress         | Epics or milestones as closed / total, and the change in percent                      |
 | List             | Highlights, R&D, risks                                                                |
-| Text             | Anything else, as body text or small print                                            |
+| Text             | Anything else, as body text or small print, with bold, italic, links and lists        |
 
 Tick **Part of the section above** to show a section with a smaller heading, as part of the one before
 it. Give a figure, list or text a **Placeholder** to say what belongs there until someone fills it in.
 
 Write an issue as `web#42` in a goal, list or text section and it links to
 `github.com/<GitHub owner>/web/issues/42`. Write `acme/web#42` to name the owner. `[label](https://...)`
-is a link.
+is a link in a goal or list; a text section has a link button instead (see below).
+
+In AI Tool Usage, enter each person's **Plan used** as a percent of their AI plan this Sprint, 0 to 100.
+The table shows it as a dot and the number: 🟢 75 and up, 🟡 50 to 74, 🔴 below 50. A row with no percent keeps
+the Hitting limits answer it was saved with, so a document from before this field renders as it did until
+someone types a percent.
 
 ### Formatting the retro and the captions
 
-The three retro columns and every figure and table caption are rich text. Click one and its editor opens
-with a small toolbar: bold, italic, link, bulleted list and numbered list. A caption has no bold button,
-because the template sets every caption in bold already. Shift+Enter starts a new line inside a paragraph
+The three retro columns, every figure and table caption and the body of a Text section are rich text.
+Click one and its editor opens with a small toolbar: bold, italic, link, bulleted list and numbered list. A
+caption has no bold button, because the template sets every caption in bold already. A Text section you
+saved earlier as plain text opens in the same editor, with its links and paragraphs as they were. Shift+Enter starts a new line inside a paragraph
 or list item. Headings, quotes, code, images and tables are not offered, because the email cannot carry
 them, and anything of that kind pasted in is shown as plain text.
 
@@ -95,7 +101,7 @@ column or caption out.
 
 The page always shows a placeholder, so people can see what to fill in. The copied email leaves out
 every part with nothing in it, its heading and rule with it: a section with no items (or only blank
-ones, such as a Sprint Backlog row with no title, ID or link), a figure with no image, a retro column or caption with no text, a Details row with no value, the goals, the greeting. A note
+ones, such as a Sprint Backlog row with no title, ID or link), a figure with no image, a retro column, caption or Text section with no text, a Details row with no value, the goals, the greeting. A note
 beside the Copy for Email button lists what was left out, so it is never a surprise. A section you write
 yourself is always copied unless you say when it is empty (`CLAUDE.md` shows how).
 

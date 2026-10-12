@@ -55,10 +55,13 @@ export function RichText({
   weight = 400,
   indent = 24,
   gap,
+  itemGap,
   before,
   after,
   prefix,
   source,
+  linkIssues,
+  githubOwner,
   tinaField,
 }: {
   value: RichTextValue;
@@ -67,13 +70,16 @@ export function RichText({
   weight?: number;
   indent?: number;
   gap?: number;
+  itemGap?: number;
   before?: number;
   after?: number;
   prefix?: "Figure" | "Table";
   source?: { label?: string | null; url?: string | null };
+  linkIssues?: boolean;
+  githubOwner?: string | null;
   tinaField?: string;
 }) {
-  const blocks = toBlocks(value, { gap, before, after, prefix, source });
+  const blocks = toBlocks(value, { gap, itemGap, before, after, prefix, source, linkIssues, githubOwner });
   if (!blocks.length) return null;
   return (
     <LookContext.Provider value={{ size, colour: ink, weight, indent }}>

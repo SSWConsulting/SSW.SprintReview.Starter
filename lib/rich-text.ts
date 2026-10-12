@@ -1,3 +1,5 @@
+import { ISSUE_REF, issueUrl } from "./issue-ref";
+
 // Tina stores a rich-text field as a tree: a root holding paragraphs and lists, whose leaves are
 // text nodes with bold and italic flags. The editor only offers what the email can carry, but a
 // paste or a shortcut can still add more, so everything is reduced to that subset before it is drawn.
@@ -137,6 +139,29 @@ const block = (node: RichNode): RichNode[] => {
   return isInline(node) ? paragraph(inlines([node])) : [];
 };
 
+/** Turns `web#42` in plain text into a link to that issue. Words already inside a link are left alone. */
+const linkRefs = (nodes: RichNode[], owner?: string | null): RichNode[] =>
+  nodes.flatMap((node) => {
+    if (node.type === "text" && node.text) {
+      const look = { ...(node.bold ? { bold: true } : {}), ...(node.italic ? { italic: true } : {}) };
+      const parts: RichNode[] = [];
+      let cursor = 0;
+      for (const match of node.text.matchAll(ISSUE_REF)) {
+        const [ref, refOwner = owner, repo, number] = match;
+        if (!refOwner) continue;
+        const start = match.index ?? 0;
+        if (start > cursor) parts.push({ type: "text", text: node.text.slice(cursor, start), ...look });
+        parts.push({ type: "a", url: issueUrl(refOwner, repo, number), children: [{ type: "text", text: ref, ...look }] });
+        cursor = start + ref.length;
+      }
+      if (!parts.length) return [node];
+      if (cursor < node.text.length) parts.push({ type: "text", text: node.text.slice(cursor), ...look });
+      return parts;
+    }
+    if (node.type === "a" || !Array.isArray(node.children)) return [node];
+    return [{ ...node, children: linkRefs(node.children, owner) }];
+  });
+
 const spaceList = (node: RichNode, gap: number): RichNode => ({
   ...node,
   children: kids(node).map((li, index, items) => ({
@@ -147,8 +172,10 @@ const spaceList = (node: RichNode, gap: number): RichNode => ({
 });
 
 type Options = {
-  /** Space between blocks, and between the items of a list. */
+  /** Space between blocks. */
   gap?: number;
+  /** Space between the items of a list. */
+  itemGap?: number;
   /** Space above the first block. */
   before?: number;
   /** Space below the last block. */
@@ -157,14 +184,21 @@ type Options = {
   prefix?: "Figure" | "Table";
   /** A link added after the last block, as ` - label`. */
   source?: { label?: string | null; url?: string | null };
+  /** Links `web#42` to `githubOwner`'s issues, and `acme/web#42` to its own owner's. */
+  linkIssues?: boolean;
+  githubOwner?: string | null;
 };
 
 /**
  * The blocks to draw: paragraphs and lists only, blanks dropped, each carrying the space around it
  * so the renderer needs no stylesheet and no `:first-child`.
  */
-export function toBlocks(value: RichTextValue, { gap = 6, before = 0, after = 0, prefix, source }: Options = {}): RichNode[] {
-  const blocks = kids(value).flatMap(block);
+export function toBlocks(
+  value: RichTextValue,
+  { gap = 6, itemGap = 6, before = 0, after = 0, prefix, source, linkIssues, githubOwner }: Options = {}
+): RichNode[] {
+  const flat = kids(value).flatMap(block);
+  const blocks = linkIssues ? linkRefs(flat, githubOwner) : flat;
   if (blocks.length && prefix && !PREFIXED.test(plainText({ children: blocks }))) {
     if (blocks[0].type === "p") blocks[0] = { ...blocks[0], children: joinText([{ type: "text", text: `${prefix}: ` }, ...kids(blocks[0])]) };
     else blocks.unshift({ type: "p", children: [{ type: "text", text: `${prefix}:` }] });
@@ -176,7 +210,7 @@ export function toBlocks(value: RichTextValue, { gap = 6, before = 0, after = 0,
     else blocks.push({ type: "p", children: [link] });
   }
   return blocks.map((node, index) => ({
-    ...(LISTS.has(node.type ?? "") ? spaceList(node, gap) : node),
+    ...(LISTS.has(node.type ?? "") ? spaceList(node, itemGap) : node),
     gapAfter: index === blocks.length - 1 ? after : gap,
     ...(index === 0 && before ? { gapBefore: before } : {}),
   }));

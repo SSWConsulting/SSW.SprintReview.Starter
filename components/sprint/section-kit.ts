@@ -11,7 +11,7 @@ export type SectionBlock = {
   items?: Maybe<Maybe<any>[]>;
   entries?: Maybe<Maybe<string>[]>;
   note?: Maybe<string>;
-  body?: Maybe<string>;
+  body?: RichTextValue;
   small?: Maybe<boolean>;
   placeholder?: Maybe<string>;
   labelHeading?: Maybe<string>;

@@ -193,25 +193,25 @@
         {
           "member": "Priya",
           "tools": "Claude Code, Copilot",
-          "limits": "never"
+          "planUsed": 82
         },
         {
           "member": "Jordan",
           "tools": "Claude Code",
-          "limits": "sometimes"
+          "planUsed": 61
         },
         {
           "member": "Mei",
           "tools": "Copilot, ChatGPT",
-          "limits": "often"
+          "planUsed": 34
         },
         {
           "member": "Tom",
           "tools": "Claude Code, Cursor",
-          "limits": "never"
+          "planUsed": 90
         }
       ],
-      "caption": "Claude Code is the team's main tool; Mei is the only one hitting limits often",
+      "caption": "Claude Code is the team's main tool; Mei has used only a third of her plan",
       "_template": "aiTools"
     },
     {
@@ -253,6 +253,11 @@
         }
       ],
       "_template": "cards"
+    },
+    {
+      "heading": "Heads up",
+      "body": "**Vendor sandbox:** it is down for maintenance on Friday. The [status page](https://example.com/status) has the times.\n",
+      "_template": "text"
     }
   ],
   "retro": {

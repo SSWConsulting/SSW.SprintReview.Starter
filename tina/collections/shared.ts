@@ -1,7 +1,7 @@
 import type { Template, TinaField } from "tinacms";
 import { plainText } from "../../lib/rich-text";
 import { customSectionTemplates } from "./custom-sections";
-import { captionField, figureFields, heading, placeholder, sectionLabel, subsection, textarea } from "./fields";
+import { captionField, figureFields, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
 
 export const STATUSES = [
   { value: "done", label: "Done" },
@@ -150,7 +150,20 @@ const sharedTemplates: Template[] = [
         fields: [
           { type: "string", name: "member", label: "Team member" },
           { type: "string", name: "tools", label: "AI tools" },
-          { type: "string", name: "limits", label: "Hitting limits", options: LIMITS },
+          {
+            type: "number",
+            name: "planUsed",
+            label: "Plan used (%)",
+            description: "The percent of their AI plan used this Sprint, 0 to 100. Green from 75, yellow from 50, red below",
+            ui: { validate: (value) => (value != null && (value < 0 || value > 100) ? "Enter a percent from 0 to 100" : undefined) },
+          },
+          {
+            type: "string",
+            name: "limits",
+            label: "Hitting limits (old)",
+            description: "Shown only while Plan used is blank",
+            options: LIMITS,
+          },
         ],
         ui: { itemProps: (item) => ({ label: item?.member }) },
       },
@@ -286,15 +299,13 @@ const sharedTemplates: Template[] = [
   {
     name: "text",
     label: "Text",
-    ui: { itemProps: (item) => ({ label: item?.heading || item?.body }) },
+    ui: { itemProps: (item) => ({ label: item?.heading || plainText(item?.body) }) },
     fields: [
-      {
-        type: "string",
+      richText(["bold", "italic", "link", "ul", "ol"], {
         name: "body",
         label: "Text",
-        description: "A blank line starts a new paragraph. Write a link as [text](https://...)",
-        ui: textarea,
-      },
+        description: "Write an issue as web#42 and it links",
+      }),
       { type: "boolean", name: "small", label: "Small print" },
       placeholder("Shown while the text is empty"),
     ],
