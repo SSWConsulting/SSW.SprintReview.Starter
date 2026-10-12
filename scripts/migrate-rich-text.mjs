@@ -5,6 +5,12 @@
 // Tina rejects a list where it expects rich text, so run this once after pulling the update.
 // Running it again changes nothing.
 //
+// Entries read back as typed, with one exception: `*` and `**` are left alone, so an entry that was
+// typed with *italic* or **bold** shows that way (and `2*3*4` shows 3 in italics). Backslashes,
+// backticks, underscores, tildes, ampersands, angle brackets and square brackets are escaped, and
+// so is a line that starts like a heading, quote, list, rule or code fence. A web address is left
+// as typed, so it stays a working link.
+//
 //   node scripts/migrate-rich-text.mjs            convert every file in place
 //   node scripts/migrate-rich-text.mjs --dry-run  only say what would change
 
@@ -17,20 +23,26 @@ const FOLDERS = ["content/sprint-review", "content/sprint-forecast"];
 const RETRO_FIELDS = ["wentWell", "didntGoWell", "improvements"];
 const dryRun = process.argv.includes("--dry-run");
 
-// An entry that starts like a heading, quote or list marker would turn into one, so that character is
-// escaped. Everything else is left as typed, which keeps **bold** bold.
-function escapeLead(text) {
-  if (/^(#{1,6}\s|>|[-+*]\s)/.test(text)) return `\\${text}`;
-  return text.replace(/^(\d+)([.)]\s)/, "$1\\$2");
+const WEB_ADDRESS = /((?:https?:\/\/|www\.)[^\s<>]+)/i;
+const MARKUP = /[\\`_~&<[]/g;
+
+// Everything but a web address, whose underscores and ampersands are part of the link.
+const escapeMarkup = (text) => text.split(WEB_ADDRESS).map((part, index) => (index % 2 ? part : part.replace(MARKUP, "\\$&"))).join("");
+
+// A line that starts like a heading, quote, bullet, rule or number would turn into one, so its first character is escaped.
+function escapeLead(line) {
+  if (/^(#{1,6}(\s|$)|>|[-+*](\s|$)|[-=*]+\s*$)/.test(line)) return `\\${line}`;
+  return line.replace(/^(\d+)([.)](\s|$))/, "$1\\$2");
 }
 
 function bullet(entry) {
   // A line break inside an item is a hard break, indented to stay inside the item.
-  return `* ${escapeLead(entry.trim()).split(/\s*\n\s*/).join("\\\n  ")}`;
+  const lines = entry.trim().split(/\s*\n\s*/).map((line) => escapeLead(escapeMarkup(line)));
+  return `* ${lines.join("\\\n  ")}`;
 }
 
 // A list of strings becomes one bulleted markdown list, written as Tina writes it (`*` bullets and a
-// closing newline) so saving the page later changes nothing. Blank entries are dropped.
+// closing newline). Tina may tidy an escape on the first save, but the words stay the same. Blank entries are dropped.
 function fromList(entries) {
   const bullets = entries.filter((entry) => typeof entry === "string" && entry.trim()).map(bullet);
   return bullets.length ? `${bullets.join("\n")}\n` : "";

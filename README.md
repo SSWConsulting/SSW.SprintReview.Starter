@@ -176,7 +176,8 @@ it once after the merge, then commit what it changed.
 | The retro columns and captions became rich text | `node scripts/migrate-rich-text.mjs`   |
 
 The script prints each file and field it changes. Add `--dry-run` to see that list without writing, and
-run it again whenever you like: a file it has already moved is left alone. Until it has run, a retro
+run it again whenever you like: a file it has already moved is left alone. Each old entry keeps its words
+as typed, apart from `*` and `**`, which now make italic and bold. Until it has run, a retro
 column still saved as a list shows a notice on the page and is left out of the copied email. Then run
 `npm run dev` once and commit `tina/tina-lock.json` if it changed.
 
