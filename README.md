@@ -117,8 +117,7 @@ numbered list.
 
 An empty body shows the section's Placeholder on the page, and the copied email leaves the section out. A
 section saved before this, as a list of figures that each held a title, image, caption and source, still opens
-and draws. Its list shows as "Figures (old)" in the editor until `node scripts/migrate-rich-text.mjs` moves it
-into the body.
+and draws. Its list shows as "Figures (old)" in the editor until `npm run migrate` moves it into the body.
 
 ### What an empty part does
 
@@ -193,25 +192,25 @@ ones included.
 
 ## Pulling starter changes
 
-A site made from this starter takes an update with `git merge starter/main`, then `npm ci`. Some updates
-change the shape of what a Sprint file stores, and each of those comes with a script under `scripts/`. Run
-it once after the merge, then commit what it changed.
+A site made from this starter takes an update with `git merge starter/main`, then `npm ci`, then
+`npm run migrate`. Commit what the migration changed together with the merge, and run `npm run dev` once to
+commit `tina/tina-lock.json` if it changed.
 
-| Update                                          | After merging                          |
-| ----------------------------------------------- | -------------------------------------- |
-| The retro columns and captions became rich text | `node scripts/migrate-rich-text.mjs`   |
-| A Figures section became one rich-text body     | `node scripts/migrate-rich-text.mjs`   |
+Some updates change the shape of what a Sprint file stores. Each of those ships a migration in
+`scripts/migrations/`, and `npm run migrate` runs every one in order. A migration only touches a file still
+in the older shape, so run it after every merge: a file that is already up to date is left alone, and a second
+run changes nothing. It prints each file and field it changes. Add `-- --dry-run` to see that list without
+writing.
 
-The script prints each file and field it changes. Add `--dry-run` to see that list without writing, and
-run it again whenever you like: a file it has already moved is left alone. Each old entry keeps its words
-as typed, apart from `*` and `**`, which now make italic and bold. Until it has run, a retro
-column still saved as a list shows a notice on the page and is left out of the copied email.
+| Migration             | What it changes |
+| --------------------- | --------------- |
+| `001-retro-rich-text` | Each retro column saved as a list becomes one bulleted list. Entries keep their words as typed, apart from `*` and `**`, which now make italic and bold. Until it runs, a column still saved as a list shows a notice on the page and is left out of the copied email. |
+| `002-figures-body`    | A Figures list moves into the section's body with its titles, images, captions and source links, and the email reads the same. A section that only holds prompts becomes the section's Placeholder. |
 
-A Figures list moves into the body with its titles, images, captions and source links, and the email reads the same.
-It moves only when every figure in the section has its image. A figure still waiting for its picture, with a caption or
-source already typed in, would start showing in the email as text with no picture, so the section stays as it is and the
-script says which figure to finish. A section that only holds prompts becomes the section's Placeholder. Run
-`npm run dev` once and commit `tina/tina-lock.json` if it changed.
+A Figures list moves only when every figure in the section has its image. A figure still waiting for its
+picture, with a caption or source already typed in, would start showing in the email as text with no picture,
+so the section stays as it is and the output says which figure to finish. Run `npm run migrate` again once it
+has its picture.
 
 ## Deploying with TinaCloud
 

@@ -10,7 +10,8 @@
     "build": "tinacms build --no-client-build-cache && next build",
     "build-local": "tinacms build --local --skip-indexing --skip-cloud-checks && next build",
     "start": "tinacms build --no-client-build-cache && next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "next": "^15.5.27",

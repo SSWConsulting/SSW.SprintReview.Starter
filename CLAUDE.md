@@ -25,8 +25,12 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 - The sample content keeps the names `content/sprint-review/sprint-12.json` and
   `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
   aside when it sets a team up. Do not add a third sample file.
-- An update that changes what a Sprint file stores ships a script under `scripts/` that moves saved files to
-  the new shape and can be run twice. Add its row to the table in the README's Pulling starter changes.
+- An update that changes what a saved file stores ships a migration, `scripts/migrations/<next number>-<name>.mjs`.
+  It exports `collections` (the folders under `content/` it reads) and `migrate(document)`, which changes the
+  document in place and returns `{ changes, left }`, the lines to print. It must leave a file already in the new
+  shape untouched, because `npm run migrate` runs every migration after every merge. Never rename a published one:
+  prepare-sprint-review checks the names to tell whether a site is new enough for what it writes. Add its row to
+  the table in the README's Pulling starter changes.
 - A new field name inside any section's `items` must keep one type across all templates. GraphQL
   rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
   `isCurrent`.
@@ -114,7 +118,7 @@ built so the page and the email cannot drift apart:
   `placeholder` in the dashed prompt, and the section is left out of the copy.
 - A Figures section saved before the body holds a list, `items`, each with a title, image, caption, source and
   placeholder. It draws through `OldFigures` in `components/sprint/figures.tsx` while its body is empty, exactly
-  as before, and the editor shows the list as "Figures (old)". `scripts/migrate-rich-text.mjs` moves it into the body,
+  as before, and the editor shows the list as "Figures (old)". `npm run migrate` moves it into the body,
   keeping the email the same, but only when every figure has its image: a figure with a caption or source and no picture
   would otherwise start showing in the email as bare text. Remove `OldFigures` and `items` once no site holds the list.
 - AI Tool Usage shows `planUsed`, a number from 0 to 100, as a dot and the percent: green from 75, yellow
@@ -215,7 +219,7 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
   check gives 0 diffs, and the `li`, `p`, `strong`, `em`, `a` and `br` comparison differs only in the masthead date.
   Blank the body: the page shows the placeholder, and the copy leaves the section out.
 - Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
-  `node scripts/migrate-rich-text.mjs` moves both, and the copy of a document before and after it is the same
+  `npm run migrate` moves both, and the copy of a document before and after it is the same
   (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.
@@ -248,10 +252,10 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 
 ## Pulling starter changes
 
-A site made from this starter takes updates with `git merge starter/main`. After merging the update that
-made the retro columns and captions rich text, or the one that made a Figures section one rich-text body,
-run `node scripts/migrate-rich-text.mjs` once and commit what it changed. It turns each retro list into a bulleted
-markdown list, keeps `**bold**`, and leaves a file it has already moved alone. A Figures list moves into the body
-when every figure has its image, and a section it cannot move yet is named in its output and left as it is. Captions
-were strings and stay as they are, now read as markdown. Whoever adds the next script of this kind adds a line here
-and a row to the README.
+A site made from this starter takes updates with `git merge starter/main`, then `npm ci` and `npm run migrate`,
+and commits what the migration changed with the merge. `scripts/migrate.mjs` runs every file in
+`scripts/migrations/` in name order over the folders each one names. It reads every file before it writes any, so a
+broken file stops the run with nothing changed. `--dry-run` writes nothing, and `--json` prints the result for
+scripts. prepare-sprint-review runs it with `--json` before each write, and stops when the site lacks the newest
+migration its writer needs. Captions and Text bodies were strings and stay as they are, now read as markdown, so
+they need no migration.
