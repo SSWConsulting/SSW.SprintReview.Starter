@@ -1,9 +1,8 @@
 import React from "react";
 import { A } from "../components/email/primitives";
 import { link } from "../components/email/theme";
+import { ISSUE_REF, issueUrl } from "./issue-ref";
 
-// "web#42" links into the team's GitHub owner; "acme/web#42" names its owner.
-const ISSUE_REF = /\b(?:([\w.-]+)\/)?([\w.-]+)#(\d+)\b/g;
 const MARKDOWN_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
 
 export function linkifyRefs(text: string, githubOwner?: string | null, keyPrefix = "") {
@@ -15,7 +14,7 @@ export function linkifyRefs(text: string, githubOwner?: string | null, keyPrefix
     if (!owner) continue;
     parts.push(text.slice(cursor, match.index));
     parts.push(
-      <a key={`${keyPrefix}${match.index}-${ref}`} href={`https://github.com/${owner}/${repo}/issues/${number}`} style={link}>
+      <a key={`${keyPrefix}${match.index}-${ref}`} href={issueUrl(owner, repo, number)} style={link}>
         {ref}
       </a>
     );

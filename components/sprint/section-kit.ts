@@ -1,5 +1,6 @@
 import type React from "react";
 import { tinaField } from "tinacms/dist/react";
+import type { RichTextValue } from "../../lib/rich-text";
 
 export type Maybe<T> = T | null | undefined;
 
@@ -10,7 +11,7 @@ export type SectionBlock = {
   items?: Maybe<Maybe<any>[]>;
   entries?: Maybe<Maybe<string>[]>;
   note?: Maybe<string>;
-  body?: Maybe<string>;
+  body?: RichTextValue;
   small?: Maybe<boolean>;
   placeholder?: Maybe<string>;
   labelHeading?: Maybe<string>;
@@ -18,7 +19,7 @@ export type SectionBlock = {
   sourceUrl?: Maybe<string>;
   netChange?: Maybe<string>;
   fromCall?: Maybe<string>;
-  caption?: Maybe<string>;
+  caption?: RichTextValue;
   averageVelocity?: Maybe<number>;
   pointsPerDay?: Maybe<number>;
 };

@@ -25,6 +25,12 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 - The sample content keeps the names `content/sprint-review/sprint-12.json` and
   `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
   aside when it sets a team up. Do not add a third sample file.
+- An update that changes what a saved file stores ships a migration, `scripts/migrations/<next number>-<name>.mjs`.
+  It exports `collections` (the folders under `content/` it reads) and `migrate(document)`, which changes the
+  document in place and returns `{ changes, left }`, the lines to print. It must leave a file already in the new
+  shape untouched, because `npm run migrate` runs every migration after every merge. Never rename a published one:
+  prepare-sprint-review checks the names to tell whether a site is new enough for what it writes. Add its row to
+  the table in the README's Pulling starter changes.
 - A new field name inside any section's `items` must keep one type across all templates. GraphQL
   rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
   `isCurrent`.
@@ -78,7 +84,9 @@ built so the page and the email cannot drift apart:
   items carry `tinaField(doc, "<list>", index)` (`List` takes `itemField` for this), and an item's box
   carries `tinaField(item)`. A list-level hook goes only on the empty-state placeholder, so the first
   item can be added. On a populated list it makes a click select the whole list, and for a list of
-  objects Tina opens an empty input you cannot type in. Fixed text has no hook: the details labels, the
+  objects Tina opens an empty input you cannot type in. A rich-text field (a retro column, a caption) is
+  one field, so it takes one hook, on its wrapper; the Figures body draws separate blocks, so each carries
+  the body's hook. Fixed text has no hook: the details labels, the
   rule links, the footer and the headings of the fixed parts.
 - A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
   hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
@@ -91,14 +99,49 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
+- The retro columns, the AI Tool Usage caption and tools, and the bodies of Text and Figures sections are Tina rich-text fields. `richText()` in
+  `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
+  so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
+  A caption has no bold button because the template's captions are bold already. The default `mdx` parser
+  rejects text such as `<T>` or `{braces}` as unreadable, so it is not used. A Text body saved as a plain
+  string reads as markdown, so its `[label](url)` links and blank-line paragraphs render as before; `RichText`
+  is given `githubOwner` there, so `web#42` still links, as it does in a goal or list.
+- A Figures section is one rich-text field, `body` (`figuresBody()` in `tina/collections/fields.ts`). Its toolbar adds
+  images from the media manager (saved under `public/uploads/`) and one heading level to the usual set. `figureParts()`
+  in `lib/figures.ts` reads it through `toBlocks(value, FIGURE_SHAPE)` and cuts it into parts. A heading belongs to the
+  picture or text after it and draws as `H3`, whatever its level. A picture draws as `Figure`, in the grey frame. The
+  paragraph straight under a picture is its caption, with the `Figure:` prefix; the Caption box of Tina's image form
+  stands in when no paragraph follows. Other paragraphs and lists draw as text, 16px, with 12px between paragraphs.
+  Each part is a `Block` with 16px above it. An image that is not a path on this site or a web address (a `data:`
+  URI) is dropped, as an unsafe link is. The body is empty when `figureParts()` returns nothing: a body of text with
+  no picture is copied, and one holding only a table or a rule is empty. An empty body shows the section's
+  `placeholder` in the dashed prompt, and the section is left out of the copy.
+- A Figures section saved before the body holds a list, `items`, each with a title, image, caption, source and
+  placeholder. It draws through `OldFigures` in `components/sprint/figures.tsx` while its body is empty, exactly
+  as before, and the editor shows the list as "Figures (old)". `npm run migrate` moves it into the body,
+  keeping the email the same, but only when every figure has its image: a figure with a caption or source and no picture
+  would otherwise start showing in the email as bare text. Remove `OldFigures` and `items` once no site holds the list.
+- AI Tool Usage shows `planUsed`, a number from 0 to 100, as a dot and the percent: green from 75, yellow
+  from 50, red below. A row with no percent shows its saved `limits` answer, and while no row has a percent
+  the column keeps its old Hitting Limits heading, so a document saved before the field existed renders as it did.
+  The editor still offers `limits`, labelled old; nothing writes it any more.
+- A rich-text field is drawn only by `RichText` (`components/email/rich-text.tsx`) through `TinaMarkdown`,
+  after `toBlocks()` in `lib/rich-text.ts` has cut the tree down to paragraphs, lists, links, bold, italic and
+  line breaks. A heading, quote, code block, image, table or other mark that gets in by paste or shortcut
+  becomes plain text, and a link that is not http, https, mailto, tel or relative loses its link. Spacing is
+  a margin on each block, so there is no empty paragraph for a trailing blank line to draw.
+- A rich-text field is empty when `toBlocks()` draws nothing from it (`isRichTextEmpty`), however many empty
+  paragraphs the editor saved, so a field holding only a table is empty and one holding only `<br>` is not.
+  A retro column still saved as a list reads as empty and says so on the page. Tina gives `children` as one
+  object, not an array, when a list item holds a single raw HTML element, so read it through `kids()`.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
   it has content. A blank one is left off the page and the fixed block shows, so the SSW rule and Project
   Portal links stay in the email.
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
-- A figure with an image sits in the template's grey frame (`colour.frame`, 16px padding, 6px radius)
-  with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
+- A figure with an image, from the Figures body or the old list, sits in the template's grey frame (`colour.frame`,
+  16px padding, 6px radius) with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
 - The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
@@ -162,9 +205,22 @@ proves the test can fail.
 
 Then three more, on a copy of a sample under a throwaway name (move it to `junk/` after):
 
-- Drop test: blank the goals, the Details values, every image and every team member. The copied email
-  has none of the placeholder text, no heading of an empty part and no FROM CALL, and the note beside
-  the button lists each heading it left out.
+- Drop test: blank the goals, the Details values, every image, every team member, every retro column and
+  every caption. The copied email has none of the placeholder text, no heading of an empty part and no
+  FROM CALL, and the note beside the button lists each heading it left out.
+- Rich text: in a copy of a review, put bold, italic, a link, a bulleted list, a numbered list and a line
+  break into a retro column, and italic, a link and a list into a caption, in the editor. Save. The file
+  holds markdown, the page shows each, and the parity check gives 0 diffs. The check only compares leaf
+  elements, so also compare every `li`, `p`, `strong`, `em`, `a` and `br` between the page and the copy.
+- Figures: in a copy of a review, open a Figures section in the editor. Upload a screenshot through the media
+  manager and insert it, put a heading above it, a paragraph with a link under it, and a bulleted list after that.
+  Save. The file holds `### `, `![](/uploads/...)` and the paragraph as markdown, the picture is in the file under
+  `public/uploads/`, and the page shows the frame, the title, the caption with Figure: and the list. The parity
+  check gives 0 diffs, and the `li`, `p`, `strong`, `em`, `a` and `br` comparison differs only in the masthead date.
+  Blank the body: the page shows the placeholder, and the copy leaves the section out.
+- Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
+  `npm run migrate` moves both, and the copy of a document before and after it is the same
+  (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.
 - Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
@@ -189,6 +245,17 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 - `overflow: hidden` on the card table.
 - `border-left` and `border-top` on a cell or a nested table (goal cards, quote, team cards).
 - `text-decoration: line-through` on the unavailable name and handle.
+- `em`, `br` and `ol` in the retro columns and captions, and the margin on `ul` and `ol` that spaces them.
 - `bgcolor` with `background-color` on the masthead band.
 - `letter-spacing` on the snapshot labels.
 - The redrawn masthead title in Outlook Web, desktop and Mac.
+
+## Pulling starter changes
+
+A site made from this starter takes updates with `git merge starter/main`, then `npm ci` and `npm run migrate`,
+and commits what the migration changed with the merge. `scripts/migrate.mjs` runs every file in
+`scripts/migrations/` in name order over the folders each one names. It reads every file before it writes any, so a
+broken file stops the run with nothing changed. `--dry-run` writes nothing, and `--json` prints the result for
+scripts. prepare-sprint-review runs it with `--json` before each write, and stops when the site lacks the newest
+migration its writer needs. Captions and Text bodies were strings and stay as they are, now read as markdown, so
+they need no migration.

@@ -48,15 +48,7 @@
   "sections": [
     {
       "heading": "Internal Hours",
-      "items": [
-        {
-          "image": "/uploads/sprint-12/internal-hours.svg",
-          "caption": "Internal hours, Sprint 12: everyone is at or near their target",
-          "sourceLabel": "Hours report",
-          "sourceUrl": "https://example.com/reports/internal-hours",
-          "placeholder": "Paste screenshot of Internal Hours in the editor"
-        }
-      ],
+      "body": "![](/uploads/sprint-12/internal-hours.svg)\n\nInternal hours, Sprint 12: everyone is at or near their target - [Hours report](https://example.com/reports/internal-hours)\n",
       "_template": "figures"
     },
     {
@@ -193,43 +185,30 @@
         {
           "member": "Priya",
           "tools": "Claude Code, Copilot",
-          "limits": "never"
+          "planUsed": 82
         },
         {
           "member": "Jordan",
           "tools": "Claude Code",
-          "limits": "sometimes"
+          "planUsed": 61
         },
         {
           "member": "Mei",
           "tools": "Copilot, ChatGPT",
-          "limits": "often"
+          "planUsed": 34
         },
         {
           "member": "Tom",
           "tools": "Claude Code, Cursor",
-          "limits": "never"
+          "planUsed": 90
         }
       ],
-      "caption": "Claude Code is the team's main tool; Mei is the only one hitting limits often",
+      "caption": "Claude Code is the team's main tool; Mei has used only a third of her plan",
       "_template": "aiTools"
     },
     {
       "heading": "AI Stats",
-      "items": [
-        {
-          "image": "/uploads/sprint-12/claude-stats.svg",
-          "title": "Claude Stats",
-          "caption": "Claude Code usage, Sprint 12",
-          "placeholder": "Paste Claude Stats screenshot in the editor"
-        },
-        {
-          "image": "/uploads/sprint-12/copilot-stats.svg",
-          "title": "Copilot Stats",
-          "caption": "Copilot usage, Sprint 12",
-          "placeholder": "Paste Copilot Stats screenshot in the editor"
-        }
-      ],
+      "body": "### Claude Stats\n\n![](/uploads/sprint-12/claude-stats.svg)\n\nClaude Code usage, Sprint 12\n\n### Copilot Stats\n\n![](/uploads/sprint-12/copilot-stats.svg)\n\nCopilot usage, Sprint 12\n",
       "_template": "figures"
     },
     {
@@ -253,21 +232,16 @@
         }
       ],
       "_template": "cards"
+    },
+    {
+      "heading": "Heads up",
+      "body": "**Vendor sandbox:** it is down for maintenance on Friday. The [status page](https://example.com/status) has the times.\n",
+      "_template": "text"
     }
   ],
   "retro": {
-    "wentWell": [
-      "Priya: password reset shipped early enough to get real feedback",
-      "Jordan: pairing on the checkout bug got it fixed in a day",
-      "Mei: the dashboard spike gave us a number to aim at"
-    ],
-    "didntGoWell": [
-      "Tom: the billing queue was blocked for four days waiting on the vendor",
-      "Alex: the framework upgrade PR sat in review for a week"
-    ],
-    "improvements": [
-      "Raise vendor dependencies at Sprint Planning, not mid-Sprint",
-      "Review PRs before starting new work each morning"
-    ]
+    "wentWell": "* Priya: **password reset** shipped early enough to get real feedback\n* Jordan: pairing on the checkout bug got it fixed in a day\n* Mei: the dashboard spike gave us a number to aim at\n",
+    "didntGoWell": "* Tom: the billing queue was blocked for four days waiting on the vendor\n* Alex: the framework upgrade PR sat in review for a week\n",
+    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n"
   }
 }

@@ -1,4 +1,5 @@
 import type { Maybe, SectionBlock } from "../components/sprint/section-kit";
+import { isRichTextEmpty, type RichNode } from "./rich-text";
 
 type Estimated = { estimate?: Maybe<number>; status?: Maybe<string> };
 
@@ -29,7 +30,11 @@ const FIXED_HEADINGS = ["Sprint Details", "References"];
 export const withoutBlank = (sections: Maybe<Maybe<SectionBlock>[]>, isEmpty: (section: SectionBlock) => boolean) =>
   (sections ?? []).filter((section) => !section || !FIXED_HEADINGS.some((heading) => named(section, heading)) || !isEmpty(section));
 
-const said = (value: unknown) => value != null && value !== false && String(value).trim() !== "";
+// A rich-text field is an object even when the editor holds nothing, so it is read for its words.
+const said = (value: unknown) =>
+  typeof value === "object" && value !== null
+    ? !isRichTextEmpty(value as RichNode)
+    : value != null && value !== false && String(value).trim() !== "";
 
 // What makes an item worth a row, for the templates whose new items arrive with a label already set.
 const ITEM_KEYS: Record<string, string[]> = {

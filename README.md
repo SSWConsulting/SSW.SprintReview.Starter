@@ -55,29 +55,75 @@ and Overall Project Snapshot. A new forecast starts with The Team, Sprint Backlo
 | Section          | Use it for                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------- |
 | Backlog          | The Sprint's backlog: ID, title, assignee, status badge (nine statuses), effort, BONUS, MOVED TO and CARRY OVER tags, and the stats line |
-| Figures          | Internal hours, AI stats, dashboards and screenshots, each with a caption and source link |
+| Figures          | Internal hours, AI stats, dashboards and screenshots, with titles, captions, links and lists, in one editor |
 | Recent Velocity  | Committed against delivered for the last Sprints, with the current one highlighted    |
-| AI Tool Usage    | Who uses which AI tools and who hits limits                                           |
+| AI Tool Usage    | Who uses which AI tools and how much of their plan they used                          |
 | Cards            | Big numbers, four to a row (the Overall Project Snapshot)                             |
 | The Team         | Avatar, GitHub handle and availability, with unavailable people struck through        |
 | Deployments      | Releases per product this Sprint                                                      |
 | Metrics          | A number last Sprint against this Sprint, with the change coloured                    |
 | Progress         | Epics or milestones as closed / total, and the change in percent                      |
 | List             | Highlights, R&D, risks                                                                |
-| Text             | Anything else, as body text or small print                                            |
+| Text             | Anything else, as body text or small print, with bold, italic, links and lists        |
 
 Tick **Part of the section above** to show a section with a smaller heading, as part of the one before
 it. Give a figure, list or text a **Placeholder** to say what belongs there until someone fills it in.
 
 Write an issue as `web#42` in a goal, list or text section and it links to
 `github.com/<GitHub owner>/web/issues/42`. Write `acme/web#42` to name the owner. `[label](https://...)`
-is a link.
+is a link in a goal or list; a text section has a link button instead (see below).
+
+In AI Tool Usage, enter each person's **Plan used** as a percent of their AI plan this Sprint, 0 to 100.
+The table shows it as a dot and the number: 🟢 75 and up, 🟡 50 to 74, 🔴 below 50. A row with no percent keeps
+the Hitting limits answer it was saved with, so a document from before this field renders as it did until
+someone types a percent.
+
+### Formatting the retro, the captions and the text
+
+The three retro columns, the AI Tool Usage caption, each person's AI tools and the body of a Text section are rich
+text. Click one and its editor opens with a small toolbar: bold, italic, link, bulleted list and numbered list. A
+caption has no bold button, because the template sets every caption in bold already. A Text section you
+saved earlier as plain text opens in the same editor, with its links and paragraphs as they were. Shift+Enter starts a new line inside a paragraph
+or list item. Headings, quotes, code, images and tables are not offered, because the email cannot carry
+them, and anything of that kind pasted in is shown as plain text.
+
+Each of these fields is saved in the Sprint's JSON file as markdown, so the file still reads and diffs
+well:
+
+```json
+"wentWell": "* Priya: **password reset** shipped early\n* Jordan: pairing fixed the checkout bug\n"
+```
+
+An emptied field is saved as `""`. The page then shows its placeholder, and the copied email leaves the
+column or caption out.
+
+### Figures
+
+A Figures section is one rich-text editor, so a screenshot, its title, its caption and a note about it sit
+where you put them. The toolbar adds an image button and one heading level to the usual bold, italic, link, bulleted list and
+numbered list.
+
+- **Image** opens Tina's media manager. Upload a screenshot there and it is saved in `public/uploads/`, then
+  insert it. The picture sits in the template's grey frame.
+- A **heading** above a picture is that figure's title, for example Claude Stats. It is drawn in the template's
+  small heading style.
+- The **paragraph straight under a picture** is its caption, inside the frame in the template's bold caption
+  style. The email adds `Figure:` in front. A link in it is the source link.
+- Any other paragraph, list or heading is drawn as text between the figures.
+
+```json
+"body": "### Claude Stats\n\n![](/uploads/sprint-12/claude-stats.svg)\n\nClaude Code usage, Sprint 12 - [Usage report](https://example.com/usage)\n"
+```
+
+An empty body shows the section's Placeholder on the page, and the copied email leaves the section out. A
+section saved before this, as a list of figures that each held a title, image, caption and source, still opens
+and draws. Its list shows as "Figures (old)" in the editor until `npm run migrate` moves it into the body.
 
 ### What an empty part does
 
 The page always shows a placeholder, so people can see what to fill in. The copied email leaves out
 every part with nothing in it, its heading and rule with it: a section with no items (or only blank
-ones, such as a Sprint Backlog row with no title, ID or link), a figure with no image, a retro column with no entries, a Details row with no value, the goals, the greeting. A note
+ones, such as a Sprint Backlog row with no title, ID or link), a Figures section with nothing in its body, a retro column, caption or Text section with no text, a Details row with no value, the goals, the greeting. A note
 beside the Copy for Email button lists what was left out, so it is never a surprise. A section you write
 yourself is always copied unless you say when it is empty (`CLAUDE.md` shows how).
 
@@ -101,10 +147,9 @@ review and the next forecast from the board. You then open them at `/admin`, add
 knows, and copy the email. Its `tina-site.md` moves the two sample files (`sprint-12` and `sprint-13`)
 aside when it sets a team up, so keep those names if you change the samples.
 
-The skill's script still writes the older page shapes: goals without outcomes, plain lists for velocity,
-AI tool usage and the team, text for the details, and six statuses. Those render in the new look, and
-you can switch a part to Recent Velocity, AI Tool Usage, Cards or The Team in the editor. Until the
-script writes the new shapes, the nine statuses and the new sections are filled by hand.
+The skill writes the retro empty, for people to fill in at the meeting, and puts each dashboard it captures
+into a Figures section as a heading, the picture and its caption. A site made before the rich-text update
+needs the starter's changes merged first (see Pulling starter changes), and the skill says so.
 
 ## Make it yours
 
@@ -136,11 +181,36 @@ Everything inside the bordered card is copied as-is, so it follows email rules r
   for these (`lib/outlook-safe.ts`) and says so if it finds any.
 - Never set column widths by hand on a table with a header row: `Grid` sizes those from the content.
   Either way, the copy freezes the widths the page drew into the email.
-- Give each list item its own `tinaField` so clicking it on the page opens that item in the editor.
+- Give each list item its own `tinaField` so clicking it on the page opens that item in the editor. A
+  rich-text field is one field, so it takes one `tinaField` on its wrapper.
+- Draw a rich-text field with `RichText` from `components/email/rich-text.tsx`, which keeps to the
+  paragraphs, lists, links, bold and italic the email can carry.
 
 `CLAUDE.md` has the full rules, a parity check that compares the copied email with the page, and the
 list of styles still to be pasted into a real Outlook. Run the check after changing a section, custom
 ones included.
+
+## Pulling starter changes
+
+A site made from this starter takes an update with `git merge starter/main`, then `npm ci`, then
+`npm run migrate`. Commit what the migration changed together with the merge, and run `npm run dev` once to
+commit `tina/tina-lock.json` if it changed.
+
+Some updates change the shape of what a Sprint file stores. Each of those ships a migration in
+`scripts/migrations/`, and `npm run migrate` runs every one in order. A migration only touches a file still
+in the older shape, so run it after every merge: a file that is already up to date is left alone, and a second
+run changes nothing. It prints each file and field it changes. Add `-- --dry-run` to see that list without
+writing.
+
+| Migration             | What it changes |
+| --------------------- | --------------- |
+| `001-retro-rich-text` | Each retro column saved as a list becomes one bulleted list. Entries keep their words as typed, apart from `*` and `**`, which now make italic and bold. Until it runs, a column still saved as a list shows a notice on the page and is left out of the copied email. |
+| `002-figures-body`    | A Figures list moves into the section's body with its titles, images, captions and source links, and the email reads the same. A section that only holds prompts becomes the section's Placeholder. |
+
+A Figures list moves only when every figure in the section has its image. A figure still waiting for its
+picture, with a caption or source already typed in, would start showing in the email as text with no picture,
+so the section stays as it is and the output says which figure to finish. Run `npm run migrate` again once it
+has its picture.
 
 ## Deploying with TinaCloud
 

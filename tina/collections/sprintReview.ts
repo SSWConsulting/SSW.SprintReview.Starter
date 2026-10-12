@@ -1,5 +1,8 @@
 import type { Collection } from "tinacms";
+import { richText } from "./fields";
 import { GOAL_STATUSES, sectionsField, sprintFields, sprintFilename } from "./shared";
+
+const retroField = (name: string, label: string) => richText(["bold", "italic", "link", "ul", "ol"], { name, label });
 
 const sprintReview: Collection = {
   label: "Sprint Reviews",
@@ -9,19 +12,12 @@ const sprintReview: Collection = {
   defaultItem: () => ({
     workingDays: 5,
     sections: [
-      { _template: "figures", heading: "Internal Hours", items: [{ placeholder: "Paste screenshot of Internal Hours in the editor" }] },
+      { _template: "figures", heading: "Internal Hours", placeholder: "Paste screenshot of Internal Hours in the editor" },
       { _template: "backlog", heading: "Sprint Backlog" },
       { _template: "velocity", heading: "Recent Velocity" },
       { _template: "list", heading: "R&D" },
       { _template: "aiTools", heading: "AI Tool Usage" },
-      {
-        _template: "figures",
-        heading: "AI Stats",
-        items: [
-          { title: "Claude Stats", placeholder: "Paste Claude Stats screenshot in the editor" },
-          { title: "Copilot Stats", placeholder: "Paste Copilot Stats screenshot in the editor" },
-        ],
-      },
+      { _template: "figures", heading: "AI Stats", placeholder: "Paste the Claude Stats and Copilot Stats screenshots in the editor" },
       {
         _template: "cards",
         heading: "Overall Project Snapshot",
@@ -50,9 +46,9 @@ const sprintReview: Collection = {
       name: "retro",
       label: "Sprint Retrospective",
       fields: [
-        { type: "string", name: "wentWell", label: "✅ What went well", list: true },
-        { type: "string", name: "didntGoWell", label: "❌ What didn't go so well", list: true },
-        { type: "string", name: "improvements", label: "💡 Improvements for next Sprint", list: true },
+        retroField("wentWell", "✅ What went well"),
+        retroField("didntGoWell", "❌ What didn't go so well"),
+        retroField("improvements", "💡 Improvements for next Sprint"),
       ],
     },
   ],

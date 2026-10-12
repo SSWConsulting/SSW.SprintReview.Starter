@@ -11,14 +11,7 @@ const sprintForecast: Collection = {
     sections: [
       { _template: "team", heading: "The Team" },
       { _template: "backlog", heading: "Sprint Backlog" },
-      {
-        _template: "figures",
-        heading: "AI Stats",
-        items: [
-          { title: "Claude Stats", placeholder: "Paste Claude Stats screenshot in the editor" },
-          { title: "Copilot Stats", placeholder: "Paste Copilot Stats screenshot in the editor" },
-        ],
-      },
+      { _template: "figures", heading: "AI Stats", placeholder: "Paste the Claude Stats and Copilot Stats screenshots in the editor" },
     ],
   }),
   fields: [

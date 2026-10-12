@@ -2,15 +2,17 @@
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
 import { A, Block, H2, H3, List, Pending, Section } from "../email/primitives";
+import { RichText } from "../email/rich-text";
 import type { Settings } from "../../lib/settings";
+import { isRichTextEmpty, isUnreadable, type RichTextValue } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, RULE_FORECAST, RULE_REVIEW } from "../../lib/ssw";
 import type { SprintDoc } from "./sprint-frame";
-import { present, spaced, type Maybe, type SprintKind } from "./section-kit";
+import { spaced, type Maybe, type SprintKind } from "./section-kit";
 
 type Retro = {
-  wentWell?: Maybe<Maybe<string>[]>;
-  didntGoWell?: Maybe<Maybe<string>[]>;
-  improvements?: Maybe<Maybe<string>[]>;
+  wentWell?: RichTextValue;
+  didntGoWell?: RichTextValue;
+  improvements?: RichTextValue;
 };
 
 const RETRO = [
@@ -19,36 +21,37 @@ const RETRO = [
   { key: "improvements", title: "💡 Improvements for Next Sprint" },
 ] as const;
 
+const OLD_SHAPE = "This column is saved as a list, which Tina cannot read as text. Run node scripts/migrate-rich-text.mjs.";
+
 /** The three retro columns. An empty column, or the whole part, is left out of the email. */
 export function RetroSection({ doc }: { doc: { retro?: Maybe<Retro> } }) {
   const retro = doc.retro;
-  const columns = RETRO.map((column) => present(retro?.[column.key]));
-  const allEmpty = columns.every((entries) => !entries.length);
-  const gaps = spaced(columns.map((entries) => !entries.length));
+  const empty = RETRO.map((column) => isRichTextEmpty(retro?.[column.key]));
+  const allEmpty = empty.every(Boolean);
+  const gaps = spaced(empty);
   return (
     <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty} label="Sprint Retrospective">
       <H2>Sprint Retrospective</H2>
       {RETRO.map((column, index) => {
-        const entries = columns[index];
+        const field = retro ? tinaField(retro as any, column.key) : undefined;
         return (
           <Block
             key={column.key}
             bottom={gaps[index].bottom}
-            copy={entries.length ? undefined : "empty"}
+            copy={empty[index] ? "empty" : undefined}
             label={`Sprint Retrospective: ${column.title.replace(/^\S+\s/, "")}`}
           >
             <H3 tone="ink" top={gaps[index].top}>
               {column.title}
             </H3>
-            {entries.length ? (
-              <List
-                items={entries.map((entry) => entry.text)}
-                itemField={(item) => (retro ? tinaField(retro as any, column.key, entries[item].index) : undefined)}
-              />
-            ) : (
-              <Pending size={14} tinaField={retro ? tinaField(retro as any, column.key) : undefined}>
-                Click here to add items...
+            {empty[index] ? (
+              <Pending size={14} tinaField={field}>
+                {isUnreadable(retro?.[column.key]) ? OLD_SHAPE : "Click here to add items..."}
               </Pending>
+            ) : (
+              <Block top={8} bottom={8} tinaField={field}>
+                <RichText value={retro?.[column.key]} after={6} />
+              </Block>
             )}
           </Block>
         );
