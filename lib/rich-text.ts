@@ -8,7 +8,8 @@ export type RichNode = {
   url?: string;
   bold?: boolean;
   italic?: boolean;
-  children?: RichNode[];
+  /** An array, or a single node: Tina gives one object when a list item holds one raw HTML element. */
+  children?: RichNode[] | RichNode;
   /** Space below this block, set by `toBlocks`. */
   gapAfter?: number;
   /** Space above this block, set by `toBlocks` on the first only. */
@@ -32,24 +33,30 @@ export const safeUrl = (url?: string | null) => {
   return SAFE_URL.test(compact) ? url!.trim() : undefined;
 };
 
+const kids = (node?: RichNode | null): RichNode[] => {
+  const children = node?.children;
+  return Array.isArray(children) ? children : children ? [children] : [];
+};
+
 const textOf = (node: RichNode): string => {
   if (typeof node.text === "string") return node.text;
   if (node.type === "break") return " ";
-  const parts = (node.children ?? []).map(textOf);
+  const parts = kids(node).map(textOf);
   return CONTAINERS.has(node.type ?? "") ? parts.join(" ") : parts.join("");
 };
 
-/** What a value says, as one line. Used for labels, alt text and the empty test. */
+/** What a value says, as one line. Used for labels and alt text. */
 export const plainText = (value: RichTextValue) => textOf(value ?? {}).replace(/\s+/g, " ").trim();
 
 /**
  * Tina saves a root holding one empty paragraph when the editor is cleared, and keeps a blank
- * paragraph at the end of a filled one, so empty means "says nothing", not "has no nodes".
+ * paragraph at the end of a filled one, so empty means "draws nothing", not "has no nodes". It reads
+ * `toBlocks`, so what the page and the copy keep and what counts as filled cannot disagree.
  */
-export const isRichTextEmpty = (value: RichTextValue) => !plainText(value);
+export const isRichTextEmpty = (value: RichTextValue) => toBlocks(value).length === 0;
 
 /** Tina cannot read a value saved in another shape, such as a list of strings, and says so with a node of this type. */
-export const isUnreadable = (value: RichTextValue) => !!value?.children?.some((child) => child.type === "invalid_markdown");
+export const isUnreadable = (value: RichTextValue) => kids(value).some((child) => child.type === "invalid_markdown");
 
 const isInline = (node: RichNode) => typeof node.text === "string" || ["a", "break", "html_inline"].includes(node.type ?? "");
 
@@ -73,17 +80,17 @@ const inline = (node: RichNode): RichNode[] => {
   if (node.type === "html_inline" && typeof node.value === "string") return inline({ text: node.value });
   if (node.type === "a") {
     const url = safeUrl(node.url);
-    const children = inlines(node.children);
+    const children = inlines(kids(node));
     return url ? [{ type: "a", url, children }] : children;
   }
   // An unknown inline keeps its words and loses its look.
-  return inlines(node.children);
+  return inlines(kids(node));
 };
 
 const inlines = (nodes: RichNode[] = []): RichNode[] => joinText(nodes.flatMap(inline));
 
 const codeLines = (node: RichNode): RichNode[] => {
-  const rows: RichNode[][] = typeof node.value === "string" ? node.value.split("\n").map((line) => [{ text: line }]) : (node.children ?? []).map((row) => row.children ?? []);
+  const rows: RichNode[][] = typeof node.value === "string" ? node.value.split("\n").map((line) => [{ text: line }]) : kids(node).map((row) => kids(row));
   return rows.flatMap((row, index) => [...(index ? [{ type: "break" }] : []), ...inlines(row)]);
 };
 
@@ -91,7 +98,7 @@ const paragraph = (children: RichNode[], heading = false): RichNode[] =>
   plainText({ children }) ? [{ type: "p", children, ...(heading ? { heading } : {}) }] : [];
 
 const list = (node: RichNode): RichNode[] => {
-  const items = (node.children ?? []).flatMap(item);
+  const items = kids(node).flatMap(item);
   return items.length ? [{ type: node.type, children: items }] : [];
 };
 
@@ -103,12 +110,12 @@ const item = (node: RichNode): RichNode[] => {
     if (run.length) children.push({ type: "lic", children: inlines(run) });
     run = [];
   };
-  (node.children ?? []).forEach((child) => {
+  kids(node).forEach((child) => {
     if (isInline(child)) run.push(child);
     else {
       flush();
       if (LISTS.has(child.type ?? "")) children.push(...list(child));
-      else children.push({ type: "lic", children: inlines(child.children) });
+      else children.push({ type: "lic", children: inlines(kids(child)) });
     }
   });
   flush();
@@ -118,12 +125,12 @@ const item = (node: RichNode): RichNode[] => {
 const block = (node: RichNode): RichNode[] => {
   const type = node.type ?? "";
   if (LISTS.has(type)) return list(node);
-  if (type === "p" || type === "lic") return paragraph(inlines(node.children));
-  if (HEADINGS.has(type)) return paragraph(inlines(node.children), true);
+  if (type === "p" || type === "lic") return paragraph(inlines(kids(node)));
+  if (HEADINGS.has(type)) return paragraph(inlines(kids(node)), true);
   if (type === "code_block") return paragraph(codeLines(node));
   if (type === "html" && typeof node.value === "string") return paragraph(inlines([{ text: node.value }]));
   if (type === "blockquote") {
-    const children = node.children ?? [];
+    const children = kids(node);
     return children.some(isInline) ? paragraph(inlines(children)) : children.flatMap(block);
   }
   // An image, rule, table, embed or unparsed markdown has no place in the email.
@@ -132,10 +139,10 @@ const block = (node: RichNode): RichNode[] => {
 
 const spaceList = (node: RichNode, gap: number): RichNode => ({
   ...node,
-  children: (node.children ?? []).map((li, index, items) => ({
+  children: kids(node).map((li, index, items) => ({
     ...li,
     gapAfter: index === items.length - 1 ? 0 : gap,
-    children: (li.children ?? []).map((child) => (LISTS.has(child.type ?? "") ? { ...spaceList(child, gap), gapAfter: 0 } : child)),
+    children: kids(li).map((child) => (LISTS.has(child.type ?? "") ? { ...spaceList(child, gap), gapAfter: 0 } : child)),
   })),
 });
 
@@ -157,15 +164,15 @@ type Options = {
  * so the renderer needs no stylesheet and no `:first-child`.
  */
 export function toBlocks(value: RichTextValue, { gap = 6, before = 0, after = 0, prefix, source }: Options = {}): RichNode[] {
-  const blocks = (value?.children ?? []).flatMap(block);
+  const blocks = kids(value).flatMap(block);
   if (blocks.length && prefix && !PREFIXED.test(plainText({ children: blocks }))) {
-    if (blocks[0].type === "p") blocks[0] = { ...blocks[0], children: joinText([{ type: "text", text: `${prefix}: ` }, ...(blocks[0].children ?? [])]) };
+    if (blocks[0].type === "p") blocks[0] = { ...blocks[0], children: joinText([{ type: "text", text: `${prefix}: ` }, ...kids(blocks[0])]) };
     else blocks.unshift({ type: "p", children: [{ type: "text", text: `${prefix}:` }] });
   }
   if (source?.label?.trim()) {
     const link: RichNode = { type: "a", url: safeUrl(source.url), children: [{ type: "text", text: source.label }] };
     const last = blocks[blocks.length - 1];
-    if (last?.type === "p") blocks[blocks.length - 1] = { ...last, children: joinText([...(last.children ?? []), { type: "text", text: " - " }, link]) };
+    if (last?.type === "p") blocks[blocks.length - 1] = { ...last, children: joinText([...kids(last), { type: "text", text: " - " }, link]) };
     else blocks.push({ type: "p", children: [link] });
   }
   return blocks.map((node, index) => ({

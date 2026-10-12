@@ -104,8 +104,10 @@ built so the page and the email cannot drift apart:
   line breaks. A heading, quote, code block, image, table or other mark that gets in by paste or shortcut
   becomes plain text, and a link that is not http, https, mailto, tel or relative loses its link. Spacing is
   a margin on each block, so there is no empty paragraph for a trailing blank line to draw.
-- A rich-text field is empty when it has no words (`isRichTextEmpty`), however many empty paragraphs the
-  editor saved. A retro column still saved as a list reads as empty and says so on the page.
+- A rich-text field is empty when `toBlocks()` draws nothing from it (`isRichTextEmpty`), however many empty
+  paragraphs the editor saved, so a field holding only a table is empty and one holding only `<br>` is not.
+  A retro column still saved as a list reads as empty and says so on the page. Tina gives `children` as one
+  object, not an array, when a list item holds a single raw HTML element, so read it through `kids()`.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
   it has content. A blank one is left off the page and the fixed block shows, so the SSW rule and Project
   Portal links stay in the email.
