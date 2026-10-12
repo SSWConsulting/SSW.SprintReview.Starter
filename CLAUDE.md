@@ -25,6 +25,8 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 - The sample content keeps the names `content/sprint-review/sprint-12.json` and
   `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
   aside when it sets a team up. Do not add a third sample file.
+- An update that changes what a Sprint file stores ships a script under `scripts/` that moves saved files to
+  the new shape and can be run twice. Add its row to the table in the README's Pulling starter changes.
 - A new field name inside any section's `items` must keep one type across all templates. GraphQL
   rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
   `isCurrent`.
@@ -78,7 +80,8 @@ built so the page and the email cannot drift apart:
   items carry `tinaField(doc, "<list>", index)` (`List` takes `itemField` for this), and an item's box
   carries `tinaField(item)`. A list-level hook goes only on the empty-state placeholder, so the first
   item can be added. On a populated list it makes a click select the whole list, and for a list of
-  objects Tina opens an empty input you cannot type in. Fixed text has no hook: the details labels, the
+  objects Tina opens an empty input you cannot type in. A rich-text field (a retro column, a caption) is
+  one field, so it takes one hook, on its wrapper. Fixed text has no hook: the details labels, the
   rule links, the footer and the headings of the fixed parts.
 - A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
   hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
@@ -91,6 +94,18 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
+- The retro columns and every caption (`figures`, `aiTools`) are Tina rich-text fields. `richText()` in
+  `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
+  so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
+  A caption has no bold button because the template's captions are bold already. The default `mdx` parser
+  rejects text such as `<T>` or `{braces}` as unreadable, so it is not used.
+- A rich-text field is drawn only by `RichText` (`components/email/rich-text.tsx`) through `TinaMarkdown`,
+  after `toBlocks()` in `lib/rich-text.ts` has cut the tree down to paragraphs, lists, links, bold, italic and
+  line breaks. A heading, quote, code block, image, table or other mark that gets in by paste or shortcut
+  becomes plain text, and a link that is not http, https, mailto, tel or relative loses its link. Spacing is
+  a margin on each block, so there is no empty paragraph for a trailing blank line to draw.
+- A rich-text field is empty when it has no words (`isRichTextEmpty`), however many empty paragraphs the
+  editor saved. A retro column still saved as a list reads as empty and says so on the page.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
   it has content. A blank one is left off the page and the fixed block shows, so the SSW rule and Project
   Portal links stay in the email.
@@ -162,9 +177,15 @@ proves the test can fail.
 
 Then three more, on a copy of a sample under a throwaway name (move it to `junk/` after):
 
-- Drop test: blank the goals, the Details values, every image and every team member. The copied email
-  has none of the placeholder text, no heading of an empty part and no FROM CALL, and the note beside
-  the button lists each heading it left out.
+- Drop test: blank the goals, the Details values, every image, every team member, every retro column and
+  every caption. The copied email has none of the placeholder text, no heading of an empty part and no
+  FROM CALL, and the note beside the button lists each heading it left out.
+- Rich text: in a copy of a review, put bold, italic, a link, a bulleted list, a numbered list and a line
+  break into a retro column, and italic, a link and a list into a caption, in the editor. Save. The file
+  holds markdown, the page shows each, and the parity check gives 0 diffs. The check only compares leaf
+  elements, so also compare every `li`, `p`, `strong`, `em`, `a` and `br` between the page and the copy.
+- Old shape: a retro column saved as a list shows the notice, and `node scripts/migrate-rich-text.mjs`
+  moves it.
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.
 - Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
@@ -189,6 +210,15 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 - `overflow: hidden` on the card table.
 - `border-left` and `border-top` on a cell or a nested table (goal cards, quote, team cards).
 - `text-decoration: line-through` on the unavailable name and handle.
+- `em`, `br` and `ol` in the retro columns and captions, and the margin on `ul` and `ol` that spaces them.
 - `bgcolor` with `background-color` on the masthead band.
 - `letter-spacing` on the snapshot labels.
 - The redrawn masthead title in Outlook Web, desktop and Mac.
+
+## Pulling starter changes
+
+A site made from this starter takes updates with `git merge starter/main`. After merging the update that
+made the retro columns and captions rich text, run `node scripts/migrate-rich-text.mjs` once and commit
+what it changed. It turns each retro list into a bulleted markdown list, keeps `**bold**`, and leaves a
+file it has already moved alone. Captions were strings and stay as they are, now read as markdown. Whoever
+adds the next script of this kind adds a line here and a row to the README.

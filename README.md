@@ -73,11 +73,29 @@ Write an issue as `web#42` in a goal, list or text section and it links to
 `github.com/<GitHub owner>/web/issues/42`. Write `acme/web#42` to name the owner. `[label](https://...)`
 is a link.
 
+### Formatting the retro and the captions
+
+The three retro columns and every figure and table caption are rich text. Click one and its editor opens
+with a small toolbar: bold, italic, link, bulleted list and numbered list. A caption has no bold button,
+because the template sets every caption in bold already. Shift+Enter starts a new line inside a paragraph
+or list item. Headings, quotes, code, images and tables are not offered, because the email cannot carry
+them, and anything of that kind pasted in is shown as plain text.
+
+Each of these fields is saved in the Sprint's JSON file as markdown, so the file still reads and diffs
+well:
+
+```json
+"wentWell": "* Priya: **password reset** shipped early\n* Jordan: pairing fixed the checkout bug\n"
+```
+
+An emptied field is saved as `""`. The page then shows its placeholder, and the copied email leaves the
+column or caption out.
+
 ### What an empty part does
 
 The page always shows a placeholder, so people can see what to fill in. The copied email leaves out
 every part with nothing in it, its heading and rule with it: a section with no items (or only blank
-ones, such as a Sprint Backlog row with no title, ID or link), a figure with no image, a retro column with no entries, a Details row with no value, the goals, the greeting. A note
+ones, such as a Sprint Backlog row with no title, ID or link), a figure with no image, a retro column or caption with no text, a Details row with no value, the goals, the greeting. A note
 beside the Copy for Email button lists what was left out, so it is never a surprise. A section you write
 yourself is always copied unless you say when it is empty (`CLAUDE.md` shows how).
 
@@ -104,7 +122,9 @@ aside when it sets a team up, so keep those names if you change the samples.
 The skill's script still writes the older page shapes: goals without outcomes, plain lists for velocity,
 AI tool usage and the team, text for the details, and six statuses. Those render in the new look, and
 you can switch a part to Recent Velocity, AI Tool Usage, Cards or The Team in the editor. Until the
-script writes the new shapes, the nine statuses and the new sections are filled by hand.
+script writes the new shapes, the nine statuses and the new sections are filled by hand. It also still
+writes the retro as three empty lists, which Tina cannot read as rich text, so run
+`node scripts/migrate-rich-text.mjs` after it writes a review. That clears the empty lists.
 
 ## Make it yours
 
@@ -136,11 +156,29 @@ Everything inside the bordered card is copied as-is, so it follows email rules r
   for these (`lib/outlook-safe.ts`) and says so if it finds any.
 - Never set column widths by hand on a table with a header row: `Grid` sizes those from the content.
   Either way, the copy freezes the widths the page drew into the email.
-- Give each list item its own `tinaField` so clicking it on the page opens that item in the editor.
+- Give each list item its own `tinaField` so clicking it on the page opens that item in the editor. A
+  rich-text field is one field, so it takes one `tinaField` on its wrapper.
+- Draw a rich-text field with `RichText` from `components/email/rich-text.tsx`, which keeps to the
+  paragraphs, lists, links, bold and italic the email can carry.
 
 `CLAUDE.md` has the full rules, a parity check that compares the copied email with the page, and the
 list of styles still to be pasted into a real Outlook. Run the check after changing a section, custom
 ones included.
+
+## Pulling starter changes
+
+A site made from this starter takes an update with `git merge starter/main`, then `npm ci`. Some updates
+change the shape of what a Sprint file stores, and each of those comes with a script under `scripts/`. Run
+it once after the merge, then commit what it changed.
+
+| Update                                          | After merging                          |
+| ----------------------------------------------- | -------------------------------------- |
+| The retro columns and captions became rich text | `node scripts/migrate-rich-text.mjs`   |
+
+The script prints each file and field it changes. Add `--dry-run` to see that list without writing, and
+run it again whenever you like: a file it has already moved is left alone. Until it has run, a retro
+column still saved as a list shows a notice on the page and is left out of the copied email. Then run
+`npm run dev` once and commit `tina/tina-lock.json` if it changed.
 
 ## Deploying with TinaCloud
 
