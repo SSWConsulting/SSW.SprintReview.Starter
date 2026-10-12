@@ -1,13 +1,14 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Badge, Block, Callout, Chip, Figure, Grid, H2, H3, List, Note, Pending, Section, Td } from "../email/primitives";
+import { A, Badge, Block, Callout, Chip, Grid, H2, H3, List, Note, Pending, Section, Td } from "../email/primitives";
 import { RichText } from "../email/rich-text";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
 import { isRichTextEmpty, type RichTextValue } from "../../lib/rich-text";
 import { hasItems, templateOf } from "../../lib/sections";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
+import { Figures, isFiguresEmpty } from "./figures";
 import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
 import { statusBadge } from "./status";
 import {
@@ -33,14 +34,6 @@ type BacklogItem = {
   movedTo?: Maybe<number>;
   origin?: Maybe<string>;
   bold?: Maybe<boolean>;
-};
-type FigureItem = {
-  title?: Maybe<string>;
-  image?: Maybe<string>;
-  caption?: RichTextValue;
-  sourceLabel?: Maybe<string>;
-  sourceUrl?: Maybe<string>;
-  placeholder?: Maybe<string>;
 };
 type Deployment = { product?: Maybe<string>; count?: Maybe<number>; versions?: Maybe<string> };
 type Metric = { label?: Maybe<string>; url?: Maybe<string>; previous?: Maybe<number>; current?: Maybe<number>; lowerIsBetter?: Maybe<boolean> };
@@ -171,47 +164,6 @@ const Backlog: SectionRenderer = ({ section, kind, githubOwner, sprintNumber }) 
           {linkify(section.fromCall, githubOwner)}
         </Callout>
       ) : null}
-    </>
-  );
-};
-
-const Figures: SectionRenderer = ({ section }) => {
-  const items: Maybe<FigureItem>[] = section.items ?? [];
-  const heading = section.heading || "Figure";
-  if (!items.length) {
-    return (
-      <Block tinaField={field(section, "items")}>
-        <Figure pending={`Paste screenshot of ${heading} in the editor`} />
-      </Block>
-    );
-  }
-  const gaps = spaced(items.map((item) => !item?.image));
-  return (
-    <>
-      {items.map((item, index) => (
-        <Block
-          key={index}
-          top={gaps[index].top}
-          bottom={gaps[index].bottom}
-          tinaField={field(item)}
-          copy={item?.image ? undefined : "empty"}
-          label={item?.title ? `${heading}: ${item.title}` : heading}
-        >
-          {item?.title ? (
-            <H3 top={0} tinaField={field(item, "title")}>
-              {item.title}
-            </H3>
-          ) : null}
-          <Figure
-            image={item?.image}
-            caption={item?.caption}
-            sourceLabel={item?.sourceLabel}
-            sourceUrl={item?.sourceUrl}
-            captionField={field(item, "caption")}
-            pending={item?.placeholder || (item?.title ? `Paste ${item.title} screenshot in the editor` : `Paste screenshot of ${heading} in the editor`)}
-          />
-        </Block>
-      ))}
     </>
   );
 };
@@ -440,7 +392,7 @@ const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
   aiTools: noItems,
   cards: noItems,
   team: noItems,
-  figures: (section) => !(section.items ?? []).some((item) => item?.image),
+  figures: isFiguresEmpty,
   list: (section) => !present(section.entries).length,
   text: (section) => isRichTextEmpty(section.body),
 };

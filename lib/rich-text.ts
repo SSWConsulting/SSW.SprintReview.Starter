@@ -8,6 +8,10 @@ export type RichNode = {
   text?: string;
   value?: string;
   url?: string;
+  /** What an image shows, for people who cannot see it. */
+  alt?: string;
+  /** The Caption box of Tina's image form. */
+  caption?: string | null;
   bold?: boolean;
   italic?: boolean;
   /** An array, or a single node: Tina gives one object when a list item holds one raw HTML element. */
@@ -26,14 +30,17 @@ const LISTS = new Set(["ul", "ol"]);
 const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const CONTAINERS = new Set(["root", "ul", "ol", "li", "blockquote", "code_block"]);
 const SAFE_URL = /^(https?:|mailto:|tel:|\/|#)/i;
+const SAFE_IMAGE_URL = /^(https?:\/\/|\/(?!\/))/i;
 const PREFIXED = /^(Figure|Table):/i;
 
+// Browsers ignore control characters and spaces inside a scheme, so a check reads without them.
+const compact = (url?: string | null) => (url ?? "").replace(/[\u0000-\u001f\u007f\s]+/g, "");
+
 /** A link target the email may carry. Anything else (javascript:, data:) is dropped. */
-export const safeUrl = (url?: string | null) => {
-  // Browsers ignore control characters and spaces inside a scheme, so the check reads without them.
-  const compact = (url ?? "").replace(/[\u0000-\u001f\u007f\s]+/g, "");
-  return SAFE_URL.test(compact) ? url!.trim() : undefined;
-};
+export const safeUrl = (url?: string | null) => (SAFE_URL.test(compact(url)) ? url!.trim() : undefined);
+
+/** An image the email may carry: a path on this site or a web address. A data: URI or a script is dropped. */
+export const safeImageUrl = (url?: string | null) => (SAFE_IMAGE_URL.test(compact(url)) ? url!.trim() : undefined);
 
 const kids = (node?: RichNode | null): RichNode[] => {
   const children = node?.children;
@@ -55,7 +62,7 @@ export const plainText = (value: RichTextValue) => textOf(value ?? {}).replace(/
  * paragraph at the end of a filled one, so empty means "draws nothing", not "has no nodes". It reads
  * `toBlocks`, so what the page and the copy keep and what counts as filled cannot disagree.
  */
-export const isRichTextEmpty = (value: RichTextValue) => toBlocks(value).length === 0;
+export const isRichTextEmpty = (value: RichTextValue, shape?: Shape) => toBlocks(value, shape).length === 0;
 
 /** Tina cannot read a value saved in another shape, such as a list of strings, and says so with a node of this type. */
 export const isUnreadable = (value: RichTextValue) => kids(value).some((child) => child.type === "invalid_markdown");
@@ -99,6 +106,38 @@ const codeLines = (node: RichNode): RichNode[] => {
 const paragraph = (children: RichNode[], heading = false): RichNode[] =>
   plainText({ children }) ? [{ type: "p", children, ...(heading ? { heading } : {}) }] : [];
 
+/** What a field may keep beyond paragraphs and lists. The Figures body keeps both. */
+export type Shape = {
+  /** Pictures from this site or the web, each as an `img` block. */
+  images?: boolean;
+  /** A heading of any level, as an `h3` block that the page draws in the template's h3 style. */
+  headings?: boolean;
+};
+
+const picture = (node: RichNode): RichNode[] => {
+  const url = safeImageUrl(node.url);
+  return url ? [{ type: "img", url, alt: node.alt?.trim() ?? "", caption: typeof node.caption === "string" ? node.caption.trim() : "" }] : [];
+};
+
+// Tina keeps a picture inside the paragraph it was typed in, so a paragraph is cut at each picture:
+// the words before it, the picture, the words after.
+const cutAtPictures = (node: RichNode): RichNode[] => {
+  const blocks: RichNode[] = [];
+  let run: RichNode[] = [];
+  const flush = () => {
+    blocks.push(...paragraph(inlines(run)));
+    run = [];
+  };
+  kids(node).forEach((child) => {
+    if (child.type === "img") {
+      flush();
+      blocks.push(...picture(child));
+    } else run.push(child);
+  });
+  flush();
+  return blocks;
+};
+
 const list = (node: RichNode): RichNode[] => {
   const items = kids(node).flatMap(item);
   return items.length ? [{ type: node.type, children: items }] : [];
@@ -124,18 +163,22 @@ const item = (node: RichNode): RichNode[] => {
   return plainText({ children }) ? [{ type: "li", children }] : [];
 };
 
-const block = (node: RichNode): RichNode[] => {
+const block = (node: RichNode, shape: Shape = {}): RichNode[] => {
   const type = node.type ?? "";
   if (LISTS.has(type)) return list(node);
-  if (type === "p" || type === "lic") return paragraph(inlines(kids(node)));
-  if (HEADINGS.has(type)) return paragraph(inlines(kids(node)), true);
+  if (type === "p" || type === "lic") return shape.images ? cutAtPictures(node) : paragraph(inlines(kids(node)));
+  if (type === "img") return shape.images ? picture(node) : [];
+  if (HEADINGS.has(type)) {
+    const children = inlines(kids(node));
+    return shape.headings ? (plainText({ children }) ? [{ type: "h3", children }] : []) : paragraph(children, true);
+  }
   if (type === "code_block") return paragraph(codeLines(node));
   if (type === "html" && typeof node.value === "string") return paragraph(inlines([{ text: node.value }]));
   if (type === "blockquote") {
     const children = kids(node);
-    return children.some(isInline) ? paragraph(inlines(children)) : children.flatMap(block);
+    return children.some(isInline) ? paragraph(inlines(children)) : children.flatMap((child) => block(child));
   }
-  // An image, rule, table, embed or unparsed markdown has no place in the email.
+  // A rule, table, embed or unparsed markdown has no place in the email.
   return isInline(node) ? paragraph(inlines([node])) : [];
 };
 
@@ -187,17 +230,17 @@ type Options = {
   /** Links `web#42` to `githubOwner`'s issues, and `acme/web#42` to its own owner's. */
   linkIssues?: boolean;
   githubOwner?: string | null;
-};
+} & Shape;
 
 /**
- * The blocks to draw: paragraphs and lists only, blanks dropped, each carrying the space around it
- * so the renderer needs no stylesheet and no `:first-child`.
+ * The blocks to draw: paragraphs and lists (and pictures and headings where `Shape` asks for them), blanks
+ * dropped, each carrying the space around it so the renderer needs no stylesheet and no `:first-child`.
  */
 export function toBlocks(
   value: RichTextValue,
-  { gap = 6, itemGap = 6, before = 0, after = 0, prefix, source, linkIssues, githubOwner }: Options = {}
+  { gap = 6, itemGap = 6, before = 0, after = 0, prefix, source, linkIssues, githubOwner, images, headings }: Options = {}
 ): RichNode[] {
-  const flat = kids(value).flatMap(block);
+  const flat = kids(value).flatMap((child) => block(child, { images, headings }));
   const blocks = linkIssues ? linkRefs(flat, githubOwner) : flat;
   if (blocks.length && prefix && !PREFIXED.test(plainText({ children: blocks }))) {
     if (blocks[0].type === "p") blocks[0] = { ...blocks[0], children: joinText([{ type: "text", text: `${prefix}: ` }, ...kids(blocks[0])]) };

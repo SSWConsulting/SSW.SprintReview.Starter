@@ -197,6 +197,7 @@ const FIGURE_WIDTH = CONTENT_WIDTH - 2 * FIGURE_PAD;
 /** A pasted screenshot with its caption in the template's grey frame, or the dashed prompt to add one. */
 export function Figure({
   image,
+  alt,
   caption,
   sourceLabel,
   sourceUrl,
@@ -204,6 +205,8 @@ export function Figure({
   pending = "Paste a screenshot in the editor",
 }: {
   image?: string | null;
+  /** Used when the caption says nothing, for people whose mail client blocks the picture. */
+  alt?: string;
   caption?: RichTextValue;
   sourceLabel?: string | null;
   sourceUrl?: string | null;
@@ -253,7 +256,7 @@ export function Figure({
                   <td style={{ padding: "8px 0" }}>
                     <Img
                       src={image}
-                      alt={plainText(caption)}
+                      alt={plainText(caption) || alt || ""}
                       width={FIGURE_WIDTH}
                       style={{ width: "100%", maxWidth: `${FIGURE_WIDTH}px`, height: "auto" }}
                     />

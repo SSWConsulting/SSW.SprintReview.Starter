@@ -12,19 +12,12 @@ const sprintReview: Collection = {
   defaultItem: () => ({
     workingDays: 5,
     sections: [
-      { _template: "figures", heading: "Internal Hours", items: [{ placeholder: "Paste screenshot of Internal Hours in the editor" }] },
+      { _template: "figures", heading: "Internal Hours", placeholder: "Paste screenshot of Internal Hours in the editor" },
       { _template: "backlog", heading: "Sprint Backlog" },
       { _template: "velocity", heading: "Recent Velocity" },
       { _template: "list", heading: "R&D" },
       { _template: "aiTools", heading: "AI Tool Usage" },
-      {
-        _template: "figures",
-        heading: "AI Stats",
-        items: [
-          { title: "Claude Stats", placeholder: "Paste Claude Stats screenshot in the editor" },
-          { title: "Copilot Stats", placeholder: "Paste Copilot Stats screenshot in the editor" },
-        ],
-      },
+      { _template: "figures", heading: "AI Stats", placeholder: "Paste the Claude Stats and Copilot Stats screenshots in the editor" },
       {
         _template: "cards",
         heading: "Overall Project Snapshot",

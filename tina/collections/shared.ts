@@ -1,7 +1,7 @@
 import type { Template, TinaField } from "tinacms";
 import { plainText } from "../../lib/rich-text";
 import { customSectionTemplates } from "./custom-sections";
-import { captionField, figureFields, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
+import { captionField, figureFields, figuresBody, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
 
 export const STATUSES = [
   { value: "done", label: "Done" },
@@ -93,10 +93,13 @@ const sharedTemplates: Template[] = [
     label: "Figures (burnup, dashboards, screenshots)",
     ui: { defaultItem: { heading: "Sprint Burnup" } },
     fields: [
+      figuresBody(),
+      placeholder("Shown in the empty frame until the figures are added"),
       {
         type: "object",
         name: "items",
-        label: "Figures",
+        label: "Figures (old)",
+        description: "Shown only while Figures above is blank. Run node scripts/migrate-rich-text.mjs to move these into it",
         list: true,
         fields: figureFields,
         ui: { itemProps: (item) => ({ label: item?.title || plainText(item?.caption) || item?.placeholder }) },
