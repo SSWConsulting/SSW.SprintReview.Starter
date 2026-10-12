@@ -149,7 +149,7 @@ const sharedTemplates: Template[] = [
         list: true,
         fields: [
           { type: "string", name: "member", label: "Team member" },
-          { type: "string", name: "tools", label: "AI tools" },
+          richText(["bold", "italic", "link", "ul", "ol"], { name: "tools", label: "AI tools" }),
           {
             type: "number",
             name: "planUsed",

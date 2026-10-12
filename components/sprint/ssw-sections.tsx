@@ -3,7 +3,8 @@ import React from "react";
 import { Img } from "react-email";
 import { Caption, Grid, Note, Pending, Td } from "../email/primitives";
 import { caps, colour, gap, text } from "../email/theme";
-import { isRichTextEmpty } from "../../lib/rich-text";
+import { isRichTextEmpty, type RichTextValue } from "../../lib/rich-text";
+import { RichText } from "../email/rich-text";
 import { hasItems } from "../../lib/sections";
 import { field, formatNumber, oneDecimal, plural, type Maybe, type SectionRenderer } from "./section-kit";
 
@@ -85,7 +86,7 @@ const LIMITS: Record<string, string> = {
   often: "❌ Often",
 };
 
-type AiRow = { member?: Maybe<string>; tools?: Maybe<string>; planUsed?: Maybe<number>; limits?: Maybe<string> };
+type AiRow = { member?: Maybe<string>; tools?: RichTextValue; planUsed?: Maybe<number>; limits?: Maybe<string> };
 
 /** The share of a plan used, as a dot (green from 75, yellow from 50, red below) and the percent. */
 const planUsed = (percent: number) => {
@@ -108,7 +109,9 @@ export const AiTools: SectionRenderer = ({ section }) => {
         {items.map((row, index) => (
           <tr key={index}>
             <Td tinaField={field(row, "member")}>{row?.member}</Td>
-            <Td tinaField={field(row, "tools")}>{row?.tools}</Td>
+            <Td tinaField={field(row, "tools")}>
+              <RichText value={row?.tools} />
+            </Td>
             <Td tinaField={field(row, isOld(row) ? "limits" : "planUsed")}>
               {row?.planUsed != null ? planUsed(row.planUsed) : LIMITS[row?.limits ?? ""]}
             </Td>
