@@ -3,6 +3,7 @@ import React from "react";
 import { Img } from "react-email";
 import { Caption, Grid, Note, Pending, Td } from "../email/primitives";
 import { caps, colour, text } from "../email/theme";
+import { isRichTextEmpty } from "../../lib/rich-text";
 import { hasItems } from "../../lib/sections";
 import { field, formatNumber, oneDecimal, plural, type Maybe, type SectionRenderer } from "./section-kit";
 
@@ -89,7 +90,7 @@ type AiRow = { member?: Maybe<string>; tools?: Maybe<string>; limits?: Maybe<str
 export const AiTools: SectionRenderer = ({ section }) => {
   const items: Maybe<AiRow>[] = section.items ?? [];
   if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the team members</Pending>;
-  const caption = section.caption?.trim();
+  const hasCaption = !isRichTextEmpty(section.caption);
   return (
     <>
       <Grid head={[{ label: "Team Member" }, { label: "AI Tools" }, { label: "Hitting Limits" }]}>
@@ -101,10 +102,8 @@ export const AiTools: SectionRenderer = ({ section }) => {
           </tr>
         ))}
       </Grid>
-      {caption ? (
-        <Caption tinaField={field(section, "caption")} margin="10px 0 0">
-          {/^(Table|Figure):/i.test(caption) ? caption : `Table: ${caption}`}
-        </Caption>
+      {hasCaption ? (
+        <Caption value={section.caption} prefix="Table" before={10} after={0} tinaField={field(section, "caption")} />
       ) : (
         <Pending size={14} tinaField={field(section, "caption")}>
           Add a caption: the most interesting thing this table shows

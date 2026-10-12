@@ -1,5 +1,7 @@
 import React, { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Column, Img, Link, Row } from "react-email";
+import { plainText, type RichTextValue } from "../../lib/rich-text";
+import { RichText } from "./rich-text";
 import { CHIPS, GOAL_BADGES, RULE_GAP, SECTION_PAD, SHEET_WIDTH, caps, colour, CONTENT_WIDTH, FONT, gap, joined, link, text } from "./theme";
 
 type Tina = { tinaField?: string };
@@ -157,17 +159,36 @@ export const A = ({ href, bold, children }: { href?: string | null; bold?: boole
   </Link>
 );
 
+/**
+ * A figure or table caption, in the template's bold 15px. It is rich text, so a link or italic
+ * words come through; bold changes nothing because the whole caption is already bold.
+ */
 export const Caption = ({
-  children,
+  value,
+  prefix,
+  source,
   tinaField,
-  margin = "6px 0 14px",
-}: Tina & { children: ReactNode; margin?: string }) => (
-  <p data-tina-field={tinaField} style={text(15, colour.inkLabel, { fontWeight: 700, margin })}>
-    {children}
-  </p>
+  before = 6,
+  after = 14,
+}: Tina & {
+  value: RichTextValue;
+  prefix: "Figure" | "Table";
+  source?: { label?: string | null; url?: string | null };
+  before?: number;
+  after?: number;
+}) => (
+  <RichText
+    value={value}
+    prefix={prefix}
+    source={source}
+    size={15}
+    colour={colour.inkLabel}
+    weight={700}
+    before={before}
+    after={after}
+    tinaField={tinaField}
+  />
 );
-
-const withFigurePrefix = (caption: string) => (/^(Figure|Table):/i.test(caption.trim()) ? caption : `Figure: ${caption}`);
 
 // The template wraps a pasted screenshot and its caption in a rounded grey frame with 16px of padding.
 const FIGURE_PAD = 16;
@@ -183,24 +204,13 @@ export function Figure({
   pending = "Paste a screenshot in the editor",
 }: {
   image?: string | null;
-  caption?: string | null;
+  caption?: RichTextValue;
   sourceLabel?: string | null;
   sourceUrl?: string | null;
   captionField?: string;
   pending?: string;
 }) {
-  const captioned =
-    caption || sourceLabel ? (
-      <Caption tinaField={captionField}>
-        {caption ? withFigurePrefix(caption) : null}
-        {sourceLabel ? (
-          <>
-            {caption ? " - " : null}
-            <A href={sourceUrl}>{sourceLabel}</A>
-          </>
-        ) : null}
-      </Caption>
-    ) : null;
+  const captioned = <Caption value={caption} prefix="Figure" source={{ label: sourceLabel, url: sourceUrl }} tinaField={captionField} />;
 
   if (!image) {
     return (
@@ -243,7 +253,7 @@ export function Figure({
                   <td style={{ padding: "8px 0" }}>
                     <Img
                       src={image}
-                      alt={caption ?? ""}
+                      alt={plainText(caption)}
                       width={FIGURE_WIDTH}
                       style={{ width: "100%", maxWidth: `${FIGURE_WIDTH}px`, height: "auto" }}
                     />

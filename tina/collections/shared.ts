@@ -1,6 +1,7 @@
 import type { Template, TinaField } from "tinacms";
+import { plainText } from "../../lib/rich-text";
 import { customSectionTemplates } from "./custom-sections";
-import { figureFields, heading, placeholder, sectionLabel, subsection, textarea } from "./fields";
+import { captionField, figureFields, heading, placeholder, sectionLabel, subsection, textarea } from "./fields";
 
 export const STATUSES = [
   { value: "done", label: "Done" },
@@ -98,7 +99,7 @@ const sharedTemplates: Template[] = [
         label: "Figures",
         list: true,
         fields: figureFields,
-        ui: { itemProps: (item) => ({ label: item?.title || item?.caption || item?.placeholder }) },
+        ui: { itemProps: (item) => ({ label: item?.title || plainText(item?.caption) || item?.placeholder }) },
       },
     ],
   },
@@ -153,13 +154,7 @@ const sharedTemplates: Template[] = [
         ],
         ui: { itemProps: (item) => ({ label: item?.member }) },
       },
-      {
-        type: "string",
-        name: "caption",
-        label: "Caption",
-        description: "What the table shows. The email adds the Table: prefix",
-        ui: textarea,
-      },
+      captionField("What the table shows. The email adds the Table: prefix"),
     ],
   },
   {

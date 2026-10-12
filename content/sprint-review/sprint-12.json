@@ -256,18 +256,8 @@
     }
   ],
   "retro": {
-    "wentWell": [
-      "Priya: password reset shipped early enough to get real feedback",
-      "Jordan: pairing on the checkout bug got it fixed in a day",
-      "Mei: the dashboard spike gave us a number to aim at"
-    ],
-    "didntGoWell": [
-      "Tom: the billing queue was blocked for four days waiting on the vendor",
-      "Alex: the framework upgrade PR sat in review for a week"
-    ],
-    "improvements": [
-      "Raise vendor dependencies at Sprint Planning, not mid-Sprint",
-      "Review PRs before starting new work each morning"
-    ]
+    "wentWell": "* Priya: **password reset** shipped early enough to get real feedback\n* Jordan: pairing on the checkout bug got it fixed in a day\n* Mei: the dashboard spike gave us a number to aim at\n",
+    "didntGoWell": "* Tom: the billing queue was blocked for four days waiting on the vendor\n* Alex: the framework upgrade PR sat in review for a week\n",
+    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n"
   }
 }

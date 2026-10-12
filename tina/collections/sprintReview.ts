@@ -1,5 +1,8 @@
 import type { Collection } from "tinacms";
+import { richText } from "./fields";
 import { GOAL_STATUSES, sectionsField, sprintFields, sprintFilename } from "./shared";
+
+const retroField = (name: string, label: string) => richText(["bold", "italic", "link", "ul", "ol"], { name, label });
 
 const sprintReview: Collection = {
   label: "Sprint Reviews",
@@ -50,9 +53,9 @@ const sprintReview: Collection = {
       name: "retro",
       label: "Sprint Retrospective",
       fields: [
-        { type: "string", name: "wentWell", label: "✅ What went well", list: true },
-        { type: "string", name: "didntGoWell", label: "❌ What didn't go so well", list: true },
-        { type: "string", name: "improvements", label: "💡 Improvements for next Sprint", list: true },
+        retroField("wentWell", "✅ What went well"),
+        retroField("didntGoWell", "❌ What didn't go so well"),
+        retroField("improvements", "💡 Improvements for next Sprint"),
       ],
     },
   ],

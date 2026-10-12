@@ -4,6 +4,7 @@ import { tinaField } from "tinacms/dist/react";
 import { A, Badge, Block, Callout, Chip, Figure, Grid, H2, H3, List, Note, P, Pending, Section, Td } from "../email/primitives";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
+import type { RichTextValue } from "../../lib/rich-text";
 import { hasItems, templateOf } from "../../lib/sections";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
@@ -35,7 +36,7 @@ type BacklogItem = {
 type FigureItem = {
   title?: Maybe<string>;
   image?: Maybe<string>;
-  caption?: Maybe<string>;
+  caption?: RichTextValue;
   sourceLabel?: Maybe<string>;
   sourceUrl?: Maybe<string>;
   placeholder?: Maybe<string>;
