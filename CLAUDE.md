@@ -81,7 +81,8 @@ built so the page and the email cannot drift apart:
   carries `tinaField(item)`. A list-level hook goes only on the empty-state placeholder, so the first
   item can be added. On a populated list it makes a click select the whole list, and for a list of
   objects Tina opens an empty input you cannot type in. A rich-text field (a retro column, a caption) is
-  one field, so it takes one hook, on its wrapper. Fixed text has no hook: the details labels, the
+  one field, so it takes one hook, on its wrapper; the Figures body draws separate blocks, so each carries
+  the body's hook. Fixed text has no hook: the details labels, the
   rule links, the footer and the headings of the fixed parts.
 - A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
   hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
@@ -94,13 +95,28 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
-- The retro columns, every caption (`figures`, `aiTools`) and the body of a Text section are Tina rich-text fields. `richText()` in
+- The retro columns, the AI Tool Usage caption and tools, and the bodies of Text and Figures sections are Tina rich-text fields. `richText()` in
   `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
   so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
   A caption has no bold button because the template's captions are bold already. The default `mdx` parser
   rejects text such as `<T>` or `{braces}` as unreadable, so it is not used. A Text body saved as a plain
   string reads as markdown, so its `[label](url)` links and blank-line paragraphs render as before; `RichText`
   is given `githubOwner` there, so `web#42` still links, as it does in a goal or list.
+- A Figures section is one rich-text field, `body` (`figuresBody()` in `tina/collections/fields.ts`). Its toolbar adds
+  images from the media manager (saved under `public/uploads/`) and one heading level to the usual set. `figureParts()`
+  in `lib/figures.ts` reads it through `toBlocks(value, FIGURE_SHAPE)` and cuts it into parts. A heading belongs to the
+  picture or text after it and draws as `H3`, whatever its level. A picture draws as `Figure`, in the grey frame. The
+  paragraph straight under a picture is its caption, with the `Figure:` prefix; the Caption box of Tina's image form
+  stands in when no paragraph follows. Other paragraphs and lists draw as text, 16px, with 12px between paragraphs.
+  Each part is a `Block` with 16px above it. An image that is not a path on this site or a web address (a `data:`
+  URI) is dropped, as an unsafe link is. The body is empty when `figureParts()` returns nothing: a body of text with
+  no picture is copied, and one holding only a table or a rule is empty. An empty body shows the section's
+  `placeholder` in the dashed prompt, and the section is left out of the copy.
+- A Figures section saved before the body holds a list, `items`, each with a title, image, caption, source and
+  placeholder. It draws through `OldFigures` in `components/sprint/figures.tsx` while its body is empty, exactly
+  as before, and the editor shows the list as "Figures (old)". `scripts/migrate-rich-text.mjs` moves it into the body,
+  keeping the email the same, but only when every figure has its image: a figure with a caption or source and no picture
+  would otherwise start showing in the email as bare text. Remove `OldFigures` and `items` once no site holds the list.
 - AI Tool Usage shows `planUsed`, a number from 0 to 100, as a dot and the percent: green from 75, yellow
   from 50, red below. A row with no percent shows its saved `limits` answer, and while no row has a percent
   the column keeps its old Hitting Limits heading, so a document saved before the field existed renders as it did.
@@ -120,8 +136,8 @@ built so the page and the email cannot drift apart:
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
-- A figure with an image sits in the template's grey frame (`colour.frame`, 16px padding, 6px radius)
-  with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
+- A figure with an image, from the Figures body or the old list, sits in the template's grey frame (`colour.frame`,
+  16px padding, 6px radius) with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
 - The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
@@ -192,8 +208,15 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
   break into a retro column, and italic, a link and a list into a caption, in the editor. Save. The file
   holds markdown, the page shows each, and the parity check gives 0 diffs. The check only compares leaf
   elements, so also compare every `li`, `p`, `strong`, `em`, `a` and `br` between the page and the copy.
-- Old shape: a retro column saved as a list shows the notice, and `node scripts/migrate-rich-text.mjs`
-  moves it.
+- Figures: in a copy of a review, open a Figures section in the editor. Upload a screenshot through the media
+  manager and insert it, put a heading above it, a paragraph with a link under it, and a bulleted list after that.
+  Save. The file holds `### `, `![](/uploads/...)` and the paragraph as markdown, the picture is in the file under
+  `public/uploads/`, and the page shows the frame, the title, the caption with Figure: and the list. The parity
+  check gives 0 diffs, and the `li`, `p`, `strong`, `em`, `a` and `br` comparison differs only in the masthead date.
+  Blank the body: the page shows the placeholder, and the copy leaves the section out.
+- Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
+  `node scripts/migrate-rich-text.mjs` moves both, and the copy of a document before and after it is the same
+  (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.
 - Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
@@ -226,7 +249,9 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 ## Pulling starter changes
 
 A site made from this starter takes updates with `git merge starter/main`. After merging the update that
-made the retro columns and captions rich text, run `node scripts/migrate-rich-text.mjs` once and commit
-what it changed. It turns each retro list into a bulleted markdown list, keeps `**bold**`, and leaves a
-file it has already moved alone. Captions were strings and stay as they are, now read as markdown. Whoever
-adds the next script of this kind adds a line here and a row to the README.
+made the retro columns and captions rich text, or the one that made a Figures section one rich-text body,
+run `node scripts/migrate-rich-text.mjs` once and commit what it changed. It turns each retro list into a bulleted
+markdown list, keeps `**bold**`, and leaves a file it has already moved alone. A Figures list moves into the body
+when every figure has its image, and a section it cannot move yet is named in its output and left as it is. Captions
+were strings and stay as they are, now read as markdown. Whoever adds the next script of this kind adds a line here
+and a row to the README.
