@@ -20,6 +20,10 @@ export type SectionBlock = {
   netChange?: Maybe<string>;
   fromCall?: Maybe<string>;
   caption?: RichTextValue;
+  columns?: Maybe<Maybe<string>[]>;
+  tableRows?: Maybe<Maybe<{ cells?: Maybe<Maybe<string>[]> }>[]>;
+  label?: Maybe<string>;
+  top?: Maybe<boolean>;
   averageVelocity?: Maybe<number>;
   pointsPerDay?: Maybe<number>;
 };

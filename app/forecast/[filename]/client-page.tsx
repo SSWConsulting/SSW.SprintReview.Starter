@@ -7,7 +7,7 @@ import { References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals, Intro } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { Sections, isEmpty } from "../../../components/sprint/sections";
+import { Sections, TopCallouts, isEmpty } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
 import { backlogOf, backlogPoints, hasSection, withoutBlank } from "../../../lib/sections";
@@ -46,6 +46,7 @@ export default function SprintForecastPage(props: ClientPageProps) {
         <Sheet after={<Signature signature={settings.signature} />}>
           <Masthead doc={forecast} settings={settings} title={`${settings.teamName} - Sprint ${forecast.number} Forecast`} />
           <Intro doc={forecast} />
+          <TopCallouts sections={forecast.sections} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
           <Goals doc={forecast} kind="forecast" githubOwner={settings.githubOwner} />
           {ownDetails ? null : <Details doc={forecast} kind="forecast" settings={settings} committedPoints={committedPoints} />}
           <Sections sections={withoutBlank(forecast.sections, isEmpty)} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />

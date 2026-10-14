@@ -1,7 +1,7 @@
 import type { Template, TinaField } from "tinacms";
 import { plainText } from "../../lib/rich-text";
 import { customSectionTemplates } from "./custom-sections";
-import { captionField, figureFields, figuresBody, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
+import { captionField, figureFields, figuresBody, fromCall, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
 
 export const STATUSES = [
   { value: "done", label: "Done" },
@@ -72,17 +72,6 @@ const backlogTemplate = ({ kind }: { kind: "review" | "forecast" }): Template =>
       label: "Net change",
       description: "For example: +6 (backlog growing: 29 created, 23 closed)",
     },
-    ...(kind === "forecast"
-      ? ([
-          {
-            type: "string",
-            name: "fromCall",
-            label: "From the call",
-            description: "A yellow FROM CALL note under the table",
-            ui: textarea,
-          },
-        ] as TinaField[])
-      : []),
     { type: "string", name: "note", label: "Note", ui: textarea },
   ],
 });
@@ -313,14 +302,63 @@ const sharedTemplates: Template[] = [
       placeholder("Shown while the text is empty"),
     ],
   },
+  {
+    name: "table",
+    label: "Table",
+    ui: { itemProps: (item) => ({ label: item?.heading || plainText(item?.caption) }) },
+    fields: [
+      {
+        type: "string",
+        name: "columns",
+        label: "Column headings",
+        list: true,
+        description: "One per column, left to right. Leave empty for a table with no header row, such as key and value facts",
+      },
+      {
+        type: "object",
+        name: "tableRows",
+        label: "Rows",
+        list: true,
+        fields: [
+          {
+            type: "string",
+            name: "cells",
+            label: "Cells",
+            list: true,
+            description: "One per column, left to right. Write web#42 or [text](https://...) and it links",
+          },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.cells?.find(Boolean) }) },
+      },
+      captionField("What the table shows. The email adds the Table: prefix"),
+    ],
+  },
+  {
+    name: "callout",
+    label: "Call notes",
+    ui: { itemProps: (item) => ({ label: item?.heading || plainText(item?.body) }) },
+    fields: [
+      { type: "string", name: "label", label: "Box label", description: "A short label in the corner of the box. Left blank, it reads FROM CALL" },
+      richText(
+        ["heading", "bold", "italic", "link", "ul", "ol"],
+        {
+          name: "body",
+          label: "Notes",
+          description: "A heading draws as a bold line inside the box. Write an issue as web#42 and it links",
+        },
+        ["h3"]
+      ),
+      { type: "boolean", name: "top", label: "Show above Sprint Goals" },
+    ],
+  },
 ];
 
-// Every section, custom ones included, gets a heading and the subsection switch, so the page can
-// treat them all alike.
+// Every section, custom ones included, gets a heading, the subsection switch and a FROM CALL note, so
+// the page can treat them all alike. A custom template must not define fromCall itself.
 const withCommonFields = (template: Template): Template => ({
   ...template,
   ui: { itemProps: sectionLabel, ...template.ui },
-  fields: [heading, subsection, ...template.fields],
+  fields: [heading, subsection, ...template.fields, fromCall()],
 });
 
 /** The sections a team adds, removes and reorders between the Sprint Details and the Retrospective. */
@@ -354,6 +392,7 @@ export const sprintFields: TinaField[] = [
   { type: "string", name: "recordingUrl", label: "Meeting recording" },
   { type: "number", name: "recordingMinutes", label: "Recording length (minutes)" },
   { type: "string", name: "attendees", label: "Attendees", list: true },
+  { ...fromCall("A yellow FROM CALL note under Sprint Details"), name: "detailsFromCall", label: "Sprint Details: from the call" },
   {
     type: "object",
     name: "references",

@@ -11,6 +11,15 @@ export const subsection: TinaField = {
   description: "A smaller heading and a smaller gap, so it reads as part of the previous section",
 };
 
+/** The yellow FROM CALL note. One name and one type everywhere, because GraphQL rejects a name with two types. */
+export const fromCall = (description = "A yellow FROM CALL note under the section"): TinaField => ({
+  type: "string",
+  name: "fromCall",
+  label: "From the call",
+  description,
+  ui: textarea,
+});
+
 export const placeholder = (description: string): TinaField => ({
   type: "string",
   name: "placeholder",

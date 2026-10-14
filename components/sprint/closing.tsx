@@ -1,9 +1,10 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Block, H2, H3, List, Pending, Section } from "../email/primitives";
+import { A, Block, Callout, H2, H3, List, Pending, Section } from "../email/primitives";
 import { RichText } from "../email/rich-text";
 import type { Settings } from "../../lib/settings";
+import { linkify } from "../../lib/refs";
 import { isRichTextEmpty, isUnreadable, type RichTextValue } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, RULE_FORECAST, RULE_REVIEW } from "../../lib/ssw";
 import type { SprintDoc } from "./sprint-frame";
@@ -13,6 +14,7 @@ type Retro = {
   wentWell?: RichTextValue;
   didntGoWell?: RichTextValue;
   improvements?: RichTextValue;
+  fromCall?: Maybe<string>;
 };
 
 const RETRO = [
@@ -24,13 +26,14 @@ const RETRO = [
 const OLD_SHAPE = "This column is saved as a list, which Tina cannot read as text. Run node scripts/migrate-rich-text.mjs.";
 
 /** The three retro columns. An empty column, or the whole part, is left out of the email. */
-export function RetroSection({ doc }: { doc: { retro?: Maybe<Retro> } }) {
+export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro> }; githubOwner?: string | null }) {
   const retro = doc.retro;
   const empty = RETRO.map((column) => isRichTextEmpty(retro?.[column.key]));
   const allEmpty = empty.every(Boolean);
   const gaps = spaced(empty);
+  const call = retro?.fromCall?.trim() ? retro.fromCall : null;
   return (
-    <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty} label="Sprint Retrospective">
+    <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty && !call} label="Sprint Retrospective">
       <H2>Sprint Retrospective</H2>
       {RETRO.map((column, index) => {
         const field = retro ? tinaField(retro as any, column.key) : undefined;
@@ -56,6 +59,12 @@ export function RetroSection({ doc }: { doc: { retro?: Maybe<Retro> } }) {
           </Block>
         );
       })}
+      {/* The last column ends 14px down already; 2 more make the 16px between parts. */}
+      {call ? (
+        <Callout top={allEmpty ? 0 : 2} tinaField={tinaField(retro as any, "fromCall")}>
+          {linkify(call, githubOwner)}
+        </Callout>
+      ) : null}
     </Section>
   );
 }

@@ -23,6 +23,7 @@ export type SprintDoc = {
   recordingUrl?: string | null;
   recordingMinutes?: number | null;
   attendees?: (string | null)[] | null;
+  detailsFromCall?: string | null;
   references?: ({ label?: string | null; url?: string | null } | null)[] | null;
   email?: { subject?: string | null; to?: string | null; cc?: string | null } | null;
 };

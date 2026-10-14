@@ -7,7 +7,7 @@ import { RetroSection, References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { Sections, isEmpty } from "../../../components/sprint/sections";
+import { Sections, TopCallouts, isEmpty } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
 import { hasSection, withoutBlank } from "../../../lib/sections";
@@ -44,10 +44,11 @@ export default function SprintReviewPage(props: ClientPageProps) {
       <div className="sheet-host">
         <Sheet after={<Signature signature={settings.signature} />}>
           <Masthead doc={review} settings={settings} title={`${settings.teamName} - Sprint ${review.number} Review + Retro`} />
+          <TopCallouts sections={review.sections} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
           <Goals doc={review} kind="review" githubOwner={settings.githubOwner} />
           {ownDetails ? null : <Details doc={review} kind="review" settings={settings} committedPoints={0} />}
           <Sections sections={withoutBlank(review.sections, isEmpty)} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
-          <RetroSection doc={review} />
+          <RetroSection doc={review} githubOwner={settings.githubOwner} />
           {ownReferences ? null : <References doc={review} kind="review" settings={settings} />}
           <Footer team={settings.teamName} name="Review + Retro" number={review.number} />
         </Sheet>
