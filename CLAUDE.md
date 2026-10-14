@@ -99,7 +99,7 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
-- The retro columns, the AI Tool Usage caption and tools, and the bodies of Text and Figures sections are Tina rich-text fields. `richText()` in
+- The retro columns, the AI Tool Usage and Table captions, the AI Tool Usage tools, and the bodies of Text, Call notes and Figures sections are Tina rich-text fields. `richText()` in
   `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
   so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
   A caption has no bold button because the template's captions are bold already. The default `mdx` parser
@@ -143,6 +143,27 @@ built so the page and the email cannot drift apart:
 - A figure with an image, from the Figures body or the old list, sits in the template's grey frame (`colour.frame`,
   16px padding, 6px radius) with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
 - The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
+- A FROM CALL note is a `Callout`. Its small-caps label reads FROM CALL unless `label` says otherwise, written in
+  capitals and joined by `gap()`, never `text-transform`. Every section can carry one: `fromCall` is one string field
+  that `withCommonFields` adds to every template, so no template, custom ones included, defines its own, and a
+  renderer never draws one. `SectionGroups` in `components/sprint/sections.tsx` draws it once, 12px under the
+  content, with `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `detailsFromCall`
+  (Sprint Details) and `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an
+  empty body and no note, so a section holding only a note keeps its heading and the page-only prompt above it
+  is not copied.
+- A Table section is `columns` (header labels) and `tableRows`, each row a list of string `cells`. It never uses
+  `items`, whose shapes already differ between templates. `components/sprint/table.tsx` draws it through `Grid`,
+  so the header, the hairlines and the widths follow the backlog's rules. A header row sets the column count and
+  drops the cells past it; with none, the widest row sets the count. A short row gets empty cells, and a row
+  with no text is skipped. Each cell carries `tinaField(row, "cells", index)` and its words go through `linkify`
+  (`web#42` and `[text](https://...)`). A padding cell hooks the row's `cells` list, so a click opens it to add
+  the missing one. A table is empty when no drawn cell has text. Its caption is the `Table:` caption of AI Tool
+  Usage, with the same page-only prompt while blank.
+- A Call notes section is one rich-text `body` in a full-width `Callout` (`components/sprint/call-notes.tsx`),
+  with the box label in `label` and a hook on the label cell and the body wrapper each. The editor offers one
+  heading level, which draws as a bold paragraph because `toBlocks()` keeps a heading outside the Figures shape
+  that way. With `top` ticked, `TopCallouts` draws the block between the masthead and the goals (after the
+  greeting on a forecast) in list order, and `Sections` skips it. Empty means a blank body.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.
@@ -192,7 +213,9 @@ f.remove();
 ```
 
 `diffs` must be 0, and the Copy for Email message must read "Copied - paste with Keep source
-formatting". "Copied, but N things Outlook will render differently" means the change used a style
+formatting". A page-only prompt that the copy leaves out (a Table with no caption, a section holding only a
+FROM CALL note) is as tall on the page as it is absent from the email, so the check needs every table
+captioned and every section filled. "Copied, but N things Outlook will render differently" means the change used a style
 Outlook's filter removes, and the console lists them. Reload the page afterwards, since the check stubs
 the clipboard. The masthead matches because the picture takes the span's measured box; if a masthead row
 differs by more than 1px, adjust the image `display` and the span `vertical-align` until it does not.
@@ -205,11 +228,13 @@ proves the test can fail.
 
 Then three more, on a copy of a sample under a throwaway name (move it to `junk/` after):
 
-- Drop test: blank the goals, the Details values, every image, every team member, every retro column and
-  every caption. The copied email has none of the placeholder text, no heading of an empty part and no
-  FROM CALL, and the note beside the button lists each heading it left out.
+- Drop test: blank the goals, the Details values, every image, every team member, every retro column,
+  every caption, the rows of every Table, the body of every Call notes block and every FROM CALL note. The
+  copied email has none of the placeholder text, no heading of an empty part and no FROM CALL, and the note
+  beside the button lists each heading it left out.
 - Rich text: in a copy of a review, put bold, italic, a link, a bulleted list, a numbered list and a line
-  break into a retro column, and italic, a link and a list into a caption, in the editor. Save. The file
+  break into a retro column and a Call notes body (with a heading too), and italic, a link and a list into a
+  caption, in the editor. Save. The file
   holds markdown, the page shows each, and the parity check gives 0 diffs. The check only compares leaf
   elements, so also compare every `li`, `p`, `strong`, `em`, `a` and `br` between the page and the copy.
 - Figures: in a copy of a review, open a Figures section in the editor. Upload a screenshot through the media

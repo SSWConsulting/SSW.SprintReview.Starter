@@ -36,15 +36,16 @@ A **review** is these parts, in this order:
 | Part                     | Where it comes from                                                       |
 | ------------------------ | ------------------------------------------------------------------------- |
 | Masthead                 | Settings (team, logo) and the Sprint number and dates                     |
+| Call notes (optional)    | Any Call notes you tick **Show above Sprint Goals** on, in list order     |
 | Sprint Goals             | The goals you list, each with its outcome and an optional FROM CALL note  |
-| Sprint Details           | Sprint, duration, project, Project Portal, Product Owner, attendees, recording |
+| Sprint Details           | Sprint, duration, project, Project Portal, Product Owner, attendees, recording, and an optional FROM CALL note |
 | Your sections            | Added, removed and reordered in the editor (below)                        |
-| Sprint Retrospective     | What went well, what didn't, improvements                                 |
+| Sprint Retrospective     | What went well, what didn't, improvements, and an optional FROM CALL note |
 | References               | The SSW rule, the Project Portal, and any links you add                   |
 | Footer                   | Team, Sprint, the date it was generated and the site version              |
 
-A **forecast** opens with a greeting and the quoted Scope line instead of the masthead facts, then the
-goals, the details (with public holidays, capacity, committed points and the review date), your
+A **forecast** opens with a greeting and the quoted Scope line instead of the masthead facts, then any
+Call notes shown above the goals, the goals, the details (with public holidays, capacity, committed points and the review date), your
 sections, the references and the footer.
 
 A new review starts with Internal Hours, Sprint Backlog, Recent Velocity, R&D, AI Tool Usage, AI Stats
@@ -65,9 +66,31 @@ and Overall Project Snapshot. A new forecast starts with The Team, Sprint Backlo
 | Progress         | Epics or milestones as closed / total, and the change in percent                      |
 | List             | Highlights, R&D, risks                                                                |
 | Text             | Anything else, as body text or small print, with bold, italic, links and lists        |
+| Table            | A grid of your own: column headings, rows of cells and a Table: caption               |
+| Call notes       | Notes from the meeting in the yellow FROM CALL box, such as the backlog changes from Planning |
 
 Tick **Part of the section above** to show a section with a smaller heading, as part of the one before
 it. Give a figure, list or text a **Placeholder** to say what belongs there until someone fills it in.
+
+Every section, and Sprint Details and the retro, has a **From the call** box. What you type there is drawn
+as a yellow FROM CALL note under the content. A section holding only that note still counts as filled, so
+its heading stays in the email.
+
+### Tables and call notes
+
+A **Table** is column headings, rows and a caption. Leave the column headings empty for a table with no
+header row, such as key and value facts. Each row is a list of cells, one per column, left to right. A row
+with fewer cells than columns gets empty ones, and cells past the last column are left out when there is a
+header row. Write `web#42` or `[text](https://...)` in a cell and it links. The email adds `Table:` in front
+of the caption. A table with no text in any cell is left out of the email.
+
+A **Call notes** block is the yellow FROM CALL box at full width, for notes from the meeting such as
+Backlog Changes from Sprint 14 Planning. Its body takes bold, italic, links, bulleted and numbered lists and
+one heading level, which is drawn as a bold line inside the box (New PBIs, Closed on the call). **Box label**
+changes the small label in the corner, which reads FROM CALL when it is blank. A blank **Heading** draws no
+heading. Tick **Show above Sprint Goals** to draw the block between the masthead and the goals instead of
+in its place in the list (after the greeting on a forecast). Several blocks keep their list order. A block
+with no body is left out of the email.
 
 Write an issue as `web#42` in a goal, list or text section and it links to
 `github.com/<GitHub owner>/web/issues/42`. Write `acme/web#42` to name the owner. `[label](https://...)`
@@ -80,12 +103,13 @@ someone types a percent.
 
 ### Formatting the retro, the captions and the text
 
-The three retro columns, the AI Tool Usage caption, each person's AI tools and the body of a Text section are rich
-text. Click one and its editor opens with a small toolbar: bold, italic, link, bulleted list and numbered list. A
+The three retro columns, the AI Tool Usage and Table captions, each person's AI tools and the body of a Text or
+Call notes section are rich text. Click one and its editor opens with a small toolbar: bold, italic, link, bulleted list and numbered list. A
 caption has no bold button, because the template sets every caption in bold already. A Text section you
 saved earlier as plain text opens in the same editor, with its links and paragraphs as they were. Shift+Enter starts a new line inside a paragraph
 or list item. Headings, quotes, code, images and tables are not offered, because the email cannot carry
-them, and anything of that kind pasted in is shown as plain text.
+them, and anything of that kind pasted in is shown as plain text. Call notes is the one exception: it offers a
+single heading level, drawn as a bold line.
 
 Each of these fields is saved in the Sprint's JSON file as markdown, so the file still reads and diffs
 well:
@@ -123,8 +147,9 @@ and draws. Its list shows as "Figures (old)" in the editor until `npm run migrat
 
 The page always shows a placeholder, so people can see what to fill in. The copied email leaves out
 every part with nothing in it, its heading and rule with it: a section with no items (or only blank
-ones, such as a Sprint Backlog row with no title, ID or link), a Figures section with nothing in its body, a retro column, caption or Text section with no text, a Details row with no value, the goals, the greeting. A note
-beside the Copy for Email button lists what was left out, so it is never a surprise. A section you write
+ones, such as a Sprint Backlog row with no title, ID or link), a Figures section with nothing in its body, a retro column, caption, Text section or Call notes block with no text, a Table with no text in any cell, a Details row with no value, the goals, the greeting. A note
+beside the Copy for Email button lists what was left out, so it is never a surprise. A FROM CALL note is content: a section with a note and nothing else keeps its heading and the note, and the
+page's prompt for the missing content is left out. A section you write
 yourself is always copied unless you say when it is empty (`CLAUDE.md` shows how).
 
 ## Running a Sprint with it
@@ -163,7 +188,8 @@ needs the starter's changes merged first (see Pulling starter changes), and the 
 - **Your own section types** go in two files: the template in `tina/collections/custom-sections.ts`
   (the building blocks are in `tina/collections/fields.ts`) and its renderer, under the same name, in
   `components/sprint/custom-sections.tsx`. Keeping them there leaves the rest of the starter
-  untouched, so later starter changes copy straight across.
+  untouched, so later starter changes copy straight across. Every section already gets a From the call
+  box, so a custom template does not define `fromCall` and its renderer does not draw one.
 - **Issue links** for a tracker other than GitHub are in `lib/refs.tsx`. A Sprint Backlog row with a link
   and no ID shows the number from a GitHub, Azure DevOps link or the key from a Jira or Linear one
   (`ABC-123`), and the word Link for anything else. Type the ID to show something different.
