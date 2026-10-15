@@ -3,6 +3,8 @@ import { plainText } from "../../lib/rich-text";
 import { customSectionTemplates } from "./custom-sections";
 import { captionField, figureFields, figuresBody, fromCall, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
 
+// NOTE: [16 Oct 2026] EK - The writer's statuses command lists these from STATUSES in scripts/write-sprint/rows.mjs and the labels and
+// meanings in scripts/write-sprint/statuses.mjs. A new, renamed or relabelled status updates both, docs/write-sprint.md and statuses.test.mjs.
 export const STATUSES = [
   { value: "done", label: "Done" },
   { value: "pendingRelease", label: "Pending Release" },

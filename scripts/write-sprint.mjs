@@ -10,6 +10,7 @@ import { inspectSite } from "./write-sprint/inspect.mjs";
 import { setLogo } from "./write-sprint/logo.mjs";
 import { STATUSES } from "./write-sprint/rows.mjs";
 import { listSettings, setSettings } from "./write-sprint/settings.mjs";
+import { listStatuses } from "./write-sprint/statuses.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
 
 const FLAGS = {
@@ -17,6 +18,7 @@ const FLAGS = {
   inspect: ["json"],
   settings: ["set", "dry-run", "json"],
   logo: ["file", "width", "json"],
+  statuses: ["board", "json"],
 };
 
 const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review site. Run it from the site root.
@@ -39,8 +41,13 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       Copy a logo file, or download it from a web address, into public/uploads/brand, and set logo and logoWidth
       in Settings. An SVG with no pixel width and height gets them from its viewBox, and one with neither is
       refused. The width defaults to the current logoWidth, else 80.
+  write-sprint.mjs statuses [--board <file or ->] [--json]
+      List the site's nine statuses in order, each with the words it has on the page. With --board, read a JSON
+      object ("format": ${Math.max(...INPUT_FORMATS)}, "board": the board's status names, and an optional "statusMap" of board status to site
+      status) and report which site status each board status gets, and whether the statusMap or the writer's own
+      words place it. A board status with none needs an answer in extras.statusMap.
 
-docs/write-sprint.md lists every field the cache, the extras file and the Settings patch carry.
+docs/write-sprint.md lists every field the cache, the extras file, the Settings patch and the board file carry.
 Site statuses: ${STATUSES.join(", ")}.`;
 
 function parseArgs(argv) {
@@ -86,7 +93,7 @@ function wholeNumber(opts, key) {
 
 async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
-  if (!["write", "inspect", "settings", "logo"].includes(command)) {
+  if (!["write", "inspect", "settings", "logo", "statuses"].includes(command)) {
     console.log(HELP);
     if (!["help", "--help", "-h"].includes(command)) process.exitCode = 1;
     return;
@@ -103,6 +110,10 @@ async function main() {
     return print(set === undefined ? listSettings(root) : await setSettings(root, { set: set === "-" ? set : resolve(set), dry: Boolean(opts["dry-run"]) }));
   }
   if (command === "logo") return print(await setLogo(root, { file: text(opts, "file") ?? fail("--file is required."), width: wholeNumber(opts, "width") }));
+  if (command === "statuses") {
+    const board = text(opts, "board");
+    return print(await listStatuses(root, { board: board === undefined || board === "-" ? board : resolve(board) }));
+  }
   const cache = text(opts, "cache") ?? fail("--cache is required.");
   const extras = text(opts, "extras");
   const report = await writeSprint({ root, cache: resolve(cache), extras: extras && resolve(extras), sprint: wholeNumber(opts, "sprint"), dry: Boolean(opts["dry-run"]) });
