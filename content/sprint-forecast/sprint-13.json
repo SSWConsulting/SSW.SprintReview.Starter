@@ -140,6 +140,31 @@
       "_template": "backlog"
     },
     {
+      "heading": "Sprint 13 Agreements",
+      "tableRows": [
+        {
+          "cells": [
+            "Release window",
+            "Thu 1 Oct, ahead of the Labour Day weekend"
+          ]
+        },
+        {
+          "cells": [
+            "Vendor contact",
+            "Tom, for the rate limit (api#58)"
+          ]
+        },
+        {
+          "cells": [
+            "Demo environment",
+            "[Staging](https://example.com/environments/staging)"
+          ]
+        }
+      ],
+      "caption": "What the team agreed at Planning, apart from the backlog",
+      "_template": "table"
+    },
+    {
       "heading": "AI Stats",
       "body": "### Claude Stats\n\n![](/uploads/sprint-12/claude-stats.svg)\n\nClaude Code usage, Sprint 12\n\n### Copilot Stats\n\n![](/uploads/sprint-12/copilot-stats.svg)\n\nCopilot usage, Sprint 12\n",
       "_template": "figures"

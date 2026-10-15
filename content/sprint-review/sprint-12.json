@@ -13,6 +13,7 @@
     "Mei Tanaka",
     "Tom Reyes"
   ],
+  "detailsFromCall": "Priya was out for two days, so we planned 24 points instead of the usual 28.",
   "references": [
     {
       "label": "Sprint 12 retro board",
@@ -286,6 +287,7 @@
   "retro": {
     "wentWell": "* Priya: **password reset** shipped early enough to get real feedback\n* Jordan: pairing on the checkout bug got it fixed in a day\n* Mei: the dashboard spike gave us a number to aim at\n",
     "didntGoWell": "* Tom: the billing queue was blocked for four days waiting on the vendor\n* Alex: the framework upgrade PR sat in review for a week\n",
-    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n"
+    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n",
+    "fromCall": "Sam agreed to the vendor dependency check at Sprint Planning from Sprint 13."
   }
 }
