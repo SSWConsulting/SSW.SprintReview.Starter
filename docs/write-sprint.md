@@ -66,7 +66,7 @@ not there.
 
 ## The cache
 
-The board's data for one Sprint. `prepare-sprint-review` writes it at Step 1i, in the shape of
+The board's data for one Sprint. `prepare-sprint-review` writes it, in the shape of
 `providers/normalized-schema.md` plus `format`. A field not listed here is ignored, so a caller may keep
 `fetched_at`, `status_options`, `merged_prs` and the rest in the file.
 

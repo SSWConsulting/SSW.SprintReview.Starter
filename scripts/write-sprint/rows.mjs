@@ -37,7 +37,7 @@ export function makeStatusOf(statusMap) {
     if (STATUSES.includes(mapped)) return { status: mapped, mapped: true };
     const guessed = guessStatus(raw);
     if (guessed) return { status: guessed, mapped: true };
-    note(`Board status "${raw}" has no site status yet, so its rows show as Backlog. Add it to tina_status_map in .project.json.`);
+    note(`Board status "${raw}" has no site status yet, so its rows show as Backlog. Add it to extras.statusMap.`);
     return { status: "backlog", mapped: false };
   };
 }
