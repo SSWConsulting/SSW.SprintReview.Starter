@@ -2,15 +2,20 @@
 
 import { join } from "node:path";
 import { loadMigrations, runMigrations } from "../migrate.mjs";
-import { readIfExists } from "./common.mjs";
-import { docPaths, requireSite, sprintNumbers } from "./files.mjs";
+import { list, readIfExists } from "./common.mjs";
+import { docFile, docPaths, requireSite, sprintNumbers } from "./files.mjs";
 import { INPUT_FORMATS } from "./input.mjs";
 import { leftLines } from "./migrate-site.mjs";
 import { meetingSigns, recordingUrlOf } from "./details.mjs";
 
 // The starter's sample content, which a team replaces when it sets a site up. Update these with content/ in the starter.
+// A sample is known by what it carries: the review by its recording link, the forecast by a member of its team.
 export const SAMPLE_TEAM_NAME = "SSW.ExampleApp";
 export const SAMPLE_REVIEW = { number: 12, recordingUrl: "https://example.com/recordings/sprint-12" };
+export const SAMPLE_FORECAST = { number: 13, teamHandle: "example-priya" };
+
+const hasTeamHandle = (forecast, handle) =>
+  list(forecast?.sections).some((section) => section?._template === "team" && list(section.items).some((member) => member?.handle === handle));
 
 // Runs one check and records a failure as a problem, so one unreadable file does not hide the rest.
 async function attempt(problems, what, run, fallback) {
@@ -30,11 +35,17 @@ export async function inspectSite(root) {
   const forecasts = sprintNumbers(join(root, "content/sprint-forecast"));
 
   const sampleReview = reviews.includes(SAMPLE_REVIEW.number)
-    ? await attempt(problems, `content/sprint-review/sprint-${SAMPLE_REVIEW.number}.json`, () => readIfExists(docPaths(root, SAMPLE_REVIEW.number).review), null)
+    ? await attempt(problems, docFile("review", SAMPLE_REVIEW.number), () => readIfExists(docPaths(root, SAMPLE_REVIEW.number).review), null)
+    : null;
+  const sampleForecast = forecasts.includes(SAMPLE_FORECAST.number)
+    ? await attempt(problems, docFile("forecast", SAMPLE_FORECAST.number), () => readIfExists(docPaths(root, SAMPLE_FORECAST.number).forecast), null)
     : null;
   const samples = {
     settings: settings?.teamName === SAMPLE_TEAM_NAME,
-    files: recordingUrlOf(sampleReview) === SAMPLE_REVIEW.recordingUrl,
+    files: [
+      recordingUrlOf(sampleReview) === SAMPLE_REVIEW.recordingUrl && docFile("review", SAMPLE_REVIEW.number),
+      hasTeamHandle(sampleForecast, SAMPLE_FORECAST.teamHandle) && docFile("forecast", SAMPLE_FORECAST.number),
+    ].filter(Boolean),
   };
 
   const report = await attempt(problems, "migrations", async () => runMigrations(root, { dryRun: true, migrations: await loadMigrations() }), null);
@@ -59,13 +70,15 @@ export async function inspectSite(root) {
           null
         );
 
-  return { root, inputFormats: INPUT_FORMATS, teamName: settings?.teamName ?? null, reviews, forecasts, samples, migrations, newestReview, problems };
+  const result = { root, inputFormats: INPUT_FORMATS, teamName: settings?.teamName ?? null, reviews, forecasts, samples, migrations, newestReview, problems };
+  return { ...result, lines: inspectLines(result) };
 }
 
 export function inspectLines(result) {
   const lines = [`Site: ${result.teamName ?? "(no team name)"} (${result.root})`];
   lines.push(`Reviews on disk: ${result.reviews.join(", ") || "none"}. Forecasts on disk: ${result.forecasts.join(", ") || "none"}.`);
-  const sample = [result.samples.settings && "Settings still hold the starter's sample team", result.samples.files && "the starter's sample Sprint 12 and 13 files are still in content/"].filter(Boolean);
+  const { files } = result.samples;
+  const sample = [result.samples.settings && "Settings still hold the starter's sample team", files.length && `the starter's sample files are still in content/ (${files.join(", ")})`].filter(Boolean);
   if (sample.length) lines.push(`SAMPLES IN PLACE: ${sample.join("; ")}.`);
   const { changed, left } = result.migrations;
   if (changed.length) lines.push(`${changed.length} saved file(s) are in an older shape (${changed.join(", ")}). write runs the starter's migrations first.`);

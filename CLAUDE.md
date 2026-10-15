@@ -22,11 +22,12 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   `tina/tina-lock.json` with it. The TinaCloud build fails its schema check without it.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
-- The sample content keeps the names `content/sprint-review/sprint-12.json` and
-  `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
-  aside when it sets a team up. Do not add a third sample file. `write-sprint.mjs inspect` tells the samples
-  apart by the Settings team name and the Sprint 12 recording link (`SAMPLE_TEAM_NAME` and `SAMPLE_REVIEW` in
-  `scripts/write-sprint/inspect.mjs`), and a test fails when the content and those constants disagree.
+- The sample content is `content/sprint-review/sprint-12.json` and `content/sprint-forecast/sprint-13.json`.
+  `write-sprint.mjs inspect` lists the ones still in place (`samples.files`), so the prepare-sprint-review skill moves
+  exactly those aside when it sets a team up and holds no path of its own. It tells them apart by the Settings team name,
+  the Sprint 12 recording link and a member of the Sprint 13 team (`SAMPLE_TEAM_NAME`, `SAMPLE_REVIEW` and `SAMPLE_FORECAST`
+  in `scripts/write-sprint/inspect.mjs`), and a test fails when the content and those constants disagree. A new sample
+  file needs its marker in `inspect.mjs`, or the skill never moves it.
 - An update that changes what a saved file stores ships a migration, `scripts/migrations/<next number>-<name>.mjs`.
   It exports `collections` (the folders under `content/` it reads) and `migrate(document)`, which changes the
   document in place and returns `{ changes, left }`, the lines to print. It must leave a file already in the new

@@ -233,15 +233,16 @@ A FROM CALL note, a recording link and a retro never do.
 | `inputFormats` | array of integers | The input formats this writer reads. |
 | `teamName` | string or null | From Settings. |
 | `reviews`, `forecasts` | array of integers | The Sprint numbers on disk, oldest first. |
-| `samples` | `{ settings, files }` | `settings` is true while Settings still hold the starter's sample team (`SSW.ExampleApp`). `files` is true while the sample Sprint 12 review is in `content/`. |
+| `samples` | `{ settings, files }` | `settings` is true while Settings still hold the starter's sample team (`SSW.ExampleApp`). `files` lists the site-relative path of each starter sample file still in `content/` (`content/sprint-review/sprint-12.json`, `content/sprint-forecast/sprint-13.json`), so a caller moves exactly those and holds no path of its own. A file is a sample while it carries the starter's marker: the review its recording link, the forecast a member of its team. A Sprint 12 or 13 the team wrote is not listed. |
 | `migrations.names` | array of strings | The migrations this writer ships with. |
 | `migrations.changed` | array of strings | Saved files still in an older shape. A write migrates them first. |
 | `migrations.left` | array of strings | `path: message` for each section a migration could not move, such as a Figures list still waiting for its picture. |
 | `migrations.files` | array | The migration report per file: `path`, `changes` and `left`, each a list of `{ migration, message }`. |
 | `newestReview` | object or null | The newest review: `number`, `meetingLooksDone` and `signs`, which lists `a recording link`, `retro entries` and `goal outcomes` as they apply. |
 | `problems` | array of strings | A file `inspect` could not read. The rest of the report is still filled. |
+| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller can print the writer's own wording and read nothing else but `inputFormats`. |
 
-Without `--json` it prints the same facts as lines.
+Without `--json` it prints those lines.
 
 ## Changing this contract
 

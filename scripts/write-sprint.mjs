@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 import { INPUT_FORMATS } from "./write-sprint/input.mjs";
 import { WriterError, fail, takeNotes, wholeNumberFrom } from "./write-sprint/common.mjs";
-import { inspectLines, inspectSite } from "./write-sprint/inspect.mjs";
+import { inspectSite } from "./write-sprint/inspect.mjs";
 import { STATUSES } from "./write-sprint/rows.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
 
@@ -23,8 +23,8 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       the board's plan once the board has Sprint <n+1> items. Never overwrites anything people typed.
       First runs the starter's migrations over content/. Both files carry "format": ${Math.max(...INPUT_FORMATS)}.
   write-sprint.mjs inspect [--json]
-      Report the Sprints on disk, whether the starter's samples are still in place, the saved files in an
-      older shape, and whether the newest review's meeting looks done.
+      Report the Sprints on disk, which of the starter's sample files are still in place, the saved files in
+      an older shape, and whether the newest review's meeting looks done.
 
 docs/write-sprint.md lists every field the cache and the extras file carry.
 Site statuses: ${STATUSES.join(", ")}.`;
@@ -81,7 +81,7 @@ async function main() {
   if (command === "inspect") {
     const result = await inspectSite(root);
     if (opts.json) console.log(JSON.stringify(result, null, 2));
-    else inspectLines(result).forEach((line) => console.log(line));
+    else result.lines.forEach((line) => console.log(line));
     return;
   }
   const cache = text(opts, "cache") ?? fail("--cache is required.");

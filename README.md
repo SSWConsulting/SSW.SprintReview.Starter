@@ -183,8 +183,8 @@ the forecast for the next Sprint link to each other, and the home page groups th
 The `prepare-sprint-review` skill can write these pages instead of two HTML files. Choose the Tina
 output for a team and the skill sets up a site from the starter, fills in Settings, and writes the
 review and the next forecast from the board. You then open them at `/admin`, add what only the meeting
-knows, and copy the email. Its `tina-site.md` moves the two sample files (`sprint-12` and `sprint-13`)
-aside when it sets a team up, so keep those names if you change the samples.
+knows, and copy the email. `npm run write-sprint -- inspect` lists which of the sample files (`sprint-12` and
+`sprint-13`) are still in place, so the skill moves exactly those aside when it sets a team up.
 
 The skill writes the retro empty, for people to fill in at the meeting, and puts each dashboard it captures
 into a Figures section as a heading, the picture and its caption. It hands the pages to the writer that ships
@@ -207,9 +207,8 @@ npm run write-sprint -- inspect --json
 Run it from the site root. It runs the starter's migrations over `content/` first. It then writes review N and
 forecast N+1 with last Sprint's layout carried forward, refreshes an existing review from the board until its
 meeting has happened, and never replaces what people typed. A second run with the same files changes nothing.
-`--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, whether the
-sample content is still in place, the saved files in an older shape and whether the newest review's meeting looks
-done.
+`--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, which sample
+files are still in place, the saved files in an older shape and whether the newest review's meeting looks done.
 
 Both files carry `"format": 1`, and the writer refuses a newer format with a message naming it.
 [docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.

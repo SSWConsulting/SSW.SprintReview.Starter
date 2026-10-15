@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { cleanUp, makeSite, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, snapshot } from "./helpers.mjs";
 import { attendeesLine } from "./markdown.mjs";
-import { SAMPLE_REVIEW, SAMPLE_TEAM_NAME } from "./inspect.mjs";
+import { SAMPLE_FORECAST, SAMPLE_REVIEW, SAMPLE_TEAM_NAME } from "./inspect.mjs";
 import { migrate } from "../migrations/003-sprint-details-group.mjs";
 
 after(cleanUp);
@@ -23,13 +23,13 @@ describe("inspect --json", () => {
     const site = makeSite(oldShapeSprints);
     const before = snapshot(site);
     const report = inspect(site);
-    assert.deepEqual(Object.keys(report), ["root", "inputFormats", "teamName", "reviews", "forecasts", "samples", "migrations", "newestReview", "problems"]);
+    assert.deepEqual(Object.keys(report), ["root", "inputFormats", "teamName", "reviews", "forecasts", "samples", "migrations", "newestReview", "problems", "lines"]);
     assert.equal(report.root, realpathSync(site));
     assert.deepEqual(report.inputFormats, [1]);
     assert.equal(report.teamName, "Example Team");
     assert.deepEqual(report.reviews, [8]);
     assert.deepEqual(report.forecasts, [9]);
-    assert.deepEqual(report.samples, { settings: false, files: false });
+    assert.deepEqual(report.samples, { settings: false, files: [] });
     assert.deepEqual(report.migrations.names, ["001-retro-rich-text", "002-figures-body", "003-sprint-details-group"]);
     assert.deepEqual(report.migrations.changed, ["content/sprint-review/sprint-8.json", "content/sprint-forecast/sprint-9.json"]);
     assert.deepEqual(report.migrations.left, []);
@@ -57,15 +57,34 @@ describe("inspect --json", () => {
     assert.deepEqual(report.migrations.changed, []);
   });
 
-  it("reports the starter's sample settings and files while they are in place", () => {
+  it("lists the starter's sample files that are in place, and its sample settings", () => {
     const site = makeSite();
     const settings = readSite(site, "content/settings/settings.json");
     writeFileSync(join(site, "content/settings/settings.json"), JSON.stringify({ ...settings, teamName: SAMPLE_TEAM_NAME }));
-    assert.deepEqual(inspect(site).samples, { settings: true, files: false });
-    const path = join(site, `content/sprint-review/sprint-${SAMPLE_REVIEW.number}.json`);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, JSON.stringify({ number: SAMPLE_REVIEW.number, details: { recordingUrl: SAMPLE_REVIEW.recordingUrl } }));
-    assert.deepEqual(inspect(site).samples, { settings: true, files: true });
+    assert.deepEqual(inspect(site).samples, { settings: true, files: [] });
+    const save = (path, doc) => {
+      mkdirSync(dirname(join(site, path)), { recursive: true });
+      writeFileSync(join(site, path), JSON.stringify(doc));
+    };
+    const review = "content/sprint-review/sprint-12.json";
+    const forecast = "content/sprint-forecast/sprint-13.json";
+    save(review, { number: SAMPLE_REVIEW.number, details: { recordingUrl: SAMPLE_REVIEW.recordingUrl } });
+    assert.deepEqual(inspect(site).samples, { settings: true, files: [review] });
+    save(forecast, { number: SAMPLE_FORECAST.number, sections: [{ _template: "team", heading: "The Team", items: [{ name: "Priya", handle: SAMPLE_FORECAST.teamHandle }] }] });
+    const report = inspect(site);
+    assert.deepEqual(report.samples, { settings: true, files: [review, forecast] });
+    assert.ok(report.lines.includes(`SAMPLES IN PLACE: Settings still hold the starter's sample team; the starter's sample files are still in content/ (${review}, ${forecast}).`));
+  });
+
+  it("does not list a Sprint 12 review or a Sprint 13 forecast that is the team's own", () => {
+    const site = makeSite();
+    const save = (path, doc) => {
+      mkdirSync(dirname(join(site, path)), { recursive: true });
+      writeFileSync(join(site, path), JSON.stringify(doc));
+    };
+    save("content/sprint-review/sprint-12.json", { number: 12, details: { recordingUrl: "https://example.org/recordings/real" } });
+    save("content/sprint-forecast/sprint-13.json", { number: 13, sections: [{ _template: "team", items: [{ handle: "priya" }] }] });
+    assert.deepEqual(inspect(site).samples, { settings: false, files: [] });
   });
 
   it("keeps working when one file is unreadable, and lists it as a problem", () => {
@@ -78,9 +97,11 @@ describe("inspect --json", () => {
     assert.match(report.problems.join("\n"), /sprint-9\.json/);
   });
 
-  it("prints readable lines without --json", () => {
-    const result = run(makeSite(oldShapeSprints), ["inspect"]);
+  it("prints readable lines without --json, the same lines the JSON carries", () => {
+    const site = makeSite(oldShapeSprints);
+    const result = run(site, ["inspect"]);
     assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.lines, inspect(site).lines);
     assert.ok(result.lines.includes("Reviews on disk: 8. Forecasts on disk: 9."));
     assert.ok(result.lines.some((line) => line.startsWith("2 saved file(s) are in an older shape")));
     assert.ok(result.lines.includes("Review 8 holds a recording link and retro entries and goal outcomes, so its meeting looks done."));
@@ -97,7 +118,7 @@ describe("inspect --json", () => {
     if (!existsSync(sample) || !String(readSite(repoRoot, "content/sprint-review/sprint-12.json").details?.recordingUrl).startsWith("https://example.com/")) {
       return t.skip("this site has replaced the starter's samples");
     }
-    assert.deepEqual(inspect(repoRoot).samples, { settings: true, files: true });
+    assert.deepEqual(inspect(repoRoot).samples, { settings: true, files: ["content/sprint-review/sprint-12.json", "content/sprint-forecast/sprint-13.json"] });
   });
 });
 

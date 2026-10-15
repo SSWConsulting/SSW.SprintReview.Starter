@@ -10,9 +10,12 @@ export function requireSite(root) {
   }
 }
 
+// A Sprint file's path from the site root, as the reports list it.
+export const docFile = (kind, number) => `content/sprint-${kind}/sprint-${number}.json`;
+
 export const docPaths = (root, number) => ({
-  review: join(root, "content/sprint-review", `sprint-${number}.json`),
-  forecast: join(root, "content/sprint-forecast", `sprint-${number}.json`),
+  review: join(root, docFile("review", number)),
+  forecast: join(root, docFile("forecast", number)),
 });
 
 export const sprintNumbers = (dir) =>
