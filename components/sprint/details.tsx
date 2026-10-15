@@ -9,7 +9,7 @@ import { DEFAULT_PORTAL_HEADING, DEFAULT_RECORDING_HEADING } from "../../lib/ssw
 import type { Settings } from "../../lib/settings";
 import { FromCalls, type FromCallNote } from "./from-call";
 import type { SprintDetails, SprintDoc } from "./sprint-frame";
-import { detailsField, field, plural, present, type SprintKind } from "./section-kit";
+import { detailsHook, field, plural, present, type SprintKind } from "./section-kit";
 
 function duration(details?: SprintDetails | null) {
   const range = formatRange(details?.startDate, details?.endDate);
@@ -22,6 +22,8 @@ function duration(details?: SprintDetails | null) {
   }
   return details?.durationLabel ? `${range} (${details.durationLabel})` : range;
 }
+
+const OLD_SHAPE = "Sprint Details is saved in the old shape, which this page cannot read. Run npm run migrate.";
 
 const recordingLink = (details: SprintDetails | null | undefined, label: string) => (
   <A href={details?.recordingUrl}>
@@ -50,14 +52,15 @@ export function Details({
   const details = doc.details;
   const holidays = present(details?.publicHolidays).map((holiday) => holiday.text);
   const durationText = duration(details);
+  const oldShape = !details?.startDate && !!doc.startDate;
 
   const sprint: DetailRow = { label: "Sprint", value: doc.number, field: field(doc, "number"), empty: doc.number == null, prompt: "Set the Sprint number" };
   const durationRow: DetailRow = {
     label: "Duration",
     value: durationText,
-    field: detailsField(doc, "startDate"),
+    field: oldShape ? field(doc, "startDate") : detailsHook(doc, "startDate"),
     empty: !durationText,
-    prompt: "Set the Sprint start and end dates",
+    prompt: oldShape ? OLD_SHAPE : "Set the Sprint start and end dates",
   };
   const project: DetailRow[] = settings.teamName ? [{ label: "Project", value: settings.teamName }] : [];
   const portal: DetailRow[] = settings.boardUrl
@@ -71,14 +74,14 @@ export function Details({
   const productOwner: DetailRow = {
     label: "Product Owner",
     value: details?.productOwner,
-    field: detailsField(doc, "productOwner"),
+    field: detailsHook(doc, "productOwner"),
     empty: !details?.productOwner?.trim(),
     prompt: "Set the Product Owner",
   };
   const attendeeRow: DetailRow = {
     label: "Attendees",
     value: <RichText value={details?.attendees} size={16} colour={colour.ink} />,
-    field: detailsField(doc, "attendees"),
+    field: detailsHook(doc, "attendees"),
     empty: isRichTextEmpty(details?.attendees),
     prompt: "Add the attendees",
   };
@@ -94,7 +97,7 @@ export function Details({
         {
           label: settings.recordingHeading || DEFAULT_RECORDING_HEADING,
           value: recordingLink(details, "Watch the review"),
-          field: detailsField(doc, "recordingUrl"),
+          field: detailsHook(doc, "recordingUrl"),
           empty: !details?.recordingUrl,
           prompt: "Paste review recording link here",
         },
@@ -105,7 +108,7 @@ export function Details({
         {
           label: "Public Holidays",
           value: holidays.join(", "),
-          field: detailsField(doc, "publicHolidays"),
+          field: detailsHook(doc, "publicHolidays"),
           empty: !holidays.length,
           prompt: "Add any public holidays",
         },
@@ -114,7 +117,7 @@ export function Details({
         {
           label: "Capacity",
           value: details?.capacity,
-          field: detailsField(doc, "capacity"),
+          field: detailsHook(doc, "capacity"),
           empty: !details?.capacity?.trim(),
           prompt: "Set the capacity",
         },
@@ -123,7 +126,7 @@ export function Details({
         {
           label: "Sprint Review",
           value: formatDate(details?.reviewDate || details?.endDate),
-          field: detailsField(doc, "reviewDate"),
+          field: detailsHook(doc, "reviewDate"),
           empty: !(details?.reviewDate || details?.endDate),
           prompt: "Set the Sprint Review date",
         },
@@ -133,7 +136,7 @@ export function Details({
               {
                 label: "Planning Recording",
                 value: recordingLink(details, "Watch the planning"),
-                field: detailsField(doc, "recordingUrl"),
+                field: detailsHook(doc, "recordingUrl"),
               },
             ]
           : []),

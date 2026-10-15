@@ -65,7 +65,7 @@ export function migrate(document) {
     const value = converted ? attendeesLine(old) : old;
     const holds = !blank(details[to]);
     if (holds && !blank(value) && JSON.stringify(details[to]) !== JSON.stringify(value)) {
-      left.push(`${from}: details.${to} holds another value, so both are left as they are`);
+      left.push(`${from}: not moved. details.${to} holds another value, which the page shows. Delete ${from} from the file by hand.`);
       return;
     }
     if (holds) dropped.push(from);

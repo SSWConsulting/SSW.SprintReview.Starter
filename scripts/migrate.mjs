@@ -73,7 +73,7 @@ if (asJson) {
     console.log(file.path);
     [...file.changes, ...file.left].forEach((line) => console.log(`  ${line.message}`));
   }
-  const left = leftCount ? ` ${leftCount} section${leftCount === 1 ? "" : "s"} left as ${leftCount === 1 ? "it is" : "they are"}.` : "";
+  const left = leftCount ? ` ${leftCount} left as ${leftCount === 1 ? "it is" : "they are"}, listed above.` : "";
   console.log(
     changed.length
       ? `${dryRun ? "Would change" : "Changed"} ${changed.length} of ${files.length} files.${left}`
