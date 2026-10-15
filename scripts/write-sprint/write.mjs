@@ -328,16 +328,20 @@ function writeForecast(plan) {
   return { number: sprint + 1, action: changed ? "refresh" : "check", changes, filled: changed && !changes.length };
 }
 
-async function run(options) {
+// Adds each line to `lines` as its step finishes, so a run that fails part way still has the lines it reached.
+async function run(options, lines) {
   const input = readInputs(options);
+  if (input.dry) lines.push("Dry run: nothing is written.");
   const { site, cleanup, report: migrations, lines: migrated } = await migrateSite(input.root, input.dry);
+  lines.push(...migrated);
   try {
     const plan = planFrom(site, input);
     const review = writeReview(plan);
+    lines.push(reviewLine(review, input.dry));
     dateNotes(plan);
     const forecast = writeForecast(plan);
-    const lines = [...(input.dry ? ["Dry run: nothing is written."] : []), ...migrated, reviewLine(review, input.dry), forecastLine(forecast, input.dry)];
-    return { dry: input.dry, migrations, review, forecast, lines };
+    lines.push(forecastLine(forecast, input.dry));
+    return { dry: input.dry, migrations, review, forecast };
   } finally {
     cleanup();
   }
@@ -346,7 +350,16 @@ async function run(options) {
 // Writes the documents and returns a report of the run: `dry`, `migrations` (the migration report), `review` and
 // `forecast` (what was done to each document, as data), `notes`, and `lines`, which is exactly what the CLI prints.
 // Options: root, cache, extras, sprint, dry, and today (a YYYY-MM-DD day, for tests; defaults to the machine's).
+// A failed run rejects with an error whose `lines` are those of the steps done before it.
 export async function writeSprint(options) {
-  const { value, notes } = await collectNotes(() => run(options));
-  return { ...value, notes, lines: [...value.lines, ...notes.map((message) => `NOTE: ${message}`)] };
+  const lines = [];
+  try {
+    const { value, notes } = await collectNotes(() => run(options, lines));
+    return { ...value, notes, lines: [...lines, ...notes.map((message) => `NOTE: ${message}`)] };
+  } catch (error) {
+    // NOTE: [16 Oct 2026] EK - A real run can fail after it migrated files or wrote the review, so the lines go
+    // with the error and the CLI prints them. Without them the files change with no word on stdout.
+    if (error && typeof error === "object") error.lines = lines;
+    throw error;
+  }
 }

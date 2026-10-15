@@ -43,12 +43,14 @@ retro are never written. A second run with the same inputs changes nothing.
 Output, on stdout: one line per document (`Wrote review 9: ...`, `Refreshed review 9: ...`, `Checked review 9: ...`,
 `Kept review 9 as it is: ...`, and the same for the forecast), the migration lines when any file was brought
 up to date, then the `NOTE:` lines. `--dry-run` starts with `Dry run: nothing is written.` and says `Would write`,
-`Would refresh` and `Would bring`. A failure prints `ERROR: ...` on stderr, prints nothing on stdout and exits 1.
+`Would refresh` and `Would bring`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout lines of
+the steps it finished. A real run can fail after it migrated files or wrote the review, and those lines say so.
 
 `writeSprint(options)` in `scripts/write-sprint/write.mjs` runs the same steps in process and returns a report
 instead of printing: `dry`, `migrations` (the report of `scripts/migrate.mjs --json`), `review` and `forecast` (the
 `action`, the `number` and the counts or changes behind it), `notes` (the messages) and `lines` (exactly the stdout
-above). Its `today` option pins the day the date notes use.
+above). Its `today` option pins the day the date notes use. A failed run rejects with the error, and the error's
+`lines` are those of the steps it finished.
 
 ## Input format
 
@@ -245,7 +247,7 @@ A FROM CALL note, a recording link and a retro never do.
 | `migrations.files` | array | The migration report per file: `path`, `changes` and `left`, each a list of `{ migration, message }`. |
 | `newestReview` | object or null | The newest review: `number`, `meetingLooksDone` and `signs`, which lists `a recording link`, `retro entries` and `goal outcomes` as they apply. |
 | `problems` | array of strings | A file `inspect` could not read. The rest of the report is still filled. |
-| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller can print the writer's own wording and read nothing else but `inputFormats`. |
+| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller prints the writer's own wording and reads only `inputFormats` and `samples`. |
 
 Without `--json` it prints those lines.
 

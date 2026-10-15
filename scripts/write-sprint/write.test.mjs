@@ -1,7 +1,7 @@
 // End-to-end tests of `write-sprint.mjs`, run against throwaway sites built from the fixtures.
 
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { collectNotes } from "./common.mjs";
@@ -595,6 +595,22 @@ describe("a bad input", () => {
     const site = makeSite(oldShapeSprints);
     writeFileSync(join(site, "content/sprint-review/sprint-1.json"), "{ not json");
     untouched(site, defaultArgs(), /sprint-1\.json is not valid JSON/);
+  });
+
+  it("prints the lines of the steps it finished when it fails after writing the review", () => {
+    const site = makeSite();
+    const forecasts = join(site, "content/sprint-forecast");
+    mkdirSync(forecasts, { recursive: true });
+    chmodSync(forecasts, 0o555);
+    try {
+      const result = run(site, defaultArgs());
+      assert.equal(result.status, 1);
+      assert.match(result.lines[0], /^Wrote review 9: /);
+      assert.equal(result.lines.length, 1);
+      assert.match(result.stderr, /EACCES/);
+    } finally {
+      chmodSync(forecasts, 0o755);
+    }
   });
 
   it("runs only from a site root", () => {

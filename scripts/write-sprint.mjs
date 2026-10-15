@@ -93,6 +93,7 @@ async function main() {
 try {
   await main();
 } catch (error) {
+  for (const line of error?.lines ?? []) console.log(line);
   console.error(`ERROR: ${error instanceof WriterError ? error.message : error.stack ?? error.message}`);
   process.exitCode = 1;
 }
