@@ -77,7 +77,7 @@ async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
   if (!["write", "inspect"].includes(command)) {
     console.log(HELP);
-    if (command !== "help" && command !== "--help") process.exitCode = 1;
+    if (!["help", "--help", "-h"].includes(command)) process.exitCode = 1;
     return;
   }
   const root = process.cwd();
