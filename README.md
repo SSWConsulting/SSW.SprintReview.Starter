@@ -38,7 +38,7 @@ A **review** is these parts, in this order:
 | Masthead                 | Settings (team, logo) and the Sprint number and dates                     |
 | Call notes (optional)    | Any Call notes you tick **Show above Sprint Goals** on, in list order     |
 | Sprint Goals             | The goals you list, each with its outcome and an optional FROM CALL note  |
-| Sprint Details           | Sprint, duration, project, Project Portal, Product Owner, attendees, recording, and an optional FROM CALL note |
+| Sprint Details           | Sprint, duration, project, Project Portal, Product Owner, attendees, recording, and an optional FROM CALL note, all edited in the Sprint Details group |
 | Your sections            | Added, removed and reordered in the editor (below)                        |
 | Sprint Retrospective     | What went well, what didn't, improvements, and an optional FROM CALL note |
 | References               | The SSW rule, the Project Portal, and any links you add                   |
@@ -76,6 +76,19 @@ Every section has a **From the call** box, as do Sprint Details and the retro. C
 exception, because it is that box already. What you type there is drawn as a yellow FROM CALL note under
 the content. A section holding only that note still counts as filled, so its heading stays in the email.
 
+### Finding your way around the editor
+
+The document form is short: the Sprint number, **Sprint Details**, **Sprint Goals**, **Sections**, the retrospective,
+**More references** and the **Email header**, in that order.
+
+- **Sprint Details** is one group that holds the dates, working days, public holidays, duration note, Product Owner,
+  attendees, recording link and length and its FROM CALL note (and a forecast's capacity and Sprint Review date). Click any
+  row in the page's Sprint Details table, or the Sprint dates under the title, and the group opens with that field
+  focused. Attendees are one text field: type the names separated by commas.
+- Clicking a goal or a section on the page opens that one item. To reorder or delete goals and sections, click the
+  Sprint's name in the breadcrumb at the top of the form (`sprint-12`). It goes back to the document form, where the Goals and
+  Sections lists sit near the top with a drag handle, an edit pencil and a bin on each row.
+
 ### Tables and call notes
 
 A **Table** is column headings, rows and a caption. Leave the column headings empty for a table with no
@@ -104,8 +117,8 @@ someone types a percent.
 
 ### Formatting the retro, the captions and the text
 
-The three retro columns, the AI Tool Usage and Table captions, each person's AI tools and the body of a Text or
-Call notes section are rich text. Click one and its editor opens with a small toolbar: bold, italic, link, bulleted list and numbered list. A
+The three retro columns, the AI Tool Usage and Table captions, each person's AI tools, the Sprint Details attendees (bold, italic and link only) and the
+body of a Text or Call notes section are rich text. Click one and its editor opens with a small toolbar: bold, italic, link, bulleted list and numbered list. A
 caption has no bold button, because the template sets every caption in bold already. A Text section you
 saved earlier as plain text opens in the same editor, with its links and paragraphs as they were. Shift+Enter starts a new line inside a paragraph
 or list item. Headings, quotes, code, images and tables are not offered, because the email cannot carry
@@ -233,6 +246,7 @@ writing.
 | --------------------- | --------------- |
 | `001-retro-rich-text` | Each retro column saved as a list becomes one bulleted list. Entries keep their words as typed, apart from `*` and `**`, which now make italic and bold. Until it runs, a column still saved as a list shows a notice on the page and is left out of the copied email. |
 | `002-figures-body`    | A Figures list moves into the section's body with its titles, images, captions and source links, and the email reads the same. A section that only holds prompts becomes the section's Placeholder. |
+| `003-sprint-details-group` | The Sprint Details fields (`startDate`, `endDate`, `workingDays`, `publicHolidays`, `durationLabel`, `productOwner`, `attendees`, `recordingUrl`, `recordingMinutes`, `detailsFromCall` as `fromCall`, and a forecast's `capacity` and `reviewDate`) move from the top of the file into one `details` group, and an `attendees` list becomes one line of text, names joined by commas. Until it runs, the Sprint Details rows, the masthead dates and the forecast greeting show empty. A field that both the top level and `details` hold with different values is left as it is and listed. |
 
 A Figures list moves only when every figure in the section has its image. A figure still waiting for its
 picture, with a caption or source already typed in, would start showing in the email as text with no picture,

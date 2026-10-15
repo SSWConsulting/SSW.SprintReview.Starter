@@ -89,6 +89,20 @@ built so the page and the email cannot drift apart:
   the body's hook. A `Grid` header cell takes an optional `tinaField`, which a Table uses to open its
   column heading. Fixed text has no hook: the details labels, the rule links, the footer and the headings
   of the fixed parts.
+- Sprint Details is one object field, `details` (`detailsField()` in `tina/collections/shared.ts`), on the review and the
+  forecast: `startDate`, `endDate`, `workingDays`, `publicHolidays`, `durationLabel`, `productOwner`, `attendees`,
+  `recordingUrl`, `recordingMinutes`, `fromCall` (the fixed block's FROM CALL note) and, on a forecast only, `capacity` and
+  `reviewDate`. Only the Sprint number stays at the top, because it names the file. Every reader takes the rest from
+  `doc.details`: the masthead dates, the forecast greeting, the home page, the details table. A Details row carries
+  `detailsField(doc, "<field>")` (`tinaField(doc.details, "<field>")`), so a click opens the group with that field
+  focused; a document with no `details` saved falls back to `tinaField(doc, "details")`. The Sprint row opens the top-level
+  number. `attendees` is one rich-text field (bold, italic and link), drawn as one line through `RichText` with one hook on
+  the row.
+- The document form is short on purpose: Sprint number, Sprint Details, Sprint Goals, Sections, Retrospective, References,
+  Email header, then any other field. Tina cannot open a list from a click (a `tinaField(doc, "goals")` hook opens a blank
+  item form), so the way to the Goals and Sections lists, for reordering and deleting, is the breadcrumb: from any item
+  the document crumb (the file name, `sprint-12`) goes back to the document form, which shows both lists without scrolling.
+  Put a new document-level field in a group, or after Email header, so the form stays short.
 - A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
   hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
   a details row): `data-copy="skip"` is a prompt or dashed box, and `data-copy="empty"` with
@@ -100,7 +114,7 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
-- The retro columns, the AI Tool Usage and Table captions, the AI Tool Usage tools, and the bodies of Text, Call notes and Figures sections are Tina rich-text fields. `richText()` in
+- The retro columns, the AI Tool Usage and Table captions, the AI Tool Usage tools, the Sprint Details attendees, and the bodies of Text, Call notes and Figures sections are Tina rich-text fields. `richText()` in
   `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
   so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
   A caption has no bold button because the template's captions are bold already. The default `mdx` parser
@@ -136,11 +150,11 @@ built so the page and the email cannot drift apart:
   A retro column still saved as a list reads as empty and says so on the page. Tina gives `children` as one
   object, not an array, when a list item holds a single raw HTML element, so read it through `kids()`.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
-  its body has content (`ownSection` with `isBodyEmpty`). A blank one is left off the page and the fixed
-  block shows, so the SSW rule and Project Portal links stay in the email. A section holding only a FROM
-  CALL note does not count: the fixed block shows and that section still draws in the list. When an own
-  Sprint Details section does replace the block, `detailsFromCall` draws under it (`fixedNote` on
-  `Sections`), after the section's own FROM CALL note, whether that section is a main or a subsection.
+  its body has content (`ownSection` with `isBodyEmpty`). A section of that name with an empty body is left off the list,
+  so the fixed block shows alone under one heading, and its FROM CALL note (if it has one) draws under the fixed block
+  (`blankWithNote` in `lib/sections.ts`, `fixedBlock` in `components/sprint/sections.tsx`, `FromCalls`). When an own section does replace the
+  block, `details.fromCall` and then those notes draw under it, after the section's own note, whether it is a main
+  section or a subsection. The notes keep their own hooks.
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
@@ -156,7 +170,7 @@ built so the page and the email cannot drift apart:
   which draws nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all
   use it.
   `SectionGroups` in `components/sprint/sections.tsx` draws a section's note once, 12px under the content, with
-  `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `detailsFromCall` (Sprint Details) and
+  `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `details.fromCall` (Sprint Details) and
   `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an empty body and no note
   (`isBodyEmpty` tests the body alone), so a section holding only a note keeps its heading and the page-only prompt
   above it is not copied.
@@ -260,6 +274,9 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
 - Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
   `npm run migrate` moves both, and the copy of a document before and after it is the same
   (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
+- Old shape: a document saved with the Sprint Details fields at the top level shows its Details rows empty until
+  `npm run migrate` moves them into `details`. After it, the copy is the same as the old code gave, apart from the
+  Attendees cell (names in spans become one paragraph, so compare a hash with that cell reduced to its text).
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.
 - Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
