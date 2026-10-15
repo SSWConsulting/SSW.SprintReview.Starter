@@ -202,6 +202,10 @@ schema change and the writer change together.
 npm run write-sprint -- --cache .sprint-data-cache.json --extras .tina-extras.json --sprint 131
 npm run write-sprint -- --cache .sprint-data-cache.json --dry-run
 npm run write-sprint -- inspect --json
+npm run write-sprint -- settings --json
+npm run write-sprint -- settings --set .settings-patch.json
+npm run write-sprint -- logo --file ./logo.svg --width 96
+npm run write-sprint -- statuses --board .board.json --json
 ```
 
 Run it from the site root. It runs the starter's migrations over `content/` first. It then writes review N and
@@ -210,7 +214,17 @@ meeting has happened, and never replaces what people typed. A second run with th
 `--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, which sample
 files are still in place, the saved files in an older shape and whether the newest review's meeting looks done.
 
-Both files carry `"format": 1`, and the writer refuses a newer format with a message naming it.
+Three more commands keep the caller free of the site's own names. `settings` lists the Settings fields (name, type,
+whether it is required, what it means and what it holds now), and `settings --set <file or ->` merges a JSON patch
+into `content/settings/settings.json`. It refuses a field it does not know or a value of the wrong type, and writes
+nothing then. `null` removes a field, and `--dry-run` prints the changes without writing. `logo --file <path or URL>`
+copies or downloads a logo into `public/uploads/brand/`, gives an SVG its pixel width and height from the viewBox,
+and sets `logo` and `logoWidth`. `statuses` lists the nine statuses with what each does, and `--board <file or ->`
+shows which one each of a board's own statuses gets. A caller learns the fields and statuses from these commands
+and holds no names of its own.
+
+The cache, the extras, the Settings patch and the board file each carry `"format": 1`, and the writer refuses a newer
+format with a message naming it.
 [docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.
 `npm run test:write` runs the writer's tests.
 

@@ -7,10 +7,17 @@ fetches the board, adds its own judgement, and runs this writer. Any other scrip
 The code that knows the shape of a Sprint file lives here, beside the Tina schema it writes. The two JSON files
 are the interface between the caller and the starter, and this page is their contract.
 
+The writer also owns the Settings fields and the list of statuses. A caller learns them from the `settings` and
+`statuses` commands (below) and holds no field names or status names of its own.
+
 ```bash
 npm run write-sprint -- --cache .sprint-data-cache.json --extras .tina-extras.json --sprint 131
 npm run write-sprint -- --cache .sprint-data-cache.json --dry-run
 npm run write-sprint -- inspect --json
+npm run write-sprint -- settings --json
+npm run write-sprint -- settings --set .settings-patch.json
+npm run write-sprint -- logo --file ./logo.svg
+npm run write-sprint -- statuses --board .board.json --json
 ```
 
 Run it from the site root, the folder that holds `content/settings/settings.json`. It needs Node 22.
@@ -54,17 +61,20 @@ above). Its `today` option pins the day the date notes use. A failed run rejects
 
 ## Input format
 
-Both files carry `"format": 1`. The writer reads the formats listed in `inputFormats` of `inspect --json`.
+Every file a caller hands the writer carries `"format": 1`: the cache, the extras, the Settings patch of `settings
+--set` and the board file of `statuses --board`. The writer reads the formats listed in `inputFormats` of `inspect
+--json`.
 
 - A file with no `format`, or one that is not a whole number, is refused.
 - A file with a format newer than the writer reads is refused, and the message names it: `... is input format 2,
   and this writer reads format 1`. The fix is to merge the starter's latest changes into the site (`git merge
   starter/main`, then `npm ci`) and run again.
+- A file read from standard input (`-`) is named `Standard input` in these messages.
 - A new optional field does not change the format. Changing what a field means, or making a new field required,
   does. A writer that reads more than one format lists them all in `inputFormats`.
 
 A caller that builds the files checks `inputFormats` first, and tells the person to update the site when its format is
-not there.
+not there. It stamps the same format on all four files.
 
 ## The cache
 
@@ -111,7 +121,8 @@ A member of `team`:
 | `avatar_url` | string | The avatar on The Team card. |
 
 The site's nine statuses: `done`, `pendingRelease`, `inReview`, `inProgress`, `blocked`, `ready`, `backlog`,
-`needsTriage`, `wontDo`.
+`needsTriage`, `wontDo`. The `statuses` command lists them with what each does, and shows which one each of a board's
+own statuses gets.
 
 ```json
 {
@@ -251,8 +262,135 @@ A FROM CALL note, a recording link and a retro never do.
 
 Without `--json` it prints those lines.
 
+## `settings`
+
+`npm run write-sprint -- settings` lists the Settings fields of `content/settings/settings.json`. With `--set` it
+changes them. A caller learns the names, types and meanings here and holds none of its own.
+
+| Flag | Meaning |
+| ---- | ------- |
+| `--set <file>` | A JSON file of the fields to set (below). `-` reads standard input. |
+| `--dry-run` | With `--set`: print what would be set. Nothing is written. |
+| `--json` | Print one JSON object that carries the same data and `lines`. |
+
+Without `--set` it writes nothing and prints a line that says how to set fields, then one line per field:
+`teamName (text, required): <meaning> Now: "Example Team".` A field the file does not hold ends `Now: not set.`
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `fields` | array | Every Settings field, in the order of the Settings form. |
+| `fields[].name` | string | The field's key in `settings.json`. |
+| `fields[].type` | `"text"`, `"number"` or `"image"` | `image` is a path on the site, such as `/uploads/brand/logo.png`. The lines call it `image path`. |
+| `fields[].required` | boolean | Whether the site needs a value. |
+| `fields[].meaning` | string | What the field holds and where the page shows it. |
+| `fields[].value` | text, number or null | What the file holds now. `null` when it holds nothing for the field. |
+| `lines` | array of strings | Exactly what the command prints without `--json`. |
+
+The patch is one JSON object. Its `format` is checked as above and is not written, and every other key is a field:
+
+```json
+{ "format": 1, "teamName": "SSW.ExampleApp", "logoWidth": 96, "boardLabel": null }
+```
+
+- A key that is not a Settings field, or a value that is not the field's type, stops the command with `ERROR:` and
+  the fields it knows. The whole patch is checked first, so a refused patch writes nothing.
+- `null` removes the field. The required `teamName` cannot be removed.
+- The values are merged into `settings.json`. Fields the patch leaves out keep their values. The file is written with
+  a 2-space indent and a trailing newline.
+
+With `--set` it prints one line for each field in the patch, in order: `Set logoWidth to 96.`, `Removed boardLabel.`, or
+`boardLabel is not set, so there is nothing to remove.` A patch with only `format` prints `The patch holds no fields,
+so nothing is set.` `--dry-run` starts with `Dry run: nothing is written.` and says `Would set` and `Would remove`.
+
+| JSON field with `--set` | Type | Meaning |
+| ----------------------- | ---- | ------- |
+| `dry` | boolean | Whether it was a dry run. |
+| `file` | string | `content/settings/settings.json`. |
+| `set` | object | Each field it set (or would set) and its value. |
+| `removed` | array of strings | The fields it removed (or would remove). |
+| `lines` | array of strings | Exactly what the command prints without `--json`. |
+
+## `logo`
+
+`npm run write-sprint -- logo --file ./logo.svg` puts a logo into the site and sets it in Settings.
+
+| Flag | Meaning |
+| ---- | ------- |
+| `--file <path or URL>` | Required. A local file, or an `http://` or `https://` address. A relative path is read from the folder the command runs in, the site root. |
+| `--width <px>` | A whole number of 1 or more. Defaults to the `logoWidth` Settings hold, else 80. |
+| `--json` | Print one JSON object that carries the same data and `lines`. |
+
+- It copies a file, or downloads an address with `fetch`, into `public/uploads/brand/<name>`, the media folder Tina
+  serves images from. The name is the file's own with every run of characters other than letters, digits, `_`, `.`
+  and `-` turned into `-`, and `logo` when nothing is left.
+- An SVG with a pixel width and height is copied as it is. One without them gets the viewBox's width and height on its
+  `<svg>` tag, because Copy for Email redraws an SVG logo as a PNG and needs them. One with neither is refused, and
+  nothing is copied.
+- It then sets `logo` and `logoWidth` through the same code as `settings --set`.
+
+Output: `Copied <path> to public/uploads/brand/<name>.` (or `Downloaded <address> to ...`), then
+`Set width="120" height="40" on the copied SVG, from its viewBox.` when it did that, then the `settings --set` lines
+`Set logo to ...` and `Set logoWidth to ...`.
+
+| JSON field | Type | Meaning |
+| ---------- | ---- | ------- |
+| `source` | string | The address, or the full path of the local file. |
+| `file` | string | Where the copy is, from the site root. |
+| `logo` | string | The value it set for `logo`. |
+| `logoWidth` | number | The value it set for `logoWidth`. |
+| `svgSize` | `{ width, height }` or null | The size it added to an SVG. `null` when it added none. |
+| `lines` | array of strings | Exactly what the command prints without `--json`. |
+
+## `statuses`
+
+`npm run write-sprint -- statuses` lists the site's nine statuses in the order the writer sorts rows, with what each one
+does. With `--board` it also shows which site status each of a board's own statuses gets. It writes nothing.
+
+| Flag | Meaning |
+| ---- | ------- |
+| `--board <file>` | A board file (below). `-` reads standard input. |
+| `--json` | Print one JSON object that carries the same data and `lines`. |
+
+The statuses are `statuses` in the JSON. The lines are a heading, `The site's statuses, in the order the writer sorts rows:`, then one line each: `done (Done): Finished. ...`.
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `statuses` | array | The nine statuses, in order. |
+| `statuses[].id` | string | The value a row stores and `extras.statusMap` names. |
+| `statuses[].label` | string | The name the Tina form and the page show. |
+| `statuses[].meaning` | string | What the writer does with a row in that status. Done counts toward points done and the Delivered figure. Every status but Done and Won't Do is unfinished: not counted as done, marked as moved when the board holds it in the next Sprint, and taken into a new forecast when the board has nothing in the next Sprint yet. |
+| `board` | array | With `--board` only: one entry for each board status, in the file's order. |
+| `board[].name` | string | The board status as the file gives it. |
+| `board[].status` | string or null | The site status id it gets. `null` when nothing places it. |
+| `board[].from` | `"statusMap"`, `"writer"` or null | What placed it: the file's `statusMap`, or the writer's own list of the usual words. `null` with no status. |
+| `lines` | array of strings | Exactly what the command prints without `--json`. |
+
+The board file:
+
+```json
+{ "format": 1, "board": ["Done", "In QA", "UAT"], "statusMap": { "UAT": "inReview" } }
+```
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `format` | `1` | Required. |
+| `board` | array of strings | Required. The board's status names. |
+| `statusMap` | object | Optional. Board status to site status id, as in `extras.statusMap`. A value that is not one of the nine ids stops the command with `ERROR:` and the ids. |
+
+A board status is placed the way a write places it. `statusMap` is read first, matching words and ignoring case,
+spacing, punctuation and emoji. The writer's own list of the usual words comes next. Anything left has no site status.
+With `--board` it adds `The board's statuses:` and one line for each board status: `"Done" is done (Done), from the
+writer's own words.`, `"UAT" is inReview (In Review), from the statusMap.` or `"In QA" has no site status. It needs an
+answer in extras.statusMap.` A board file with no statuses adds `The board file lists no statuses.` A status with no
+site status shows as Backlog in a write, with a note.
+
 ## Changing this contract
 
 A change to what a Sprint file stores updates `scripts/write-sprint.mjs` and `scripts/write-sprint/`, its fixtures and
 tests, and this page, in the same PR as the schema and the migration. A change to a field of the cache or the extras
 updates this page and, when it changes what a field means, the format number. `npm run test:write` runs the tests.
+
+A new, renamed or retyped Settings field updates `SETTINGS_FIELDS` in `scripts/write-sprint/settings.mjs`, this page and
+`settings.test.mjs` in the same PR as the schema change. A new, renamed or relabelled status updates `STATUSES` in
+`scripts/write-sprint/rows.mjs`, the labels and meanings in `scripts/write-sprint/statuses.mjs`, this page and
+`statuses.test.mjs` the same way. Both tests read the Tina schema as text and fail when it and the writer disagree.
