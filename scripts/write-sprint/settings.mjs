@@ -29,7 +29,7 @@ const FITS = { text: (value) => typeof value === "string", number: (value) => ty
 const fieldList = () => SETTINGS_FIELDS.map((field) => `${field.name} (${TYPE_WORDS[field.type]})`).join(", ");
 const shown = (value) => (value == null ? "not set" : JSON.stringify(value));
 
-function readSettings(root) {
+export function readSettings(root) {
   let data;
   try {
     data = readJson(join(root, SETTINGS_FILE));

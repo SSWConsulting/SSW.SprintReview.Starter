@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { INPUT_FORMATS } from "./write-sprint/input.mjs";
 import { WriterError, fail, wholeNumberFrom } from "./write-sprint/common.mjs";
 import { inspectSite } from "./write-sprint/inspect.mjs";
+import { setLogo } from "./write-sprint/logo.mjs";
 import { STATUSES } from "./write-sprint/rows.mjs";
 import { listSettings, setSettings } from "./write-sprint/settings.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
@@ -15,6 +16,7 @@ const FLAGS = {
   write: ["cache", "extras", "sprint", "dry-run"],
   inspect: ["json"],
   settings: ["set", "dry-run", "json"],
+  logo: ["file", "width", "json"],
 };
 
 const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review site. Run it from the site root.
@@ -33,6 +35,10 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       merge a JSON object into content/settings/settings.json ("format": ${Math.max(...INPUT_FORMATS)} and the fields to set; - reads
       standard input). A field the writer does not know, or a value of the wrong type, stops it with nothing
       written. null removes a field.
+  write-sprint.mjs logo --file <path or URL> [--width <px>] [--json]
+      Copy a logo file, or download it from a web address, into public/uploads/brand, and set logo and logoWidth
+      in Settings. An SVG with no pixel width and height gets them from its viewBox, and one with neither is
+      refused. The width defaults to the current logoWidth, else 80.
 
 docs/write-sprint.md lists every field the cache, the extras file and the Settings patch carry.
 Site statuses: ${STATUSES.join(", ")}.`;
@@ -80,7 +86,7 @@ function wholeNumber(opts, key) {
 
 async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
-  if (!["write", "inspect", "settings"].includes(command)) {
+  if (!["write", "inspect", "settings", "logo"].includes(command)) {
     console.log(HELP);
     if (!["help", "--help", "-h"].includes(command)) process.exitCode = 1;
     return;
@@ -96,6 +102,7 @@ async function main() {
     const set = text(opts, "set");
     return print(set === undefined ? listSettings(root) : await setSettings(root, { set: set === "-" ? set : resolve(set), dry: Boolean(opts["dry-run"]) }));
   }
+  if (command === "logo") return print(await setLogo(root, { file: text(opts, "file") ?? fail("--file is required."), width: wholeNumber(opts, "width") }));
   const cache = text(opts, "cache") ?? fail("--cache is required.");
   const extras = text(opts, "extras");
   const report = await writeSprint({ root, cache: resolve(cache), extras: extras && resolve(extras), sprint: wholeNumber(opts, "sprint"), dry: Boolean(opts["dry-run"]) });
