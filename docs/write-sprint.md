@@ -43,7 +43,12 @@ retro are never written. A second run with the same inputs changes nothing.
 Output, on stdout: one line per document (`Wrote review 9: ...`, `Refreshed review 9: ...`, `Checked review 9: ...`,
 `Kept review 9 as it is: ...`, and the same for the forecast), the migration lines when any file was brought
 up to date, then the `NOTE:` lines. `--dry-run` starts with `Dry run: nothing is written.` and says `Would write`,
-`Would refresh` and `Would bring`. A failure prints `ERROR: ...` on stderr and exits 1.
+`Would refresh` and `Would bring`. A failure prints `ERROR: ...` on stderr, prints nothing on stdout and exits 1.
+
+`writeSprint(options)` in `scripts/write-sprint/write.mjs` runs the same steps in process and returns a report
+instead of printing: `dry`, `migrations` (the report of `scripts/migrate.mjs --json`), `review` and `forecast` (the
+`action`, the `number` and the counts or changes behind it), `notes` (the messages) and `lines` (exactly the stdout
+above). Its `today` option pins the day the date notes use.
 
 ## Input format
 

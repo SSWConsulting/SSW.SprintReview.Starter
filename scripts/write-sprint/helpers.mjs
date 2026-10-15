@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, stat
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeSprint } from "./write.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const fixtures = join(here, "fixtures");
@@ -56,6 +57,12 @@ export function variant(name, edit) {
 
 export const defaultArgs = () => ["--cache", input("cache.json"), "--extras", input("extras.json")];
 
+// The writer run in this process against `site`, with the fixture cache and extras unless others are given. Resolves
+// to the report; a run that fails rejects.
+export const write = (site, { cache = input("cache.json"), extras = input("extras.json"), ...options } = {}) =>
+  writeSprint({ root: site, cache, extras, ...options });
+
+// The command line run in a child process, for what only it does: parse flags, print, and set the exit code.
 export function run(site, args) {
   const result = spawnSync(process.execPath, [script, ...args], { cwd: site, encoding: "utf8" });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, lines: result.stdout.split("\n").filter(Boolean) };
@@ -76,7 +83,5 @@ export function snapshot(site) {
   walk(join(site, "content"));
   return files;
 }
-
-export const notesOf = (result) => result.lines.filter((line) => line.startsWith("NOTE: ")).map((line) => line.slice(6));
 
 export const sectionOf = (doc, heading) => doc.sections.find((section) => section.heading === heading);

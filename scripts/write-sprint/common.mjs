@@ -1,5 +1,6 @@
 // Helpers every part of the writer shares: failing, notes, JSON files, dates and the small value checks.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -9,13 +10,19 @@ export function fail(message) {
   throw new WriterError(message);
 }
 
-// NOTE lines print once at the end of a run, in the order they were raised.
-const notes = new Set();
-export const note = (message) => notes.add(message);
-export function takeNotes() {
-  const taken = [...notes];
-  notes.clear();
-  return taken;
+// Notes print once at the end of a run, in the order they were raised. Each run keeps its own, so two runs in one
+// process never share any.
+const runNotes = new AsyncLocalStorage();
+export function note(message) {
+  const notes = runNotes.getStore();
+  if (!notes) throw new Error("note() was called outside collectNotes(), so the note would be lost.");
+  notes.add(message);
+}
+// Runs `run` and returns its value with every note it raised, however deep.
+export async function collectNotes(run) {
+  const notes = new Set();
+  const value = await runNotes.run(notes, run);
+  return { value, notes: [...notes] };
 }
 
 // A whole number of 1 or more, from a flag or a field that may arrive as a numeric string.

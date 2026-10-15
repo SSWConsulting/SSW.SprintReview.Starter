@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, describe, it } from "node:test";
-import { cleanUp, defaultArgs, input, makeSite, notesOf, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, sectionOf, snapshot, variant } from "./helpers.mjs";
+import { after, before, describe, it } from "node:test";
+import { collectNotes } from "./common.mjs";
+import { cleanUp, defaultArgs, input, makeSite, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, sectionOf, snapshot, variant, write } from "./helpers.mjs";
+import { migrateSite } from "./migrate-site.mjs";
 
 after(cleanUp);
 
@@ -20,12 +22,17 @@ const edit = (site, path, change) => {
 
 describe("a first run", () => {
   const site = makeSite();
-  const result = run(site, defaultArgs());
+  let report;
+  before(async () => {
+    report = await write(site);
+  });
 
-  it("prints what it wrote", () => {
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.lines[0], "Wrote review 9: 13 items, 10 of 39 points done.");
-    assert.equal(result.lines[1], "Wrote forecast 10: 10 items, 36 points, from Sprint 9's unfinished items.");
+  it("reports what it wrote", () => {
+    assert.equal(report.dry, false);
+    assert.deepEqual(report.review, { number: 9, action: "write", items: 13, points: 39, donePoints: 10 });
+    assert.deepEqual(report.forecast, { number: 10, action: "write", items: 10, points: 36, from: "unfinished" });
+    assert.deepEqual(report.migrations.changed, []);
+    assert.ok(report.migrations.migrations.length > 0);
   });
 
   it("writes the review with the Sprint Details group and the default layout", () => {
@@ -119,44 +126,89 @@ describe("a first run", () => {
     assert.equal(sectionOf(forecast, "Demo Schedule").heading, "Demo Schedule");
   });
 
-  it("reports what it assumed as NOTE lines, after the results", () => {
-    const notes = notesOf(result);
-    assert.ok(notes.some((note) => note.startsWith("1 pull request(s)")));
-    assert.ok(notes.some((note) => note.includes("Forecast 10's goals are suggestions")));
-    assert.ok(result.lines.findIndex((line) => line.startsWith("NOTE: ")) > 1);
+  it("reports what it assumed as notes, and prints them as NOTE lines after the results", () => {
+    assert.ok(report.notes.some((note) => note.startsWith("1 pull request(s)")));
+    assert.ok(report.notes.some((note) => note.includes("Forecast 10's goals are suggestions")));
+    assert.equal(report.lines.length, 2 + report.notes.length);
+    assert.deepEqual(report.lines.slice(2), report.notes.map((note) => `NOTE: ${note}`));
+  });
+});
+
+describe("the command line", () => {
+  it("prints the report's lines and nothing else", async () => {
+    const result = run(makeSite(), defaultArgs());
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.lines[0], "Wrote review 9: 13 items, 10 of 39 points done.");
+    assert.equal(result.lines[1], "Wrote forecast 10: 10 items, 36 points, from Sprint 9's unfinished items.");
+    assert.equal(result.stdout, `${(await write(makeSite())).lines.join("\n")}\n`);
+  });
+
+  it("prints a dry run and a migration the same way", async () => {
+    const result = run(makeSite(oldShapeSprints), [...defaultArgs(), "--dry-run"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, `${(await write(makeSite(oldShapeSprints), { dry: true })).lines.join("\n")}\n`);
+  });
+});
+
+describe("the notes of a run", () => {
+  it("belong to that run, however many have gone before it", async () => {
+    const site = makeSite();
+    const first = await write(site);
+    const second = await write(site);
+    assert.ok(first.notes.some((note) => note.includes("Forecast 10's goals are suggestions")));
+    assert.equal(second.notes.some((note) => note.includes("Forecast 10's goals are suggestions")), false);
+  });
+
+  it("stay with their own run when two runs overlap", async () => {
+    const settled = makeSite();
+    await write(settled);
+    const freshAlone = (await write(makeSite())).notes;
+    const settledAlone = (await write(settled)).notes;
+    assert.notDeepEqual(freshAlone, settledAlone);
+    const [fresh, again] = await Promise.all([write(makeSite()), write(settled)]);
+    assert.deepEqual(fresh.notes, freshAlone);
+    assert.deepEqual(again.notes, settledAlone);
+  });
+
+  it("follow today, which a caller can pin", async () => {
+    const onDay = async (today) => (await write(makeSite(), { today })).notes.filter((note) => note.startsWith("Sprint 9 "));
+    assert.deepEqual(await onDay("2026-01-01"), ["Sprint 9 has not started yet (it starts 2026-01-05), so review 9 shows the plan."]);
+    const running = ["Sprint 9 runs until 2026-01-18, so its backlog statuses and points can still change. Run again before the meeting to refresh the backlog."];
+    assert.deepEqual(await onDay("2026-01-05"), running);
+    assert.deepEqual(await onDay("2026-01-18"), running);
+    assert.deepEqual(await onDay("2026-01-19"), []);
   });
 });
 
 describe("figures and snapshot cards named by id", () => {
   const AI_STATS = "### Claude Stats\n\n![](/uploads/sprint-9/claude-stats.png)\n\nClaude Code usage this Sprint, 214 sessions - [Claude Code dashboard](https://example.com/claude)\n";
   const shot = (extra) => ({ image: "/uploads/sprint-9/shot.png", title: "Conversion", caption: "Checkout conversion", ...extra });
-  const written = (edit) => {
+  const written = async (edit) => {
     const site = makeSite();
-    const result = run(site, ["--cache", input("cache.json"), "--extras", variant("extras.json", edit)]);
-    assert.equal(result.status, 0, result.stderr);
-    return { review: readSite(site, REVIEW), forecast: readSite(site, FORECAST), result };
+    const report = await write(site, { extras: variant("extras.json", edit) });
+    return { review: readSite(site, REVIEW), forecast: readSite(site, FORECAST), notes: report.notes };
   };
 
-  it("places an ai_stats figure in the review and in the forecast", () => {
+  it("places an ai_stats figure in the review and in the forecast", async () => {
     const site = makeSite();
-    run(site, defaultArgs());
+    await write(site);
     assert.equal(sectionOf(readSite(site, REVIEW), "AI Stats").body, AI_STATS);
     assert.equal(sectionOf(readSite(site, FORECAST), "AI Stats").body, AI_STATS);
   });
 
-  it("places a figure by a custom image_zone id, whatever the section is titled", () => {
-    const { review, forecast, result } = written((data) => {
+  it("places a figure by a custom image_zone id, whatever the section is titled", async () => {
+    const { review, forecast, notes } = await written((data) => {
       data.custom_sections.push({ id: "kpi-shots", title: "KPI Screenshots", type: "image_zone", email: "review_retro", placement: "after:sprint_backlog" });
       data.figures = [{ section: "kpi-shots", ...shot() }];
     });
     assert.match(sectionOf(review, "KPI Screenshots").body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)\n\nCheckout conversion\n$/);
     assert.equal(sectionOf(review, "AI Stats").body, "");
     assert.equal(sectionOf(forecast, "KPI Screenshots"), undefined);
-    assert.deepEqual(notesOf(result).filter((note) => note.includes("capture")), []);
+    assert.deepEqual(notes.filter((note) => note.includes("capture")), []);
   });
 
-  it("places a figure by a table_and_image id in the figures subsection under the table", () => {
-    const { review } = written((data) => {
+  it("places a figure by a table_and_image id in the figures subsection under the table", async () => {
+    const { review } = await written((data) => {
       data.custom_sections.push({ id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" });
       data.figures = [{ section: "funnel", ...shot() }];
     });
@@ -168,62 +220,62 @@ describe("figures and snapshot cards named by id", () => {
     assert.match(review.sections[at + 1].body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)/);
   });
 
-  it("keeps a custom section of an unknown type as a Text section and says so, and a missing type quietly", () => {
-    const { review, result } = written((data) => {
+  it("keeps a custom section of an unknown type as a Text section and says so, and a missing type quietly", async () => {
+    const { review, notes } = await written((data) => {
       data.custom_sections.push({ id: "risks", title: "Risks", type: "chart", content_hint: "Add the risks" }, { id: "wins", title: "Wins" });
     });
     assert.deepEqual([sectionOf(review, "Risks")._template, sectionOf(review, "Risks").placeholder], ["text", "Add the risks"]);
     assert.equal(sectionOf(review, "Wins")._template, "text");
-    const typeNotes = notesOf(result).filter((note) => note.includes("which the writer does not know"));
+    const typeNotes = notes.filter((note) => note.includes("which the writer does not know"));
     assert.deepEqual(typeNotes, ['Custom section "Risks" has type "chart", which the writer does not know (image_zone, editable_table, table_and_image), so it is a Text section.']);
   });
 
-  it("says a custom section of another type holds no figure", () => {
-    const { review, result } = written((data) => (data.figures = [{ section: "demo-schedule", ...shot() }]));
+  it("says a custom section of another type holds no figure", async () => {
+    const { review, notes } = await written((data) => (data.figures = [{ section: "demo-schedule", ...shot() }]));
     assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, []);
-    assert.ok(notesOf(result).some((note) => note.startsWith('Custom section "demo-schedule" holds no figure (its type is editable_table)')));
+    assert.ok(notes.some((note) => note.startsWith('Custom section "demo-schedule" holds no figure (its type is editable_table)')));
   });
 
-  it("does not place a figure that names a heading, and says figures[].heading is not read", () => {
-    const { review, result } = written((data) => (data.figures = [{ heading: "AI Stats", ...shot() }]));
+  it("does not place a figure that names a heading, and says figures[].heading is not read", async () => {
+    const { review, notes } = await written((data) => (data.figures = [{ heading: "AI Stats", ...shot() }]));
     assert.equal(sectionOf(review, "AI Stats").body, "");
-    assert.ok(notesOf(result).some((note) => note.startsWith("figures[].heading is no longer read") && note.includes("figures[].section")));
+    assert.ok(notes.some((note) => note.startsWith("figures[].heading is no longer read") && note.includes("figures[].section")));
   });
 
-  it("does not place a figure that names an id the writer does not know, and lists the ids it does", () => {
-    const { review, result } = written((data) => (data.figures = [{ section: "ai_statz", ...shot() }]));
+  it("does not place a figure that names an id the writer does not know, and lists the ids it does", async () => {
+    const { review, notes } = await written((data) => (data.figures = [{ section: "ai_statz", ...shot() }]));
     assert.equal(sectionOf(review, "AI Stats").body, "");
-    const note = notesOf(result).find((each) => each.includes('"ai_statz"'));
+    const note = notes.find((each) => each.includes('"ai_statz"'));
     assert.match(note, /^figures\[\]\.section "ai_statz" is not a section id the writer knows\. It knows: internal_hours, /);
     for (const id of ["ai_stats", "forecast_ai_stats", "demo-schedule"]) assert.ok(note.includes(id), id);
   });
 
-  it("stays quiet about a figure for a section the profile switched off", () => {
-    const { review, forecast, result } = written((data) => {
+  it("stays quiet about a figure for a section the profile switched off", async () => {
+    const { review, forecast, notes } = await written((data) => {
       data.sections = { ...data.sections, ai_stats: false };
       data.figures = [{ section: "ai_stats", ...shot(), in: "both" }];
     });
     assert.equal(sectionOf(review, "AI Stats"), undefined);
     assert.match(sectionOf(forecast, "AI Stats").body, /^### Conversion/);
-    assert.deepEqual(notesOf(result).filter((note) => note.includes("capture")), []);
+    assert.deepEqual(notes.filter((note) => note.includes("capture")), []);
   });
 
-  it("says when a figure's id names a section of the other document", () => {
-    const { review, result } = written((data) => (data.figures = [{ section: "internal_hours", ...shot(), in: "both" }]));
+  it("says when a figure's id names a section of the other document", async () => {
+    const { review, notes } = await written((data) => (data.figures = [{ section: "internal_hours", ...shot(), in: "both" }]));
     assert.match(sectionOf(review, "Internal Hours").body, /shot\.png/);
-    assert.ok(notesOf(result).includes('figures[].section "internal_hours" names a section of the review, so the internal_hours capture was not placed in this forecast.'));
+    assert.ok(notes.includes('figures[].section "internal_hours" names a section of the review, so the internal_hours capture was not placed in this forecast.'));
   });
 
-  it("says when a custom section is not in the document the figure is for", () => {
-    const { result } = written((data) => {
+  it("says when a custom section is not in the document the figure is for", async () => {
+    const { notes } = await written((data) => {
       data.custom_sections.push({ id: "kpi-shots", title: "KPI Screenshots", type: "image_zone", email: "forecast" });
       data.figures = [{ section: "kpi-shots", ...shot() }];
     });
-    assert.ok(notesOf(result).includes('There is no "KPI Screenshots" section in this review, so the kpi-shots capture was not placed. Add the section in Tina if you want it.'));
+    assert.ok(notes.includes('There is no "KPI Screenshots" section in this review, so the kpi-shots capture was not placed. Add the section in Tina if you want it.'));
   });
 
-  it("writes snapshot values keyed by card id, and a key that is not a card as a card with that label", () => {
-    const { review, result } = written((data) => (data.review.snapshot = { open_items: 41, backlog_ready: 150, "Bugs": 3 }));
+  it("writes snapshot values keyed by card id, and a key that is not a card as a card with that label", async () => {
+    const { review, notes } = await written((data) => (data.review.snapshot = { open_items: 41, backlog_ready: 150, "Bugs": 3 }));
     assert.deepEqual(sectionOf(review, "Overall Project Snapshot").items, [
       { label: "Open Items", value: "41" },
       { label: "Committed (S10)", value: "36" },
@@ -231,13 +283,13 @@ describe("figures and snapshot cards named by id", () => {
       { label: "Backlog Ready", value: "150" },
       { label: "Bugs", value: "3" },
     ]);
-    const note = notesOf(result).find((each) => each.startsWith('review.snapshot["Bugs"]'));
+    const note = notes.find((each) => each.startsWith('review.snapshot["Bugs"]'));
     assert.match(note, /is not one of the starter's cards.*open_items, committed, avg_velocity, backlog_ready\.$/);
-    assert.equal(notesOf(result).filter((each) => each.startsWith("review.snapshot[")).length, 1);
+    assert.equal(notes.filter((each) => each.startsWith("review.snapshot[")).length, 1);
   });
 
-  it("still reads an older label spelling onto the same card", () => {
-    const { review } = written((data) => (data.review.snapshot = { "Backlog Ready": 150, "Average Velocity": 20 }));
+  it("still reads an older label spelling onto the same card", async () => {
+    const { review } = await written((data) => (data.review.snapshot = { "Backlog Ready": 150, "Average Velocity": 20 }));
     const cards = sectionOf(review, "Overall Project Snapshot").items;
     assert.equal(cards.length, 4);
     assert.deepEqual([cards[2], cards[3]], [{ label: "Avg Velocity", value: "20" }, { label: "Backlog Ready", value: "150" }]);
@@ -245,15 +297,14 @@ describe("figures and snapshot cards named by id", () => {
 });
 
 describe("a second run", () => {
-  it("is byte-identical and checks instead of writing", () => {
+  it("is byte-identical and checks instead of writing", async () => {
     const site = makeSite();
-    run(site, defaultArgs());
+    await write(site);
     const first = snapshot(site);
-    const second = run(site, defaultArgs());
-    assert.equal(second.status, 0, second.stderr);
+    const second = await write(site);
     assert.deepEqual(snapshot(site), first);
-    assert.equal(second.lines[0], "Checked review 9: no board changes.");
-    assert.equal(second.lines[1], "Kept forecast 10: the board has nothing in Sprint 10 yet, so its rows stay as they are.");
+    assert.deepEqual(second.review, { number: 9, action: "check", changes: [], filled: false });
+    assert.deepEqual(second.forecast, { number: 10, action: "keep" });
   });
 });
 
@@ -264,9 +315,9 @@ describe("an existing review", () => {
       cache.items.find((item) => item.id === "108").effort = 3;
     });
 
-  it("is refreshed from the board, and what people typed is kept", () => {
+  it("is refreshed from the board, and what people typed is kept", async () => {
     const site = makeSite();
-    run(site, defaultArgs());
+    await write(site);
     edit(site, REVIEW, (review) => {
       sectionOf(review, "Sprint Backlog").note = "Typed by the team\n";
       sectionOf(review, "AI Tool Usage").caption = "Typed caption\n";
@@ -278,9 +329,9 @@ describe("an existing review", () => {
       data.review.backlogNote = "From the extras";
       data.review.aiToolsCaption = "From the extras";
     });
-    const result = run(site, ["--cache", moved(), "--extras", extras]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.lines[0], /^Refreshed review 9: Export to CSV: status inProgress -> done; Dark mode: estimate \(blank\) -> 3;/);
+    const report = await write(site, { cache: moved(), extras });
+    assert.equal(report.review.action, "refresh");
+    assert.deepEqual(report.review.changes.slice(0, 2), ["Export to CSV: status inProgress -> done", "Dark mode: estimate (blank) -> 3"]);
     const review = readSite(site, REVIEW);
     assert.equal(row(review, "Export to CSV").status, "done");
     assert.equal(row(review, "Dark mode").estimate, 3);
@@ -289,51 +340,56 @@ describe("an existing review", () => {
     assert.equal(sectionOf(review, "Overall Project Snapshot").items[0].value, "99");
     assert.ok(row(review, "Typed row"));
     assert.equal(review.goals.at(-1).title, "Typed goal");
-    assert.ok(notesOf(result).some((note) => note.includes('keeps "Typed row"')));
+    assert.ok(report.notes.some((note) => note.includes('keeps "Typed row"')));
   });
 
-  it("follows Delivered while the figure still matches the table, and not after it was typed over", () => {
+  it("follows Delivered while the figure still matches the table, and not after it was typed over", async () => {
     const site = makeSite();
-    run(site, defaultArgs());
-    run(site, ["--cache", moved(), "--extras", input("extras.json")]);
+    await write(site);
+    await write(site, { cache: moved() });
     assert.equal(sectionOf(readSite(site, REVIEW), "Recent Velocity").items[0].delivered, 13);
     edit(site, REVIEW, (review) => (sectionOf(review, "Recent Velocity").items[0].delivered = 20));
     const later = variant("cache.json", (cache) => (cache.items.find((item) => item.id === "104").status = "Done"));
-    run(site, ["--cache", later, "--extras", input("extras.json")]);
+    await write(site, { cache: later });
     assert.equal(sectionOf(readSite(site, REVIEW), "Recent Velocity").items[0].delivered, 20);
   });
 
-  it("is left alone once its meeting has happened", () => {
+  it("is left alone once its meeting has happened", async () => {
     const site = makeSite();
-    run(site, defaultArgs());
+    await write(site);
     edit(site, REVIEW, (review) => (review.details.recordingUrl = "https://example.com/recordings/sprint-9"));
     const before = snapshot(site);
-    const result = run(site, ["--cache", moved(), "--extras", input("extras.json")]);
-    assert.equal(result.lines[0], "Kept review 9 as it is: it already holds a recording link, so its meeting looks done.");
+    const report = await write(site, { cache: moved() });
+    assert.deepEqual(report.review, { number: 9, action: "keep", signs: ["a recording link"] });
     assert.deepEqual(snapshot(site), before);
   });
 
-  it("is left alone when the retro or a goal outcome holds the signs", () => {
+  it("is left alone when the retro or a goal outcome holds the signs", async () => {
     const site = makeSite();
-    run(site, defaultArgs());
+    await write(site);
     edit(site, REVIEW, (review) => {
       review.retro.wentWell = "* A real entry\n";
       review.goals[0].status = "done";
     });
-    const result = run(site, ["--cache", moved(), "--extras", input("extras.json")]);
-    assert.equal(result.lines[0], "Kept review 9 as it is: it already holds retro entries and goal outcomes, so its meeting looks done.");
+    const report = await write(site, { cache: moved() });
+    assert.deepEqual(report.review.signs, ["retro entries", "goal outcomes"]);
   });
 });
 
 describe("carrying the previous Sprint forward", () => {
   const site = makeSite(previousSprints);
-  const result = run(site, defaultArgs());
-  const review = readSite(site, REVIEW);
-  const forecast = readSite(site, FORECAST);
+  let report;
+  let review;
+  let forecast;
+  before(async () => {
+    report = await write(site);
+    review = readSite(site, REVIEW);
+    forecast = readSite(site, FORECAST);
+  });
 
   it("runs and says which review it carried from", () => {
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(notesOf(result).some((note) => note.includes("There is no review")), false);
+    assert.equal(report.review.action, "write");
+    assert.equal(report.notes.some((note) => note.includes("There is no review")), false);
   });
 
   it("keeps a Table's headings and caption, and starts it without rows", () => {
@@ -387,9 +443,9 @@ describe("carrying the previous Sprint forward", () => {
     assert.equal(sectionOf(review, "R&D"), undefined);
   });
 
-  it("starts the AI Tool Usage rows from last Sprint's tools, without last Sprint's percent", () => {
+  it("starts the AI Tool Usage rows from last Sprint's tools, without last Sprint's percent", async () => {
     const other = makeSite(previousSprints);
-    run(other, ["--cache", input("cache.json"), "--extras", variant("extras.json", (data) => delete data.review.aiTools)]);
+    await write(other, { extras: variant("extras.json", (data) => delete data.review.aiTools) });
     assert.deepEqual(sectionOf(readSite(other, REVIEW), "AI Tool Usage").items, [
       { member: "Priya Nair", tools: "Claude Code" },
       { member: "Jordan Blake", tools: "" },
@@ -408,15 +464,17 @@ describe("carrying the previous Sprint forward", () => {
 describe("a site in an older shape", () => {
   const prepare = () => makeSite(oldShapeSprints);
 
-  it("is migrated first, then written", () => {
+  it("is migrated first, then written", async () => {
     const site = prepare();
-    const result = run(site, defaultArgs());
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.lines[0], "Brought 2 saved files up to the site's schema with scripts/migrate.mjs:");
-    assert.ok(result.lines.includes("  content/sprint-review/sprint-8.json"));
-    assert.ok(result.lines.includes("    details.attendees: 3 names to one line (003-sprint-details-group)"));
-    assert.ok(result.lines.some((line) => line.startsWith("    ") && line.endsWith("(001-retro-rich-text)")));
-    assert.ok(result.lines.some((line) => line.startsWith("    ") && line.endsWith("(002-figures-body)")));
+    const report = await write(site);
+    assert.equal(report.migrations.dryRun, false);
+    assert.deepEqual(report.migrations.changed, ["content/sprint-review/sprint-8.json", "content/sprint-forecast/sprint-9.json"]);
+    const changes = report.migrations.files.find((file) => file.path === "content/sprint-review/sprint-8.json").changes;
+    assert.ok(changes.some((change) => change.migration === "003-sprint-details-group" && change.message === "details.attendees: 3 names to one line"));
+    assert.deepEqual([...new Set(report.migrations.files.flatMap((file) => file.changes.map((change) => change.migration)))].sort(), ["001-retro-rich-text", "002-figures-body", "003-sprint-details-group"]);
+    assert.equal(report.lines[0], "Brought 2 saved files up to the site's schema with scripts/migrate.mjs:");
+    assert.ok(report.lines.includes("  content/sprint-review/sprint-8.json"));
+    assert.ok(report.lines.includes("    details.attendees: 3 names to one line (003-sprint-details-group)"));
 
     const old = readSite(site, "content/sprint-review/sprint-8.json");
     assert.equal(old.details.attendees, "Sam Lee, Priya Nair, Jordan Blake");
@@ -431,19 +489,21 @@ describe("a site in an older shape", () => {
     assert.equal(sectionOf(review, "Standing notes").body, "Small print that stays\n");
     const forecast = readSite(site, "content/sprint-forecast/sprint-9.json");
     assert.equal(forecast.details.capacity, "~25 pts");
-    assert.ok(notesOf(result).some((note) => note.startsWith("Brought content/sprint-review/sprint-8.json")));
+    assert.ok(report.notes.some((note) => note.startsWith("Brought content/sprint-review/sprint-8.json")));
   });
 
-  it("is left exactly as it was by a dry run, which prints what a real run prints", () => {
+  it("is left exactly as it was by a dry run, which reports what a real run reports", async () => {
     const site = prepare();
     const before = snapshot(site);
-    const dry = run(site, [...defaultArgs(), "--dry-run"]);
-    assert.equal(dry.status, 0, dry.stderr);
+    const dry = await write(site, { dry: true });
     assert.deepEqual(snapshot(site), before);
+    assert.equal(dry.dry, true);
+    assert.equal(dry.migrations.dryRun, true);
     assert.equal(dry.lines[0], "Dry run: nothing is written.");
     assert.equal(dry.lines[1], "Would bring 2 saved files up to the site's schema with scripts/migrate.mjs:");
 
-    const real = run(prepare(), defaultArgs());
+    const real = await write(prepare());
+    assert.deepEqual([dry.review, dry.forecast], [real.review, real.forecast]);
     const asReal = (lines) =>
       lines
         .filter((line) => line !== "Dry run: nothing is written." && !line.startsWith("NOTE: Brought "))
@@ -452,17 +512,13 @@ describe("a site in an older shape", () => {
   });
 
   it("stops when a migration would still change a file on another run", async () => {
-    const { migrateSite } = await import("./migrate-site.mjs");
     const never = [{ name: "999-never-settles", collections: ["sprint-review"], migrate: (doc) => ({ changes: [`bump ${(doc.bumps = (doc.bumps ?? 0) + 1)}`], left: [] }) }];
     const site = prepare();
     const before = snapshot(site);
-    const log = console.log;
-    console.log = () => {};
-    try {
-      await assert.rejects(migrateSite(site, true, never), /would still change on another run/);
-    } finally {
-      console.log = log;
-    }
+    await assert.rejects(
+      collectNotes(() => migrateSite(site, true, never)),
+      (error) => /would still change on another run/.test(error.message) && error.message.includes("bump 1 (999-never-settles)")
+    );
     assert.deepEqual(snapshot(site), before);
   });
 

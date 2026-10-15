@@ -5,6 +5,7 @@ import {
   WEEKDAY_NAMES,
   addDays,
   clean,
+  collectNotes,
   dayOf,
   fail,
   isWeekend,
@@ -25,6 +26,7 @@ import { holidaysFrom, goalFrom, referencesFrom, warnAboutOldExtras } from "./ex
 import { docPaths, latestBefore, requireSite } from "./files.mjs";
 import { migrateSite } from "./migrate-site.mjs";
 import { refreshRows } from "./refresh.mjs";
+import { forecastLine, reviewLine } from "./report.mjs";
 import { readCache, readExtras } from "./input.mjs";
 import {
   CARD_IDS,
@@ -53,9 +55,8 @@ import {
 } from "./details.mjs";
 
 // Reads and checks the inputs. Nothing is migrated or written until they are sound.
-function readInputs({ root, cache: cachePath, extras: extrasPath, sprint: requested, dry }) {
+function readInputs({ root, cache: cachePath, extras: extrasPath, sprint: requested, dry = false, today: todayIs = today() }) {
   requireSite(root);
-  if (dry) console.log("Dry run: nothing is written.");
   const cache = readCache(cachePath);
   const extras = extrasPath ? readExtras(extrasPath) : {};
   const held = cache.iteration?.number == null ? undefined : wholeNumberFrom(cache.iteration.number, "iteration.number in the cache");
@@ -67,7 +68,7 @@ function readInputs({ root, cache: cachePath, extras: extrasPath, sprint: reques
   const { lastDay, nextStart, cadence } = sprintDates(cache, start);
   const nextLast = addDays(lastDay, cadence);
   const provider = cache.provider === "azure_devops" ? "azure_devops" : "github";
-  return { root, dry, cache, extras, sprint, start, lastDay, nextStart, nextLast, provider };
+  return { root, dry, today: todayIs, cache, extras, sprint, start, lastDay, nextStart, nextLast, provider };
 }
 
 // The newest earlier review, which the new documents take their layout and meeting details from.
@@ -221,10 +222,10 @@ function planFrom(site, input) {
   };
 }
 
+// Returns what it did, as data: the action, the Sprint and the counts or changes behind it.
 function writeReview(plan) {
   const { dry, extras, sprint, start, lastDay, here, previousReview, forecastThisSprint, existingReview, planned, meeting, reviewRows, unpriced, doneRows, velocityOn, computed, reviewDetails, reviewReferences } = plan;
   const save = (path, doc) => (dry ? null : writeJson(path, doc));
-  const verb = (done, would) => (dry ? would : done);
 
   if (!existingReview) {
     const base = previousReview ? carrySections(previousReview.doc.sections, reviewRows, { sprint }) : defaultReviewSections(extras, reviewRows, sprint);
@@ -245,20 +246,16 @@ function writeReview(plan) {
       retro: {},
     };
     save(here.review, doc);
-    console.log(`${verb("Wrote", "Would write")} review ${sprint}: ${reviewRows.length} items, ${points(reviewRows, "done")} of ${points(reviewRows)} points done.`);
     if (!planned) note(`No forecast ${sprint} with rows was found, so no review row is marked as bonus.`);
     if (unpriced.length) note(`${unpriced.length} planned row(s) have no estimate on the board, so Originally Committed counts them as 0 points.`);
     const pending = reviewRows.filter((row) => row.status === "pendingRelease");
     if (pending.length && velocityOn) note(`Delivered counts Done rows only (${points(doneRows)} points). ${pending.length} Pending Release row(s) (${points(pending)} points) are not counted. Change Delivered in Tina if your team counts them.`);
     rowNotes(reviewRows, `Review ${sprint}`);
-    return;
+    return { number: sprint, action: "write", items: reviewRows.length, points: points(reviewRows), donePoints: points(reviewRows, "done") };
   }
 
   const signs = meetingSigns(existingReview);
-  if (signs.length) {
-    console.log(`Kept review ${sprint} as it is: it already holds ${signs.join(" and ")}, so its meeting looks done.`);
-    return;
-  }
+  if (signs.length) return { number: sprint, action: "keep", signs };
   const before = JSON.stringify(existingReview);
   const doneBefore = points(firstBacklog(existingReview)?.items ?? [], "done");
   const changes = refreshRows(existingReview, reviewRows, "review", { start, lastDay, number: sprint });
@@ -273,11 +270,10 @@ function writeReview(plan) {
   fill(existingReview.sections ?? [], extras, "review", computed, { onlyEmpty: true });
   const changed = JSON.stringify(existingReview) !== before;
   if (changed) save(here.review, existingReview);
-  console.log(`${changed ? verb("Refreshed", "Would refresh") : "Checked"} review ${sprint}: ${changes.length ? changes.join("; ") : "no board changes"}${changed && !changes.length ? "; filled empty sections from this run" : ""}.`);
+  return { number: sprint, action: changed ? "refresh" : "check", changes, filled: changed && !changes.length };
 }
 
-function dateNotes({ provider, sprint, start, lastDay, nextStart }) {
-  const todayIs = today();
+function dateNotes({ provider, sprint, start, lastDay, nextStart, today: todayIs }) {
   if (provider === "azure_devops" && nextStart !== addDays(lastDay, 1)) {
     note(`Sprint ${sprint} ends on ${lastDay}, a ${WEEKDAY_NAMES[weekdayOf(lastDay)]}, so Sprint ${sprint + 1} starts on the next weekday, ${nextStart}.`);
   }
@@ -288,7 +284,6 @@ function dateNotes({ provider, sprint, start, lastDay, nextStart }) {
 function writeForecast(plan) {
   const { dry, cache, extras, sprint, nextStart, nextLast, next, previousForecast, meeting, nextItems, forecastRows, computed, forecastDetails, forecastReferences } = plan;
   const save = (path, doc) => (dry ? null : writeJson(path, doc));
-  const verb = (done, would) => (dry ? would : done);
   const existingForecast = readIfExists(next.forecast);
 
   if (!existingForecast) {
@@ -311,12 +306,11 @@ function writeForecast(plan) {
       sections: fill(sections, extras, "forecast", computed),
     };
     save(next.forecast, doc);
-    console.log(`${verb("Wrote", "Would write")} forecast ${sprint + 1}: ${forecastRows.length} items, ${points(forecastRows)} points, from ${nextItems.length ? `Sprint ${sprint + 1} on the board` : `Sprint ${sprint}'s unfinished items`}.`);
     if (!nextItems.length) note(`The board has nothing in Sprint ${sprint + 1} yet, so forecast ${sprint + 1} holds Sprint ${sprint}'s unfinished items. Run again after Sprint Planning to take the board's plan.`);
     if (goals.length) note(`Forecast ${sprint + 1}'s goals are suggestions. Confirm or replace them at Sprint Planning.`);
     if (!forecastDetails.capacity) note(`Forecast ${sprint + 1} has no capacity. Set it in Tina or send forecast.capacity.`);
     rowNotes(forecastRows, `Forecast ${sprint + 1}`);
-    return;
+    return { number: sprint + 1, action: "write", items: forecastRows.length, points: points(forecastRows), from: nextItems.length ? "board" : "unfinished" };
   }
 
   const before = JSON.stringify(existingForecast);
@@ -330,23 +324,29 @@ function writeForecast(plan) {
   fill(existingForecast.sections ?? [], extras, "forecast", computed, { onlyEmpty: true });
   const changed = JSON.stringify(existingForecast) !== before;
   if (changed) save(next.forecast, existingForecast);
-  const filled = changed && !changes.length ? "; filled empty sections from this run" : "";
-  console.log(
-    nextItems.length
-      ? `${changed ? verb("Refreshed", "Would refresh") : "Checked"} forecast ${sprint + 1} against the board: ${changes.length ? changes.join("; ") : "no board changes"}${filled}.`
-      : `${changed ? verb("Filled empty sections of", "Would fill empty sections of") : "Kept"} forecast ${sprint + 1}: the board has nothing in Sprint ${sprint + 1} yet, so its rows stay as they are.`
-  );
+  if (!nextItems.length) return { number: sprint + 1, action: changed ? "fill" : "keep" };
+  return { number: sprint + 1, action: changed ? "refresh" : "check", changes, filled: changed && !changes.length };
 }
 
-export async function writeSprint(options) {
+async function run(options) {
   const input = readInputs(options);
-  const { site, cleanup } = await migrateSite(input.root, input.dry);
+  const { site, cleanup, report: migrations, lines: migrated } = await migrateSite(input.root, input.dry);
   try {
     const plan = planFrom(site, input);
-    writeReview(plan);
+    const review = writeReview(plan);
     dateNotes(plan);
-    writeForecast(plan);
+    const forecast = writeForecast(plan);
+    const lines = [...(input.dry ? ["Dry run: nothing is written."] : []), ...migrated, reviewLine(review, input.dry), forecastLine(forecast, input.dry)];
+    return { dry: input.dry, migrations, review, forecast, lines };
   } finally {
     cleanup();
   }
+}
+
+// Writes the documents and returns a report of the run: `dry`, `migrations` (the migration report), `review` and
+// `forecast` (what was done to each document, as data), `notes`, and `lines`, which is exactly what the CLI prints.
+// Options: root, cache, extras, sprint, dry, and today (a YYYY-MM-DD day, for tests; defaults to the machine's).
+export async function writeSprint(options) {
+  const { value, notes } = await collectNotes(() => run(options));
+  return { ...value, notes, lines: [...value.lines, ...notes.map((message) => `NOTE: ${message}`)] };
 }

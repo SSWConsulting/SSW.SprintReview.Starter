@@ -5,7 +5,7 @@
 
 import { resolve } from "node:path";
 import { INPUT_FORMATS } from "./write-sprint/input.mjs";
-import { WriterError, fail, takeNotes, wholeNumberFrom } from "./write-sprint/common.mjs";
+import { WriterError, fail, wholeNumberFrom } from "./write-sprint/common.mjs";
 import { inspectSite } from "./write-sprint/inspect.mjs";
 import { STATUSES } from "./write-sprint/rows.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
@@ -86,8 +86,8 @@ async function main() {
   }
   const cache = text(opts, "cache") ?? fail("--cache is required.");
   const extras = text(opts, "extras");
-  await writeSprint({ root, cache: resolve(cache), extras: extras && resolve(extras), sprint: wholeNumber(opts, "sprint"), dry: Boolean(opts["dry-run"]) });
-  for (const message of takeNotes()) console.log(`NOTE: ${message}`);
+  const report = await writeSprint({ root, cache: resolve(cache), extras: extras && resolve(extras), sprint: wholeNumber(opts, "sprint"), dry: Boolean(opts["dry-run"]) });
+  report.lines.forEach((line) => console.log(line));
 }
 
 try {
