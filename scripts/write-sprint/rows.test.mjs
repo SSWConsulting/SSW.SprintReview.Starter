@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { collectNotes } from "./common.mjs";
-import { isPullRequest, makeStatusOf, rowFrom } from "./rows.mjs";
+import { isPullRequest, makeStatusOf, placeStatus, rowFrom } from "./rows.mjs";
 
 describe("a backlog row from a cache item", () => {
   it("takes assignees as objects, bare logins or Azure DevOps identities, and drops bots", () => {
@@ -27,5 +27,20 @@ describe("a board status the writer does not know", () => {
   it("is mapped quietly once extras.statusMap names it", async () => {
     const { value, notes } = await collectNotes(async () => makeStatusOf({ UAT: "inReview" })("UAT"));
     assert.deepEqual([value, notes], [{ status: "inReview", mapped: true }, []]);
+  });
+});
+
+describe("where a board status goes", () => {
+  it("takes extras.statusMap before the writer's words, and says which one answered", () => {
+    const place = placeStatus({ "  Ready   for QA \u{1F680}": "inReview", Done: "wontDo", Odd: "nonsense" });
+    assert.deepEqual(place("ready for qa"), { status: "inReview", from: "statusMap" });
+    assert.deepEqual(place("DONE"), { status: "wontDo", from: "statusMap" });
+    assert.deepEqual(place("In Progress"), { status: "inProgress", from: "writer" });
+  });
+
+  it("has no answer for a word neither knows, or one mapped to something that is not a site status", () => {
+    const place = placeStatus({ Odd: "nonsense" });
+    assert.deepEqual(place("UAT"), { status: null, from: null });
+    assert.deepEqual(place("Odd"), { status: null, from: null });
   });
 });

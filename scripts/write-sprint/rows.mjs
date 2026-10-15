@@ -29,14 +29,24 @@ export const words = (label) =>
 
 const guessStatus = (label) => Object.entries(STATUS_WORDS).find(([, phrases]) => phrases.includes(words(label)))?.[0] ?? null;
 
-export function makeStatusOf(statusMap) {
+// Where a board status goes: extras.statusMap first, then the writer's own words. `from` is "statusMap" or "writer",
+// and both are null when neither knows it. The statuses command reports this, so a write must use the same lookup.
+export function placeStatus(statusMap) {
   const byWords = new Map(Object.entries(statusMap ?? {}).map(([raw, status]) => [words(raw), status]));
   return (raw) => {
-    if (!raw) return { status: "backlog", mapped: false };
     const mapped = byWords.get(words(raw));
-    if (STATUSES.includes(mapped)) return { status: mapped, mapped: true };
+    if (STATUSES.includes(mapped)) return { status: mapped, from: "statusMap" };
     const guessed = guessStatus(raw);
-    if (guessed) return { status: guessed, mapped: true };
+    return guessed ? { status: guessed, from: "writer" } : { status: null, from: null };
+  };
+}
+
+export function makeStatusOf(statusMap) {
+  const place = placeStatus(statusMap);
+  return (raw) => {
+    if (!raw) return { status: "backlog", mapped: false };
+    const { status } = place(raw);
+    if (status) return { status, mapped: true };
     note(`Board status "${raw}" has no site status yet, so its rows show as Backlog. Add it to extras.statusMap.`);
     return { status: "backlog", mapped: false };
   };
