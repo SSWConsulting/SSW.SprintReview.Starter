@@ -11,7 +11,8 @@
     "build-local": "tinacms build --local --skip-indexing --skip-cloud-checks && next build",
     "start": "tinacms build --no-client-build-cache && next start",
     "lint": "next lint",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "write-sprint": "node scripts/write-sprint.mjs"
   },
   "dependencies": {
     "next": "^15.5.27",
