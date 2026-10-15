@@ -7,7 +7,7 @@ import { calendarDays, formatDate, formatRange } from "../../lib/dates";
 import { isRichTextEmpty } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, DEFAULT_RECORDING_HEADING } from "../../lib/ssw";
 import type { Settings } from "../../lib/settings";
-import { FromCall } from "./from-call";
+import { FromCalls, type FromCallNote } from "./from-call";
 import type { SprintDetails, SprintDoc } from "./sprint-frame";
 import { detailsField, field, plural, present, type SprintKind } from "./section-kit";
 
@@ -36,12 +36,15 @@ export function Details({
   kind,
   settings,
   committedPoints,
+  notes,
 }: {
   doc: SprintDoc;
   kind: SprintKind;
   settings: Settings;
   /** The forecast's total of backlog efforts. */
   committedPoints: number;
+  /** The FROM CALL notes under the rows: the group's own, then those of blank sections of this name. */
+  notes: FromCallNote[];
 }) {
   const review = kind === "review";
   const details = doc.details;
@@ -140,7 +143,7 @@ export function Details({
     <Section>
       <H2>Sprint Details</H2>
       <DetailsTable rows={rows} />
-      <FromCall text={details?.fromCall} tinaField={detailsField(doc, "fromCall")} top={12} githubOwner={settings.githubOwner} />
+      <FromCalls notes={notes} githubOwner={settings.githubOwner} />
     </Section>
   );
 }

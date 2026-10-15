@@ -27,9 +27,19 @@ export const ownSection = (sections: Maybe<Maybe<SectionBlock>[]>, heading: stri
 // The blocks the page supplies itself, each of which a document's own section of the same name replaces.
 const FIXED_HEADINGS = ["Sprint Details", "References"];
 
-/** The sections without a blank one under the heading of a fixed block, so the page and the copy both skip it. */
-export const withoutBlank = (sections: Maybe<Maybe<SectionBlock>[]>, isEmpty: (section: SectionBlock) => boolean) =>
-  (sections ?? []).filter((section) => !section || !FIXED_HEADINGS.some((heading) => named(section, heading)) || !isEmpty(section));
+/**
+ * The sections without a blank one under the heading of a fixed block, so the page and the copy both skip it.
+ * Pass a test of the body alone: a blank section's FROM CALL note is drawn under the fixed block instead
+ * (`blankWithNote`), so it must not also draw in the list under a second heading.
+ */
+export const withoutBlank = (sections: Maybe<Maybe<SectionBlock>[]>, isBlank: (section: SectionBlock) => boolean) =>
+  (sections ?? []).filter((section) => !section || !FIXED_HEADINGS.some((heading) => named(section, heading)) || !isBlank(section));
+
+/** The blank sections under a fixed block's heading that carry a FROM CALL note, in list order. */
+export const blankWithNote = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, isBlank: (section: SectionBlock) => boolean) =>
+  (sections ?? []).filter(
+    (section): section is SectionBlock => !!section && named(section, heading) && isBlank(section) && !!section.fromCall?.trim()
+  );
 
 // A rich-text field is an object even when the editor holds nothing, so it is read for its words.
 const said = (value: unknown) =>
