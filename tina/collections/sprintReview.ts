@@ -1,6 +1,6 @@
 import type { Collection } from "tinacms";
 import { fromCall, richText } from "./fields";
-import { GOAL_STATUSES, detailsField, emailField, numberField, referencesField, sectionsField, sprintFilename } from "./shared";
+import { GOAL_STATUSES, detailsField, emailField, numberField, oldStartDateField, referencesField, sectionsField, sprintFilename } from "./shared";
 
 const retroField = (name: string, label: string) => richText(["bold", "italic", "link", "ul", "ol"], { name, label });
 
@@ -55,6 +55,7 @@ const sprintReview: Collection = {
     },
     referencesField,
     emailField,
+    oldStartDateField,
   ],
   ui: {
     filename: sprintFilename,

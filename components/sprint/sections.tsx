@@ -440,9 +440,10 @@ type Props = {
  * section of that name, which stands in for the block once its body has content, and the FROM CALL notes drawn
  * under whichever is shown. A blank section of that name is left off the list and its note joins these.
  */
-export type FixedBlock = { section?: SectionBlock; notes: FromCallNote[] };
+export type FixedBlock = { heading: string; section?: SectionBlock; notes: FromCallNote[] };
 
 export const fixedBlock = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, own?: FromCallNote): FixedBlock => ({
+  heading,
   section: ownSection(sections, heading, isBodyEmpty),
   notes: [
     ...(own ? [own] : []),
