@@ -18,6 +18,13 @@ export function takeNotes() {
   return taken;
 }
 
+// A whole number of 1 or more, from a flag or a field that may arrive as a numeric string.
+export function wholeNumberFrom(value, what) {
+  const number = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isInteger(number) || number < 1) fail(`${what} must be a whole number of 1 or more, not "${value}".`);
+  return number;
+}
+
 export const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 export const readIfExists = (path) => (existsSync(path) ? readJson(path) : null);
 

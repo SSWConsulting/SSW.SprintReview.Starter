@@ -17,6 +17,7 @@ import {
   today,
   weekdayOf,
   weekdaysIn,
+  wholeNumberFrom,
   writeJson,
 } from "./common.mjs";
 import { fill } from "./fill.mjs";
@@ -57,8 +58,9 @@ function readInputs({ root, cache: cachePath, extras: extrasPath, sprint: reques
   if (dry) console.log("Dry run: nothing is written.");
   const cache = readCache(cachePath);
   const extras = extrasPath ? readExtras(extrasPath) : {};
-  const sprint = requested ?? cache.iteration?.number ?? fail("--sprint is required.");
-  if (cache.iteration?.number != null && cache.iteration.number !== sprint) {
+  const held = cache.iteration?.number == null ? undefined : wholeNumberFrom(cache.iteration.number, "iteration.number in the cache");
+  const sprint = requested ?? held ?? fail("--sprint is required.");
+  if (held !== undefined && held !== sprint) {
     fail(`The cache holds ${cache.iteration.title}, not Sprint ${sprint}. Fetch Sprint ${sprint} into the cache first.`);
   }
   const start = dayOf(cache.iteration?.start_date) ?? fail("The cache has no iteration.start_date.");

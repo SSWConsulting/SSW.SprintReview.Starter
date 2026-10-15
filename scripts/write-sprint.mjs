@@ -5,7 +5,7 @@
 
 import { resolve } from "node:path";
 import { INPUT_FORMATS } from "./write-sprint/input.mjs";
-import { WriterError, fail, takeNotes } from "./write-sprint/common.mjs";
+import { WriterError, fail, takeNotes, wholeNumberFrom } from "./write-sprint/common.mjs";
 import { inspectLines, inspectSite } from "./write-sprint/inspect.mjs";
 import { STATUSES } from "./write-sprint/rows.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
@@ -67,10 +67,7 @@ function text(opts, key) {
 
 function wholeNumber(opts, key) {
   const value = text(opts, key);
-  if (value === undefined) return undefined;
-  const number = Number(value);
-  if (!Number.isInteger(number) || number < 1) fail(`--${key} must be a whole number of 1 or more, not "${value}".`);
-  return number;
+  return value === undefined ? undefined : wholeNumberFrom(value, `--${key}`);
 }
 
 async function main() {

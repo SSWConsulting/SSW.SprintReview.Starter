@@ -521,6 +521,27 @@ describe("a bad input", () => {
     untouched(makeSite(), [...defaultArgs(), "--sprint", "8"], /The cache holds Sprint 9, not Sprint 8/);
   });
 
+  it("reads a numeric iteration.number given as a string, as --sprint does", () => {
+    const cache = variant("cache.json", (data) => (data.iteration.number = "9"));
+    for (const extra of [[], ["--sprint", "9"]]) {
+      const site = makeSite();
+      const result = run(site, ["--cache", cache, ...extra]);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(Object.keys(snapshot(site)).filter((path) => path.includes("sprint-1")), ["content/sprint-forecast/sprint-10.json"]);
+      assert.equal(readSite(site, REVIEW).number, 9);
+    }
+  });
+
+  it("refuses an iteration.number that is not a whole number of 1 or more, before comparing it with --sprint", () => {
+    for (const number of ["nine", "9.5", "", 0, -9, 9.5, true, [9]]) {
+      const cache = variant("cache.json", (data) => (data.iteration.number = number));
+      const pattern = new RegExp(`iteration\\.number in the cache must be a whole number of 1 or more, not "${String(number)}"`);
+      untouched(makeSite(), ["--cache", cache], pattern);
+      untouched(makeSite(), ["--cache", cache, "--sprint", "9"], pattern);
+    }
+    untouched(makeSite(), [...defaultArgs(), "--sprint", "nine"], /^ERROR: --sprint must be a whole number of 1 or more, not "nine"\./);
+  });
+
   it("stops on a Sprint file that is not valid JSON, with nothing changed", () => {
     const site = makeSite(oldShapeSprints);
     writeFileSync(join(site, "content/sprint-review/sprint-1.json"), "{ not json");
