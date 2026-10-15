@@ -23,3 +23,17 @@ export function FromCall({
     </Callout>
   );
 }
+
+/** A FROM CALL note and the hook that opens it. */
+export type FromCallNote = { text?: Maybe<string>; tinaField?: string };
+
+/** Several notes one under another, each 12px apart by default. */
+export function FromCalls({ notes, top = 12, githubOwner }: { notes: FromCallNote[]; top?: number; githubOwner?: string | null }) {
+  return (
+    <>
+      {notes.map((note, index) => (
+        <FromCall key={index} text={note.text} tinaField={note.tinaField} top={top} githubOwner={githubOwner} />
+      ))}
+    </>
+  );
+}

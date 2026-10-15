@@ -6,7 +6,7 @@ import { RichText } from "../email/rich-text";
 import type { Settings } from "../../lib/settings";
 import { isRichTextEmpty, isUnreadable, type RichTextValue } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, RULE_FORECAST, RULE_REVIEW } from "../../lib/ssw";
-import { FromCall } from "./from-call";
+import { FromCall, FromCalls, type FromCallNote } from "./from-call";
 import type { SprintDoc } from "./sprint-frame";
 import { spaced, type Maybe, type SprintKind } from "./section-kit";
 
@@ -65,8 +65,18 @@ export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro>
   );
 }
 
-/** The rule, the Project Portal, and any links the team adds. */
-export function References({ doc, kind, settings }: { doc: SprintDoc; kind: SprintKind; settings: Settings }) {
+/** The rule, the Project Portal, and any links the team adds. `notes` are the FROM CALL notes of blank sections of this name. */
+export function References({
+  doc,
+  kind,
+  settings,
+  notes,
+}: {
+  doc: SprintDoc;
+  kind: SprintKind;
+  settings: Settings;
+  notes: FromCallNote[];
+}) {
   const rule = kind === "review" ? RULE_REVIEW : RULE_FORECAST;
   const fixed = [
     <A key="rule" href={rule.url}>
@@ -90,7 +100,7 @@ export function References({ doc, kind, settings }: { doc: SprintDoc; kind: Spri
         indent={20}
         gap={0}
         inset={0}
-        margin="0 0 16px"
+        margin={notes.length ? "0" : "0 0 16px"}
         items={[
           ...fixed,
           ...extra.map(({ reference }, position) => (
@@ -103,6 +113,7 @@ export function References({ doc, kind, settings }: { doc: SprintDoc; kind: Spri
           position >= fixed.length ? tinaField(doc as any, "references", extra[position - fixed.length].index) : undefined
         }
       />
+      <FromCalls notes={notes} githubOwner={settings.githubOwner} />
     </Section>
   );
 }

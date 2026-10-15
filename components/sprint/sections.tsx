@@ -6,11 +6,11 @@ import { RichText } from "../email/rich-text";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
 import { isRichTextEmpty, type RichTextValue } from "../../lib/rich-text";
-import { hasItems, templateOf } from "../../lib/sections";
+import { blankWithNote, hasItems, ownSection, templateOf } from "../../lib/sections";
 import { CallNotes, isCallNotesEmpty } from "./call-notes";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { Figures, isFiguresEmpty } from "./figures";
-import { FromCall } from "./from-call";
+import { FromCall, FromCalls, type FromCallNote } from "./from-call";
 import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
 import { statusBadge } from "./status";
 import { TableSection, isTableEmpty } from "./table";
@@ -435,10 +435,22 @@ type Props = {
   sprintNumber?: number | null;
 };
 
-/** A FROM CALL note the page keeps outside the sections, drawn under the section that stands in for its fixed block. */
-export type FixedNote = { section?: SectionBlock; text?: Maybe<string>; tinaField?: string };
+/**
+ * What the page keeps outside the sections for a fixed block (Sprint Details, References): the document's own
+ * section of that name, which stands in for the block once its body has content, and the FROM CALL notes drawn
+ * under whichever is shown. A blank section of that name is left off the list and its note joins these.
+ */
+export type FixedBlock = { section?: SectionBlock; notes: FromCallNote[] };
 
-function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: Props & { groups: Group[]; fixedNote?: FixedNote }) {
+export const fixedBlock = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, own?: FromCallNote): FixedBlock => ({
+  section: ownSection(sections, heading, isBodyEmpty),
+  notes: [
+    ...(own ? [own] : []),
+    ...blankWithNote(sections, heading, isBodyEmpty).map((section) => ({ text: section.fromCall, tinaField: field(section, "fromCall") })),
+  ],
+});
+
+function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixed }: Props & { groups: Group[]; fixed?: FixedBlock[] }) {
   const body = (section: SectionBlock) => {
     const Renderer = rendererFor(section)!;
     return <Renderer section={section} kind={kind} githubOwner={githubOwner} sprintNumber={sprintNumber} />;
@@ -446,6 +458,10 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: P
   // The FROM CALL note closes its section's content. With nothing above it, it starts flush under the heading.
   const note = (section: SectionBlock) => (
     <FromCall text={section.fromCall} tinaField={field(section, "fromCall")} top={isBodyEmpty(section) ? 0 : 12} githubOwner={githubOwner} />
+  );
+  // The notes of a fixed block go under the section that stands in for it.
+  const fixedUnder = (section: SectionBlock) => (
+    <FromCalls notes={(fixed ?? []).filter((block) => block.section === section).flatMap((block) => block.notes)} githubOwner={githubOwner} />
   );
   return (
     <>
@@ -466,9 +482,7 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: P
               <>
                 {body(main)}
                 {note(main)}
-                {fixedNote?.section === main ? (
-                  <FromCall text={fixedNote.text} tinaField={fixedNote.tinaField} top={12} githubOwner={githubOwner} />
-                ) : null}
+                {fixedUnder(main)}
               </>
             )}
             {subsections.map((sub, subIndex) => (
@@ -486,6 +500,7 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: P
                 ) : null}
                 {body(sub)}
                 {note(sub)}
+                {fixedUnder(sub)}
               </div>
             ))}
           </Section>
