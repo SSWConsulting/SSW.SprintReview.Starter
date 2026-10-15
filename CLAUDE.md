@@ -102,10 +102,12 @@ built so the page and the email cannot drift apart:
   `recordingUrl`, `recordingMinutes`, `fromCall` (the fixed block's FROM CALL note) and, on a forecast only, `capacity` and
   `reviewDate`. Only the Sprint number stays at the top, because it names the file. Every reader takes the rest from
   `doc.details`: the masthead dates, the forecast greeting, the home page, the details table. A Details row carries
-  `detailsField(doc, "<field>")` (`tinaField(doc.details, "<field>")`), so a click opens the group with that field
+  `detailsHook(doc, "<field>")` (`tinaField(doc.details, "<field>")`), so a click opens the group with that field
   focused; a document with no `details` saved falls back to `tinaField(doc, "details")`. The Sprint row opens the top-level
   number. `attendees` is one rich-text field (bold, italic and link), drawn as one line through `RichText` with one hook on
-  the row.
+  the row. A file saved before the group keeps these fields at the top level, where the page cannot read them. The top-level
+  `startDate` stays in the schema as Sprint start (old), hidden from the form, only so the Duration row can tell such a file apart and say to run
+  `npm run migrate`. Remove it once no site holds the old shape.
 - The document form is short on purpose: Sprint number, Sprint Details, Sprint Goals, Sections, Retrospective, References,
   Email header, then any other field. Tina cannot open a list from a click (a `tinaField(doc, "goals")` hook opens a blank
   item form), so the way to the Goals and Sections lists, for reordering and deleting, is the breadcrumb: from any item
@@ -280,8 +282,8 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
 - Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
   `npm run migrate` moves both, and the copy of a document before and after it is the same
   (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
-- Old shape: a document saved with the Sprint Details fields at the top level shows its Details rows empty until
-  `npm run migrate` moves them into `details`. After it, the copy is the same as the old code gave, apart from the
+- Old shape: a document saved with the Sprint Details fields at the top level shows its Details rows empty, the Duration
+  row saying to run `npm run migrate`, until the migration moves them into `details`. After it, the copy is the same as the old code gave, apart from the
   Attendees cell (names in spans become one paragraph, so compare a hash with that cell reduced to its text).
 - Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
   renders with no console error and every non-empty section in the copy.

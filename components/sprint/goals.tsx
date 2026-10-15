@@ -7,7 +7,7 @@ import { linkify } from "../../lib/refs";
 import { RULE_FORECAST, SCOPE_QUOTE } from "../../lib/ssw";
 import { FromCall } from "./from-call";
 import { goalKey } from "./status";
-import { detailsField, field, type Maybe, type SprintKind } from "./section-kit";
+import { detailsHook, field, type Maybe, type SprintKind } from "./section-kit";
 
 type Goal = { status?: Maybe<string>; title?: Maybe<string>; text?: Maybe<string>; fromCall?: Maybe<string> };
 
@@ -89,12 +89,12 @@ export function Intro({
   return (
     <Section>
       {first ? (
-        <p data-tina-field={detailsField(doc, "productOwner")} style={text(16, colour.ink, { margin: "16px 0 0" })}>
+        <p data-tina-field={detailsHook(doc, "productOwner")} style={text(16, colour.ink, { margin: "16px 0 0" })}>
           Hi {first},
         </p>
       ) : (
         <div data-copy="empty" data-empty-label="Greeting">
-          <Pending tinaField={detailsField(doc, "productOwner")}>Set the Product Owner to add the greeting</Pending>
+          <Pending tinaField={detailsHook(doc, "productOwner")}>Set the Product Owner to add the greeting</Pending>
         </div>
       )}
       <p style={text(16, colour.ink, { margin: "16px 0" })}>

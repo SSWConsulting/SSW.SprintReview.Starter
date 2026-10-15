@@ -83,7 +83,7 @@ export function reportLines(report) {
     [...file.changes, ...file.left].forEach((line) => lines.push(`  ${line.message}`));
   }
   const leftCount = report.files.reduce((sum, file) => sum + file.left.length, 0);
-  const left = leftCount ? ` ${leftCount} section${leftCount === 1 ? "" : "s"} left as ${leftCount === 1 ? "it is" : "they are"}.` : "";
+  const left = leftCount ? ` ${leftCount} left as ${leftCount === 1 ? "it is" : "they are"}, listed above.` : "";
   const count = report.changed.length;
   lines.push(
     count
