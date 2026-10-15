@@ -7,7 +7,7 @@ import { linkify } from "../../lib/refs";
 import { RULE_FORECAST, SCOPE_QUOTE } from "../../lib/ssw";
 import { FromCall } from "./from-call";
 import { goalKey } from "./status";
-import { field, type Maybe, type SprintKind } from "./section-kit";
+import { detailsField, field, type Maybe, type SprintKind } from "./section-kit";
 
 type Goal = { status?: Maybe<string>; title?: Maybe<string>; text?: Maybe<string>; fromCall?: Maybe<string> };
 
@@ -83,18 +83,18 @@ const firstName = (name?: Maybe<string>) => name?.trim().split(/\s+/)[0] ?? "";
 export function Intro({
   doc,
 }: {
-  doc: { number?: Maybe<number>; productOwner?: Maybe<string>; scopeNote?: Maybe<string> };
+  doc: { number?: Maybe<number>; details?: { productOwner?: Maybe<string> } | null; scopeNote?: Maybe<string> };
 }) {
-  const first = firstName(doc.productOwner);
+  const first = firstName(doc.details?.productOwner);
   return (
     <Section>
       {first ? (
-        <p data-tina-field={field(doc, "productOwner")} style={text(16, colour.ink, { margin: "16px 0 0" })}>
+        <p data-tina-field={detailsField(doc, "productOwner")} style={text(16, colour.ink, { margin: "16px 0 0" })}>
           Hi {first},
         </p>
       ) : (
         <div data-copy="empty" data-empty-label="Greeting">
-          <Pending tinaField={field(doc, "productOwner")}>Set the Product Owner to add the greeting</Pending>
+          <Pending tinaField={detailsField(doc, "productOwner")}>Set the Product Owner to add the greeting</Pending>
         </div>
       )}
       <p style={text(16, colour.ink, { margin: "16px 0" })}>

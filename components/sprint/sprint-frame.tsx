@@ -10,20 +10,29 @@ import { colour, text } from "../email/theme";
 import type { Settings } from "../../lib/settings";
 import type { SiblingLink } from "../../lib/sibling";
 import { formatDate, formatRange, today as todayLocal } from "../../lib/dates";
+import type { RichTextValue } from "../../lib/rich-text";
 import { LOGO_ALT } from "../../lib/ssw";
+import { detailsField } from "./section-kit";
 
-export type SprintDoc = {
-  number?: number | null;
+/** The Sprint Details group. `capacity` and `reviewDate` exist on a forecast only. */
+export type SprintDetails = {
   startDate?: string | null;
   endDate?: string | null;
   workingDays?: number | null;
   publicHolidays?: (string | null)[] | null;
   durationLabel?: string | null;
   productOwner?: string | null;
+  attendees?: RichTextValue;
   recordingUrl?: string | null;
   recordingMinutes?: number | null;
-  attendees?: (string | null)[] | null;
-  detailsFromCall?: string | null;
+  fromCall?: string | null;
+  capacity?: string | null;
+  reviewDate?: string | null;
+};
+
+export type SprintDoc = {
+  number?: number | null;
+  details?: SprintDetails | null;
   references?: ({ label?: string | null; url?: string | null } | null)[] | null;
   email?: { subject?: string | null; to?: string | null; cc?: string | null } | null;
 };
@@ -111,7 +120,7 @@ const raster = (size: number, colourValue: string, weight: number, leading: numb
 
 /** The dark band: title and dates on the left, the logo on the right. */
 export function Masthead({ doc, settings, title }: { doc: SprintDoc; settings: Settings; title: string }) {
-  const dates = formatRange(doc.startDate, doc.endDate);
+  const dates = formatRange(doc.details?.startDate, doc.details?.endDate);
   const logoWidth = settings.logoWidth || 80;
   return (
     <Block pad="24px 32px" bgcolor={colour.band} style={{ backgroundColor: colour.band, borderBottom: `2px solid ${colour.accent}` }}>
@@ -129,7 +138,7 @@ export function Masthead({ doc, settings, title }: { doc: SprintDoc; settings: S
               </h1>
               <p
                 data-copy={dates ? undefined : "skip"}
-                data-tina-field={tinaField(doc as any, "startDate")}
+                data-tina-field={detailsField(doc, "startDate")}
                 style={text(16, colour.bandSub, { lineHeight: 1.4 })}
               >
                 {dates ? (

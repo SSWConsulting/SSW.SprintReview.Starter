@@ -7,7 +7,7 @@ import { References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals, Intro } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { field } from "../../../components/sprint/section-kit";
+import { detailsField } from "../../../components/sprint/section-kit";
 import { Sections, TopCallouts, isBodyEmpty, isEmpty, splitGroups } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
@@ -36,7 +36,7 @@ export default function SprintForecastPage(props: ClientPageProps) {
   const ownDetails = ownSection(forecast.sections, "Sprint Details", isBodyEmpty);
   const ownReferences = ownSection(forecast.sections, "References", isBodyEmpty);
   const { top, rest } = splitGroups(withoutBlank(forecast.sections, isEmpty));
-  const fixedNote = { section: ownDetails, text: forecast.detailsFromCall, tinaField: field(forecast, "detailsFromCall") };
+  const fixedNote = { section: ownDetails, text: forecast.details?.fromCall, tinaField: detailsField(forecast, "fromCall") };
 
   return (
     <div className="review">

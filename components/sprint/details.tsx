@@ -1,58 +1,58 @@
 "use client";
 import React from "react";
-import { tinaField } from "tinacms/dist/react";
 import { A, DetailsTable, type DetailRow, H2, Section } from "../email/primitives";
+import { RichText } from "../email/rich-text";
+import { colour } from "../email/theme";
 import { calendarDays, formatDate, formatRange } from "../../lib/dates";
+import { isRichTextEmpty } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, DEFAULT_RECORDING_HEADING } from "../../lib/ssw";
 import type { Settings } from "../../lib/settings";
 import { FromCall } from "./from-call";
-import type { SprintDoc } from "./sprint-frame";
-import { field, plural, present, type Maybe, type SprintKind } from "./section-kit";
+import type { SprintDetails, SprintDoc } from "./sprint-frame";
+import { detailsField, field, plural, present, type SprintKind } from "./section-kit";
 
-type DetailsDoc = SprintDoc & { capacity?: Maybe<string>; reviewDate?: Maybe<string> };
-
-function duration(doc: SprintDoc) {
-  const range = formatRange(doc.startDate, doc.endDate);
+function duration(details?: SprintDetails | null) {
+  const range = formatRange(details?.startDate, details?.endDate);
   if (!range) return "";
-  const days = calendarDays(doc.startDate, doc.endDate);
-  if (doc.workingDays != null && days != null) {
-    const holidays = present(doc.publicHolidays).length;
+  const days = calendarDays(details?.startDate, details?.endDate);
+  if (details?.workingDays != null && days != null) {
+    const holidays = present(details.publicHolidays).length;
     const note = holidays ? `, ${plural(holidays, "public holiday")}` : "";
-    return `${range} (${plural(days, "calendar day")} / ${plural(doc.workingDays, "working day")}${note})`;
+    return `${range} (${plural(days, "calendar day")} / ${plural(details.workingDays, "working day")}${note})`;
   }
-  return doc.durationLabel ? `${range} (${doc.durationLabel})` : range;
+  return details?.durationLabel ? `${range} (${details.durationLabel})` : range;
 }
 
-const recordingLink = (doc: SprintDoc, label: string) => (
-  <A href={doc.recordingUrl}>
+const recordingLink = (details: SprintDetails | null | undefined, label: string) => (
+  <A href={details?.recordingUrl}>
     {label}
-    {doc.recordingMinutes ? ` (${Math.round(doc.recordingMinutes)} min)` : null}
+    {details?.recordingMinutes ? ` (${Math.round(details.recordingMinutes)} min)` : null}
   </A>
 );
 
-/** Sprint Details: the facts of the Sprint as label and value pairs. */
+/** Sprint Details: the facts of the Sprint as label and value pairs. Each row opens its field in the Sprint Details group. */
 export function Details({
   doc,
   kind,
   settings,
   committedPoints,
 }: {
-  doc: DetailsDoc;
+  doc: SprintDoc;
   kind: SprintKind;
   settings: Settings;
   /** The forecast's total of backlog efforts. */
   committedPoints: number;
 }) {
   const review = kind === "review";
-  const attendees = present(doc.attendees);
-  const holidays = present(doc.publicHolidays).map((holiday) => holiday.text);
-  const durationText = duration(doc);
+  const details = doc.details;
+  const holidays = present(details?.publicHolidays).map((holiday) => holiday.text);
+  const durationText = duration(details);
 
-  const sprint: DetailRow = { label: "Sprint", value: doc.number, field: tinaField(doc as any, "number"), empty: doc.number == null, prompt: "Set the Sprint number" };
+  const sprint: DetailRow = { label: "Sprint", value: doc.number, field: field(doc, "number"), empty: doc.number == null, prompt: "Set the Sprint number" };
   const durationRow: DetailRow = {
     label: "Duration",
     value: durationText,
-    field: tinaField(doc as any, "startDate"),
+    field: detailsField(doc, "startDate"),
     empty: !durationText,
     prompt: "Set the Sprint start and end dates",
   };
@@ -67,21 +67,16 @@ export function Details({
     : [];
   const productOwner: DetailRow = {
     label: "Product Owner",
-    value: doc.productOwner,
-    field: tinaField(doc as any, "productOwner"),
-    empty: !doc.productOwner?.trim(),
+    value: details?.productOwner,
+    field: detailsField(doc, "productOwner"),
+    empty: !details?.productOwner?.trim(),
     prompt: "Set the Product Owner",
   };
   const attendeeRow: DetailRow = {
     label: "Attendees",
-    value: attendees.map((attendee, position) => (
-      <React.Fragment key={attendee.index}>
-        {position > 0 ? ", " : null}
-        <span data-tina-field={tinaField(doc as any, "attendees", attendee.index)}>{attendee.text}</span>
-      </React.Fragment>
-    )),
-    field: attendees.length ? undefined : tinaField(doc as any, "attendees"),
-    empty: !attendees.length,
+    value: <RichText value={details?.attendees} size={16} colour={colour.ink} />,
+    field: detailsField(doc, "attendees"),
+    empty: isRichTextEmpty(details?.attendees),
     prompt: "Add the attendees",
   };
 
@@ -95,9 +90,9 @@ export function Details({
         attendeeRow,
         {
           label: settings.recordingHeading || DEFAULT_RECORDING_HEADING,
-          value: recordingLink(doc, "Watch the review"),
-          field: tinaField(doc as any, "recordingUrl"),
-          empty: !doc.recordingUrl,
+          value: recordingLink(details, "Watch the review"),
+          field: detailsField(doc, "recordingUrl"),
+          empty: !details?.recordingUrl,
           prompt: "Paste review recording link here",
         },
       ]
@@ -107,7 +102,7 @@ export function Details({
         {
           label: "Public Holidays",
           value: holidays.join(", "),
-          field: tinaField(doc as any, "publicHolidays"),
+          field: detailsField(doc, "publicHolidays"),
           empty: !holidays.length,
           prompt: "Add any public holidays",
         },
@@ -115,27 +110,27 @@ export function Details({
         ...portal,
         {
           label: "Capacity",
-          value: doc.capacity,
-          field: tinaField(doc as any, "capacity"),
-          empty: !doc.capacity?.trim(),
+          value: details?.capacity,
+          field: detailsField(doc, "capacity"),
+          empty: !details?.capacity?.trim(),
           prompt: "Set the capacity",
         },
         { label: "Committed", value: `~${committedPoints} pts`, empty: !committedPoints, prompt: "Add backlog items to total the points" },
         productOwner,
         {
           label: "Sprint Review",
-          value: formatDate(doc.reviewDate || doc.endDate),
-          field: tinaField(doc as any, "reviewDate"),
-          empty: !(doc.reviewDate || doc.endDate),
+          value: formatDate(details?.reviewDate || details?.endDate),
+          field: detailsField(doc, "reviewDate"),
+          empty: !(details?.reviewDate || details?.endDate),
           prompt: "Set the Sprint Review date",
         },
         attendeeRow,
-        ...(doc.recordingUrl
+        ...(details?.recordingUrl
           ? [
               {
                 label: "Planning Recording",
-                value: recordingLink(doc, "Watch the planning"),
-                field: tinaField(doc as any, "recordingUrl"),
+                value: recordingLink(details, "Watch the planning"),
+                field: detailsField(doc, "recordingUrl"),
               },
             ]
           : []),
@@ -145,7 +140,7 @@ export function Details({
     <Section>
       <H2>Sprint Details</H2>
       <DetailsTable rows={rows} />
-      <FromCall text={doc.detailsFromCall} tinaField={field(doc, "detailsFromCall")} top={12} githubOwner={settings.githubOwner} />
+      <FromCall text={details?.fromCall} tinaField={detailsField(doc, "fromCall")} top={12} githubOwner={settings.githubOwner} />
     </Section>
   );
 }

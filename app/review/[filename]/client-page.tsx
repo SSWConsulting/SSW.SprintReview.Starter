@@ -7,7 +7,7 @@ import { RetroSection, References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { field } from "../../../components/sprint/section-kit";
+import { detailsField } from "../../../components/sprint/section-kit";
 import { Sections, TopCallouts, isBodyEmpty, isEmpty, splitGroups } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
@@ -35,7 +35,7 @@ export default function SprintReviewPage(props: ClientPageProps) {
   const ownDetails = ownSection(review.sections, "Sprint Details", isBodyEmpty);
   const ownReferences = ownSection(review.sections, "References", isBodyEmpty);
   const { top, rest } = splitGroups(withoutBlank(review.sections, isEmpty));
-  const fixedNote = { section: ownDetails, text: review.detailsFromCall, tinaField: field(review, "detailsFromCall") };
+  const fixedNote = { section: ownDetails, text: review.details?.fromCall, tinaField: detailsField(review, "fromCall") };
 
   return (
     <div className="review">
