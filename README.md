@@ -187,8 +187,33 @@ knows, and copy the email. Its `tina-site.md` moves the two sample files (`sprin
 aside when it sets a team up, so keep those names if you change the samples.
 
 The skill writes the retro empty, for people to fill in at the meeting, and puts each dashboard it captures
-into a Figures section as a heading, the picture and its caption. A site made before the rich-text update
-needs the starter's changes merged first (see Pulling starter changes), and the skill says so.
+into a Figures section as a heading, the picture and its caption. It hands the pages to the writer that ships
+with this starter (below), so a site made from an older starter needs the starter's changes merged first (see
+Pulling starter changes), and the skill says so.
+
+### Writing a Sprint from a script
+
+`npm run write-sprint` writes a review and the next forecast from two JSON files, so a script can fill in
+what the board knows. The `prepare-sprint-review` skill is the caller: it fetches the board, adds its own
+judgement and captures, then runs this command. The writer lives here, beside the schema it writes, so a
+schema change and the writer change together.
+
+```bash
+npm run write-sprint -- --cache .sprint-data-cache.json --extras .tina-extras.json --sprint 131
+npm run write-sprint -- --cache .sprint-data-cache.json --dry-run
+npm run write-sprint -- inspect --json
+```
+
+Run it from the site root. It runs the starter's migrations over `content/` first. It then writes review N and
+forecast N+1 with last Sprint's layout carried forward, refreshes an existing review from the board until its
+meeting has happened, and never replaces what people typed. A second run with the same files changes nothing.
+`--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, whether the
+sample content is still in place, the saved files in an older shape and whether the newest review's meeting looks
+done.
+
+Both files carry `"format": 1`, and the writer refuses a newer format with a message naming it.
+[docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.
+`npm run test:write` runs the writer's tests.
 
 ## Make it yours
 
@@ -234,7 +259,7 @@ ones included.
 
 A site made from this starter takes an update with `git merge starter/main`, then `npm ci`, then
 `npm run migrate`. Commit what the migration changed together with the merge, and run `npm run dev` once to
-commit `tina/tina-lock.json` if it changed.
+commit `tina/tina-lock.json` if it changed. `npm run write-sprint` runs the same migrations before it writes.
 
 Some updates change the shape of what a Sprint file stores. Each of those ships a migration in
 `scripts/migrations/`, and `npm run migrate` runs every one in order. A migration only touches a file still

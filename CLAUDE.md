@@ -24,13 +24,20 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
 - The sample content keeps the names `content/sprint-review/sprint-12.json` and
   `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
-  aside when it sets a team up. Do not add a third sample file.
+  aside when it sets a team up. Do not add a third sample file. `write-sprint.mjs inspect` tells the samples
+  apart by the Settings team name and the Sprint 12 recording link (`SAMPLE_TEAM_NAME` and `SAMPLE_REVIEW` in
+  `scripts/write-sprint/inspect.mjs`), and a test fails when the content and those constants disagree.
 - An update that changes what a saved file stores ships a migration, `scripts/migrations/<next number>-<name>.mjs`.
   It exports `collections` (the folders under `content/` it reads) and `migrate(document)`, which changes the
   document in place and returns `{ changes, left }`, the lines to print. It must leave a file already in the new
   shape untouched, because `npm run migrate` runs every migration after every merge. Never rename a published one:
-  prepare-sprint-review checks the names to tell whether a site is new enough for what it writes. Add its row to
-  the table in the README's Pulling starter changes.
+  older copies of prepare-sprint-review check the names. Add its row to the table in the README's Pulling starter
+  changes.
+- A change to what a Sprint file stores (a field, a block, a default layout) updates `scripts/write-sprint.mjs` and
+  `scripts/write-sprint/`, its fixtures and tests, and `docs/write-sprint.md` in the same PR as the schema and the
+  migration. The writer is what the prepare-sprint-review skill calls, so the skill holds no knowledge of the shape.
+  A change to a field of the cache or extras files updates the contract in `docs/write-sprint.md`, and a change to what
+  a field means bumps the input format (`INPUT_FORMATS` in `scripts/write-sprint/input.mjs`). Run `npm run test:write`.
 - A new field name inside any section's `items` must keep one type across all templates. GraphQL
   rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
   `isCurrent`.
@@ -310,6 +317,5 @@ A site made from this starter takes updates with `git merge starter/main`, then 
 and commits what the migration changed with the merge. `scripts/migrate.mjs` runs every file in
 `scripts/migrations/` in name order over the folders each one names. It reads every file before it writes any, so a
 broken file stops the run with nothing changed. `--dry-run` writes nothing, and `--json` prints the result for
-scripts. prepare-sprint-review runs it with `--json` before each write, and stops when the site lacks the newest
-migration its writer needs. Captions and Text bodies were strings and stay as they are, now read as markdown, so
-they need no migration.
+scripts. `npm run write-sprint` runs the same migrations before each write and stops if one does not settle. Captions
+and Text bodies were strings and stay as they are, now read as markdown, so they need no migration.
