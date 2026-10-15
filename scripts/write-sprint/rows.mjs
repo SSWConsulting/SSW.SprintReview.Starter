@@ -45,6 +45,9 @@ export function makeStatusOf(statusMap) {
 // Rows typed in Tina may have no link, so a row is known by its link or else by its title. The script
 // prefixes Armada items with a robot, so titles compare without it.
 export const plainTitle = (title) => String(title ?? "").replace(/^\u{1F916}\s*/u, "").trim();
+// GitHub writes pull_request, older caches PullRequest.
+export const isPullRequest = (item) => String(item?.type ?? "").toLowerCase().replace(/[^a-z]/g, "") === "pullrequest";
+
 export const keyOf = (row) => row?.url || `title:${plainTitle(row?.title)}`;
 
 // What the starter's ID column derives from a link (lib/refs.tsx): a GitHub repo without its SSW. prefix,
@@ -67,8 +70,9 @@ export function rowFrom(item, statusOf, provider, { bonus, origin, movedTo } = {
   if (item.url) row.url = item.url;
   const id = displayId(item, provider);
   if (id) row.id = id;
+  // A cache from before the contract named these fields can hold bare logins or Azure DevOps identity objects.
   row.assignees = (item.assignees ?? [])
-    .map((a) => a?.name || a?.login)
+    .map((a) => (typeof a === "string" ? a : a?.name || a?.displayName || a?.login || a?.uniqueName))
     .filter((name) => name && !/\[bot\]$/.test(name))
     .join(", ");
   if (typeof item.effort === "number") row.estimate = item.effort;

@@ -37,7 +37,7 @@ import {
   insertCustom,
   previousTools,
 } from "./sections.mjs";
-import { UNFINISHED, committedMatcher, firstBacklog, keyOf, makeStatusOf, plainTitle, points, rowFrom, rowNotes, sortRows } from "./rows.mjs";
+import { UNFINISHED, committedMatcher, firstBacklog, isPullRequest, keyOf, makeStatusOf, plainTitle, points, rowFrom, rowNotes, sortRows } from "./rows.mjs";
 import {
   dateFields,
   emailHeader,
@@ -107,7 +107,7 @@ function planFrom(site, input) {
   const meeting = meetingFrom(previousReview?.doc, extras);
 
   // Pull requests are not backlog items; the HTML email leaves them out too.
-  const isItem = (item) => item?.type !== "pull_request";
+  const isItem = (item) => !isPullRequest(item);
   const items = (cache.items ?? []).filter(isItem);
   const prs = (cache.items ?? []).length - items.length;
   if (prs) note(`${prs} pull request(s) on the board's Sprint ${sprint} are left out of the backlog, as in the HTML email.`);

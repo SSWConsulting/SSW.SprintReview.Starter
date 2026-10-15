@@ -89,9 +89,9 @@ An item:
 | `id` | string or number | The issue number or work item ID. A number shows as `repo#42` on GitHub when `repository_or_area` names the repo (the `SSW.` prefix comes off) and as `#42` otherwise. A key such as `OPS-12` shows as typed. |
 | `title` | string | The row title. |
 | `url` | string | Optional. A draft item has none, and its row is known by its title. |
-| `type` | string | `"pull_request"` is left out of the backlog. Any other value is a backlog item. |
+| `type` | string | `"pull_request"` (also `"PullRequest"`) is left out of the backlog. Any other value is a backlog item. |
 | `status` | string | The board's status word. `extras.statusMap` is read first, then the writer's own list of the usual words, and anything left becomes Backlog with a note. |
-| `assignees` | array of `{ name, login }` | `name` is shown, else `login`. Names ending in `[bot]` and bare strings are dropped. |
+| `assignees` | array of `{ name, login }` | `name` is shown, else `login`. A bare string, or an Azure DevOps identity's `displayName` or `uniqueName`, is also read. Names ending in `[bot]` are dropped. |
 | `labels_or_tags` | array of strings | A label matching `armada` puts a robot in front of the title. |
 | `effort` | number or null | The estimate. Anything else leaves the row without one, and it counts 0 points. |
 | `repository_or_area` | string | `owner/repo` on GitHub. Names the repo in the ID. |
