@@ -1,0 +1,82 @@
+// Shared by the tests: a throwaway site, the CLI run against it, and a snapshot of its content.
+
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const fixtures = join(here, "fixtures");
+export const repoRoot = join(here, "..", "..");
+const script = join(repoRoot, "scripts", "write-sprint.mjs");
+
+const made = [];
+export function cleanUp() {
+  made.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true }));
+}
+
+export function scratch() {
+  const path = mkdtempSync(join(tmpdir(), "write-sprint-test-"));
+  made.push(path);
+  return path;
+}
+
+// A site holding only Settings. `copy` maps a fixture path to where it goes under the site.
+export function makeSite(copy = {}) {
+  const site = scratch();
+  cpSync(join(fixtures, "site", "content"), join(site, "content"), { recursive: true });
+  for (const [from, to] of Object.entries(copy)) {
+    mkdirSync(dirname(join(site, to)), { recursive: true });
+    cpSync(join(fixtures, from), join(site, to));
+  }
+  return site;
+}
+
+export const previousSprints = {
+  "previous/sprint-review/sprint-8.json": "content/sprint-review/sprint-8.json",
+  "previous/sprint-forecast/sprint-8.json": "content/sprint-forecast/sprint-8.json",
+};
+
+export const oldShapeSprints = {
+  "old-shape/sprint-review/sprint-8.json": "content/sprint-review/sprint-8.json",
+  "old-shape/sprint-forecast/sprint-9.json": "content/sprint-forecast/sprint-9.json",
+};
+
+export const input = (name) => join(fixtures, name);
+
+// Writes a changed copy of a fixture and returns its path.
+export function variant(name, edit) {
+  const data = JSON.parse(readFileSync(input(name), "utf8"));
+  edit(data);
+  const path = join(scratch(), name);
+  writeFileSync(path, JSON.stringify(data, null, 2));
+  return path;
+}
+
+export const defaultArgs = () => ["--cache", input("cache.json"), "--extras", input("extras.json")];
+
+export function run(site, args) {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: site, encoding: "utf8" });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr, lines: result.stdout.split("\n").filter(Boolean) };
+}
+
+export const readSite = (site, path) => JSON.parse(readFileSync(join(site, path), "utf8"));
+
+// Every file under content/ with its bytes, so two runs can be compared exactly.
+export function snapshot(site) {
+  const files = {};
+  const walk = (dir) => {
+    for (const name of readdirSync(dir).sort()) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else files[path.slice(site.length + 1)] = readFileSync(path, "utf8");
+    }
+  };
+  walk(join(site, "content"));
+  return files;
+}
+
+export const notesOf = (result) => result.lines.filter((line) => line.startsWith("NOTE: ")).map((line) => line.slice(6));
+
+export const sectionOf = (doc, heading) => doc.sections.find((section) => section.heading === heading);

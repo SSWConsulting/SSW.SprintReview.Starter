@@ -1,0 +1,428 @@
+// End-to-end tests of `write-sprint.mjs`, run against throwaway sites built from the fixtures.
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, describe, it } from "node:test";
+import { cleanUp, defaultArgs, input, makeSite, notesOf, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, sectionOf, snapshot, variant } from "./helpers.mjs";
+
+after(cleanUp);
+
+const REVIEW = "content/sprint-review/sprint-9.json";
+const FORECAST = "content/sprint-forecast/sprint-10.json";
+const row = (doc, title) => sectionOf(doc, "Sprint Backlog").items.find((item) => item.title === title);
+const edit = (site, path, change) => {
+  const doc = readSite(site, path);
+  change(doc);
+  writeFileSync(join(site, path), `${JSON.stringify(doc, null, 2)}\n`);
+};
+
+describe("a first run", () => {
+  const site = makeSite();
+  const result = run(site, defaultArgs());
+
+  it("prints what it wrote", () => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.lines[0], "Wrote review 9: 13 items, 10 of 39 points done.");
+    assert.equal(result.lines[1], "Wrote forecast 10: 10 items, 36 points, from Sprint 9's unfinished items.");
+  });
+
+  it("writes the review with the Sprint Details group and the default layout", () => {
+    const review = readSite(site, REVIEW);
+    assert.deepEqual(Object.keys(review), ["number", "details", "email", "references", "goals", "sections", "retro"]);
+    assert.deepEqual(review.details, {
+      startDate: "2026-01-05T00:00:00.000Z",
+      endDate: "2026-01-18T00:00:00.000Z",
+      workingDays: 10,
+      publicHolidays: ["Mon 12 Jan (Example Day)"],
+      productOwner: "Sam Lee",
+      attendees: "Sam Lee, Priya Nair, Jordan Blake",
+      recordingUrl: "",
+    });
+    assert.deepEqual(review.email, { subject: "", to: "sam.lee@example.com", cc: "team@example.com" });
+    assert.deepEqual(review.goals, [{ status: "suggested", title: "Password reset", text: "Customers can reset their own password (web#101)" }]);
+    assert.deepEqual(
+      review.sections.map((section) => section.heading),
+      ["Internal Hours", "Sprint Backlog", "Demo Schedule", "Recent Velocity", "AI Tool Usage", "AI Stats", "Overall Project Snapshot"]
+    );
+    assert.deepEqual(review.retro, {});
+  });
+
+  it("maps board items to rows", () => {
+    const review = readSite(site, REVIEW);
+    const statuses = Object.fromEntries(sectionOf(review, "Sprint Backlog").items.map((item) => [item.title, item.status]));
+    assert.equal(Object.keys(statuses).length, 13);
+    assert.equal(statuses["Add password reset"], "done");
+    assert.equal(statuses["Dashboard speed-up"], "pendingRelease");
+    assert.equal(statuses["Check the UAT build"], "inReview");
+    assert.equal(statuses["Billing webhook retries"], "blocked");
+    assert.equal(statuses["Audit log"], "ready");
+    assert.equal(statuses["Dark mode"], "backlog");
+    assert.equal(statuses["Triage the new bug"], "needsTriage");
+    assert.equal(statuses["Old feature request"], "wontDo");
+    assert.equal(statuses["Bump dependencies"], undefined);
+    assert.equal(row(review, "Add password reset").id, "Example.Web#101");
+    assert.equal(row(review, "Add password reset").assignees, "Priya Nair");
+    assert.equal(row(review, "Fix checkout rounding").assignees, "Jordan Blake");
+    assert.equal(row(review, "\u{1F916} Tidy the CI cache").status, "done");
+    assert.equal("url" in row(review, "Draft: pricing page copy"), false);
+    assert.equal("estimate" in row(review, "Dark mode"), false);
+  });
+
+  it("marks rows the forecast did not commit as bonus", () => {
+    const review = readSite(site, REVIEW);
+    assert.equal(row(review, "Fix checkout rounding").bonus, false);
+    assert.equal(row(review, "Billing webhook retries").bonus, true);
+  });
+
+  it("fills the extras into their sections", () => {
+    const review = readSite(site, REVIEW);
+    assert.equal(sectionOf(review, "Sprint Backlog").note, "Two items moved to the next Sprint");
+    assert.equal(
+      sectionOf(review, "AI Stats").body,
+      "### Claude Stats\n\n![](/uploads/sprint-9/claude-stats.png)\n\nClaude Code usage this Sprint, 214 sessions - [Claude Code dashboard](https://example.com/claude)\n"
+    );
+    assert.deepEqual(sectionOf(review, "Demo Schedule").columns, ["Client", "Date", "Owner"]);
+    assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, []);
+    assert.deepEqual(
+      sectionOf(review, "Recent Velocity").items.map(({ sprint, committed, delivered }) => [sprint, committed, delivered]),
+      [[9, 24, 10], [8, 26, 24], [7, 20, 19]]
+    );
+    assert.deepEqual(sectionOf(review, "Overall Project Snapshot").items, [
+      { label: "Open Items", value: "40" },
+      { label: "Committed (S10)", value: "36" },
+      { label: "Avg Velocity", value: "21.5" },
+      { label: "Backlog Ready", value: "134" },
+    ]);
+  });
+
+  it("writes the forecast from the unfinished items plus the top-up", () => {
+    const forecast = readSite(site, FORECAST);
+    assert.deepEqual(forecast.details, {
+      startDate: "2026-01-19T00:00:00.000Z",
+      endDate: "2026-02-01T00:00:00.000Z",
+      workingDays: 9,
+      publicHolidays: ["Mon 26 Jan (Another Day)"],
+      capacity: "~27 pts (3-Sprint average, 10% buffer)",
+      productOwner: "Sam Lee",
+      attendees: "Sam Lee, Priya Nair, Jordan Blake",
+      recordingUrl: "",
+    });
+    const backlog = sectionOf(forecast, "Sprint Backlog");
+    assert.equal(backlog.items.length, 10);
+    assert.equal(backlog.items.find((item) => item.title === "Single sign-on").origin, "new");
+    assert.equal(backlog.items.find((item) => item.title === "Export to CSV").origin, "carryOver");
+    assert.equal(backlog.items.some((item) => item.status === "done" || "bonus" in item), false);
+    const team = sectionOf(forecast, "The Team").items;
+    assert.equal(team.find((member) => member.handle === "jordan").unavailable, true);
+    assert.equal(sectionOf(forecast, "Demo Schedule").heading, "Demo Schedule");
+  });
+
+  it("reports what it assumed as NOTE lines, after the results", () => {
+    const notes = notesOf(result);
+    assert.ok(notes.some((note) => note.startsWith("1 pull request(s)")));
+    assert.ok(notes.some((note) => note.includes("Forecast 10's goals are suggestions")));
+    assert.ok(result.lines.findIndex((line) => line.startsWith("NOTE: ")) > 1);
+  });
+});
+
+describe("a second run", () => {
+  it("is byte-identical and checks instead of writing", () => {
+    const site = makeSite();
+    run(site, defaultArgs());
+    const first = snapshot(site);
+    const second = run(site, defaultArgs());
+    assert.equal(second.status, 0, second.stderr);
+    assert.deepEqual(snapshot(site), first);
+    assert.equal(second.lines[0], "Checked review 9: no board changes.");
+    assert.equal(second.lines[1], "Kept forecast 10: the board has nothing in Sprint 10 yet, so its rows stay as they are.");
+  });
+});
+
+describe("an existing review", () => {
+  const moved = () =>
+    variant("cache.json", (cache) => {
+      cache.items.find((item) => item.id === "105").status = "Done";
+      cache.items.find((item) => item.id === "108").effort = 3;
+    });
+
+  it("is refreshed from the board, and what people typed is kept", () => {
+    const site = makeSite();
+    run(site, defaultArgs());
+    edit(site, REVIEW, (review) => {
+      sectionOf(review, "Sprint Backlog").note = "Typed by the team\n";
+      sectionOf(review, "AI Tool Usage").caption = "Typed caption\n";
+      sectionOf(review, "Overall Project Snapshot").items[0].value = "99";
+      sectionOf(review, "Sprint Backlog").items.push({ title: "Typed row", status: "backlog", bold: false });
+      review.goals.push({ status: "suggested", title: "Typed goal", text: "Typed" });
+    });
+    const extras = variant("extras.json", (data) => {
+      data.review.backlogNote = "From the extras";
+      data.review.aiToolsCaption = "From the extras";
+    });
+    const result = run(site, ["--cache", moved(), "--extras", extras]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.lines[0], /^Refreshed review 9: Export to CSV: status inProgress -> done; Dark mode: estimate \(blank\) -> 3;/);
+    const review = readSite(site, REVIEW);
+    assert.equal(row(review, "Export to CSV").status, "done");
+    assert.equal(row(review, "Dark mode").estimate, 3);
+    assert.equal(sectionOf(review, "Sprint Backlog").note, "Typed by the team\n");
+    assert.equal(sectionOf(review, "AI Tool Usage").caption, "Typed caption\n");
+    assert.equal(sectionOf(review, "Overall Project Snapshot").items[0].value, "99");
+    assert.ok(row(review, "Typed row"));
+    assert.equal(review.goals.at(-1).title, "Typed goal");
+    assert.ok(notesOf(result).some((note) => note.includes('keeps "Typed row"')));
+  });
+
+  it("follows Delivered while the figure still matches the table, and not after it was typed over", () => {
+    const site = makeSite();
+    run(site, defaultArgs());
+    run(site, ["--cache", moved(), "--extras", input("extras.json")]);
+    assert.equal(sectionOf(readSite(site, REVIEW), "Recent Velocity").items[0].delivered, 13);
+    edit(site, REVIEW, (review) => (sectionOf(review, "Recent Velocity").items[0].delivered = 20));
+    const later = variant("cache.json", (cache) => (cache.items.find((item) => item.id === "104").status = "Done"));
+    run(site, ["--cache", later, "--extras", input("extras.json")]);
+    assert.equal(sectionOf(readSite(site, REVIEW), "Recent Velocity").items[0].delivered, 20);
+  });
+
+  it("is left alone once its meeting has happened", () => {
+    const site = makeSite();
+    run(site, defaultArgs());
+    edit(site, REVIEW, (review) => (review.details.recordingUrl = "https://example.com/recordings/sprint-9"));
+    const before = snapshot(site);
+    const result = run(site, ["--cache", moved(), "--extras", input("extras.json")]);
+    assert.equal(result.lines[0], "Kept review 9 as it is: it already holds a recording link, so its meeting looks done.");
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("is left alone when the retro or a goal outcome holds the signs", () => {
+    const site = makeSite();
+    run(site, defaultArgs());
+    edit(site, REVIEW, (review) => {
+      review.retro.wentWell = "* A real entry\n";
+      review.goals[0].status = "done";
+    });
+    const result = run(site, ["--cache", moved(), "--extras", input("extras.json")]);
+    assert.equal(result.lines[0], "Kept review 9 as it is: it already holds retro entries and goal outcomes, so its meeting looks done.");
+  });
+});
+
+describe("carrying the previous Sprint forward", () => {
+  const site = makeSite(previousSprints);
+  const result = run(site, defaultArgs());
+  const review = readSite(site, REVIEW);
+  const forecast = readSite(site, FORECAST);
+
+  it("runs and says which review it carried from", () => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(notesOf(result).some((note) => note.includes("There is no review")), false);
+  });
+
+  it("keeps a Table's headings and caption, and starts it without rows", () => {
+    const table = sectionOf(review, "Demo Schedule");
+    assert.equal(table._template, "table");
+    assert.deepEqual(table.columns, ["Client", "Date", "Owner"]);
+    assert.equal(table.caption, "Booked demos\n");
+    assert.deepEqual(table.tableRows, []);
+    assert.equal("fromCall" in table, false);
+  });
+
+  it("keeps a Call notes block's label and top, and starts it without a body", () => {
+    const notes = sectionOf(review, "Backlog Changes from Sprint 8 Planning");
+    assert.equal(notes._template, "callNotes");
+    assert.equal(notes.label, "PLANNING");
+    assert.equal(notes.top, true);
+    assert.equal(notes.body, "");
+    assert.equal("fromCall" in notes, false);
+    assert.deepEqual(review.sections.map((section) => section._template).slice(0, 4), ["figures", "backlog", "table", "callNotes"]);
+  });
+
+  it("keeps small print, empties other prose, and never carries a FROM CALL note", () => {
+    assert.equal(sectionOf(review, "Footnotes").body, "Small print that stays\n");
+    assert.equal(sectionOf(review, "Heads up").body, "");
+    assert.equal(review.sections.some((section) => "fromCall" in section), false);
+    assert.equal(review.goals.some((goal) => "fromCall" in goal), false);
+    assert.equal("fromCall" in review.details, false);
+    assert.equal("fromCall" in review.retro, false);
+  });
+
+  it("replaces the backlog and the figures, and keeps the Figures placeholder from the titles", () => {
+    assert.equal(sectionOf(review, "Sprint Backlog").items.some((item) => item.title === "Last Sprint row"), false);
+    assert.equal(sectionOf(review, "Sprint Backlog").note, "Two items moved to the next Sprint");
+    assert.equal(sectionOf(review, "Internal Hours").body, "");
+    assert.equal(sectionOf(review, "Internal Hours").placeholder, "Paste the Hours screenshot in the editor");
+    assert.match(sectionOf(review, "AI Stats").body, /^### Claude Stats\n\n!\[\]\(\/uploads\/sprint-9\/claude-stats\.png\)/);
+  });
+
+  it("carries the meeting's people but not the recording", () => {
+    assert.equal(review.details.productOwner, "Sam Lee");
+    assert.equal(review.details.attendees, "Sam Lee, Priya Nair, Jordan Blake");
+    assert.equal(review.details.recordingUrl, "");
+    assert.equal("recordingMinutes" in review.details, false);
+    assert.deepEqual(
+      review.references.map((reference) => reference.label),
+      ["Sprint 8 retro board", "Team handbook"]
+    );
+  });
+
+  it("leaves out a section the extras switch off", () => {
+    assert.equal(sectionOf(review, "R&D"), undefined);
+  });
+
+  it("starts the AI Tool Usage rows from last Sprint's tools, without last Sprint's percent", () => {
+    const other = makeSite(previousSprints);
+    run(other, ["--cache", input("cache.json"), "--extras", variant("extras.json", (data) => delete data.review.aiTools)]);
+    assert.deepEqual(sectionOf(readSite(other, REVIEW), "AI Tool Usage").items, [
+      { member: "Priya Nair", tools: "Claude Code" },
+      { member: "Jordan Blake", tools: "" },
+    ]);
+  });
+
+  it("carries the forecast's layout and scope wording", () => {
+    const notes = sectionOf(forecast, "Planning Notes");
+    assert.deepEqual([notes._template, notes.label, notes.top, notes.body], ["callNotes", "FROM CALL", false, ""]);
+    assert.equal(forecast.scopeNote, "Scope wording the team changed");
+    assert.equal("fromCall" in sectionOf(forecast, "Sprint Backlog"), false);
+    assert.equal(sectionOf(forecast, "The Team").items.length, 2);
+  });
+});
+
+describe("a site in an older shape", () => {
+  const prepare = () => makeSite(oldShapeSprints);
+
+  it("is migrated first, then written", () => {
+    const site = prepare();
+    const result = run(site, defaultArgs());
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.lines[0], "Brought 2 saved files up to the site's schema with scripts/migrate.mjs:");
+    assert.ok(result.lines.includes("  content/sprint-review/sprint-8.json"));
+    assert.ok(result.lines.includes("    details.attendees: 3 names to one line (003-sprint-details-group)"));
+    assert.ok(result.lines.some((line) => line.startsWith("    ") && line.endsWith("(001-retro-rich-text)")));
+    assert.ok(result.lines.some((line) => line.startsWith("    ") && line.endsWith("(002-figures-body)")));
+
+    const old = readSite(site, "content/sprint-review/sprint-8.json");
+    assert.equal(old.details.attendees, "Sam Lee, Priya Nair, Jordan Blake");
+    assert.equal("startDate" in old, false);
+    assert.equal(old.retro.wentWell, "* Typed retro entry\n");
+    assert.match(sectionOf(old, "AI Stats").body, /claude-stats\.png/);
+
+    const review = readSite(site, REVIEW);
+    assert.equal(review.details.productOwner, "Sam Lee");
+    assert.equal(review.details.attendees, "Sam Lee, Priya Nair, Jordan Blake");
+    assert.deepEqual(review.goals, [{ status: "suggested", text: "Customers can reset their password (web#101)" }]);
+    assert.equal(sectionOf(review, "Standing notes").body, "Small print that stays\n");
+    const forecast = readSite(site, "content/sprint-forecast/sprint-9.json");
+    assert.equal(forecast.details.capacity, "~25 pts");
+    assert.ok(notesOf(result).some((note) => note.startsWith("Brought content/sprint-review/sprint-8.json")));
+  });
+
+  it("is left exactly as it was by a dry run, which prints what a real run prints", () => {
+    const site = prepare();
+    const before = snapshot(site);
+    const dry = run(site, [...defaultArgs(), "--dry-run"]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.deepEqual(snapshot(site), before);
+    assert.equal(dry.lines[0], "Dry run: nothing is written.");
+    assert.equal(dry.lines[1], "Would bring 2 saved files up to the site's schema with scripts/migrate.mjs:");
+
+    const real = run(prepare(), defaultArgs());
+    const asReal = (lines) =>
+      lines
+        .filter((line) => line !== "Dry run: nothing is written." && !line.startsWith("NOTE: Brought "))
+        .map((line) => line.replace(/^Would (bring|write|refresh)/, (_, verb) => ({ bring: "Brought", write: "Wrote", refresh: "Refreshed" })[verb]));
+    assert.deepEqual(asReal(dry.lines), asReal(real.lines));
+  });
+
+  it("stops when a migration would still change a file on another run", async () => {
+    const { migrateSite } = await import("./migrate-site.mjs");
+    const never = [{ name: "999-never-settles", collections: ["sprint-review"], migrate: (doc) => ({ changes: [`bump ${(doc.bumps = (doc.bumps ?? 0) + 1)}`], left: [] }) }];
+    const site = prepare();
+    const before = snapshot(site);
+    const log = console.log;
+    console.log = () => {};
+    try {
+      await assert.rejects(migrateSite(site, true, never), /would still change on another run/);
+    } finally {
+      console.log = log;
+    }
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("migrates the starter main's own samples, when main is reachable and still holds the older shape", (t) => {
+    const show = (path) => {
+      try {
+        return execFileSync("git", ["show", `origin/main:${path}`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      } catch {
+        return null;
+      }
+    };
+    const review = show("content/sprint-review/sprint-12.json");
+    const forecast = show("content/sprint-forecast/sprint-13.json");
+    if (!review || !forecast) return t.skip("origin/main is not available");
+    if (!("startDate" in JSON.parse(review))) return t.skip("origin/main already holds the details group");
+
+    const site = makeSite();
+    for (const [path, text] of [["content/sprint-review/sprint-12.json", review], ["content/sprint-forecast/sprint-13.json", forecast]]) {
+      mkdirSync(dirname(join(site, path)), { recursive: true });
+      writeFileSync(join(site, path), text);
+    }
+    const sprint12 = JSON.parse(review);
+    const cache = variant("cache.json", (data) => {
+      data.iteration = { ...data.iteration, title: "Sprint 13", number: 13, start_date: "2026-01-05" };
+    });
+    const result = run(site, ["--cache", cache]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.lines[0], "Brought 2 saved files up to the site's schema with scripts/migrate.mjs:");
+    const migrated = readSite(site, "content/sprint-review/sprint-12.json");
+    assert.equal(migrated.details.productOwner, sprint12.productOwner);
+    assert.equal(migrated.details.attendees, sprint12.attendees.join(", "));
+    assert.equal(readSite(site, "content/sprint-review/sprint-13.json").details.productOwner, sprint12.productOwner);
+  });
+});
+
+describe("a bad input", () => {
+  const untouched = (site, args, pattern) => {
+    const before = snapshot(site);
+    const result = run(site, args);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout.includes("Wrote"), false);
+    assert.match(result.stderr, pattern);
+    assert.deepEqual(snapshot(site), before);
+    return result;
+  };
+
+  it("refuses a newer cache format and names it, before migrating anything", () => {
+    const cache = variant("cache.json", (data) => (data.format = 2));
+    const result = untouched(makeSite(oldShapeSprints), ["--cache", cache], /input format 2, and this writer reads format 1/);
+    assert.match(result.stderr, /^ERROR: /);
+    assert.match(result.stderr, /git merge starter\/main/);
+  });
+
+  it("refuses a newer extras format", () => {
+    const extras = variant("extras.json", (data) => (data.format = 3));
+    untouched(makeSite(oldShapeSprints), ["--cache", input("cache.json"), "--extras", extras], /input format 3, and this writer reads format 1/);
+  });
+
+  it("refuses a file with no format, or one that is not a whole number", () => {
+    untouched(makeSite(), ["--cache", variant("cache.json", (data) => delete data.format)], /has no "format" field. Add "format": 1/);
+    untouched(makeSite(), ["--cache", variant("cache.json", (data) => (data.format = "1"))], /"format": "1", which is not a whole number/);
+    untouched(makeSite(), ["--cache", input("cache.json"), "--extras", variant("extras.json", (data) => delete data.format)], /extras.json has no "format" field/);
+  });
+
+  it("refuses a Sprint the cache does not hold", () => {
+    untouched(makeSite(), [...defaultArgs(), "--sprint", "8"], /The cache holds Sprint 9, not Sprint 8/);
+  });
+
+  it("stops on a Sprint file that is not valid JSON, with nothing changed", () => {
+    const site = makeSite(oldShapeSprints);
+    writeFileSync(join(site, "content/sprint-review/sprint-1.json"), "{ not json");
+    untouched(site, defaultArgs(), /sprint-1\.json is not valid JSON/);
+  });
+
+  it("runs only from a site root", () => {
+    const result = run(scratch(), defaultArgs());
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /is not a sprint review site/);
+  });
+});

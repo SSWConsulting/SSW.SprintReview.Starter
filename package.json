@@ -12,7 +12,8 @@
     "start": "tinacms build --no-client-build-cache && next start",
     "lint": "next lint",
     "migrate": "node scripts/migrate.mjs",
-    "write-sprint": "node scripts/write-sprint.mjs"
+    "write-sprint": "node scripts/write-sprint.mjs",
+    "test:write": "node --test \"scripts/write-sprint/*.test.mjs\""
   },
   "dependencies": {
     "next": "^15.5.27",
