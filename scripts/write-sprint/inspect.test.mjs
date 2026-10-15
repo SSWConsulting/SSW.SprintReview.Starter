@@ -2,12 +2,12 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { cleanUp, makeSite, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, snapshot } from "./helpers.mjs";
+import { cleanUp, makeSite, mainSamples, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, snapshot } from "./helpers.mjs";
 import { attendeesLine } from "./markdown.mjs";
-import { SAMPLE_FORECAST, SAMPLE_REVIEW, SAMPLE_TEAM_NAME } from "./inspect.mjs";
+import { SAMPLE_TEAM_NAME } from "./inspect.mjs";
 import { migrate } from "../migrations/003-sprint-details-group.mjs";
 
 after(cleanUp);
@@ -58,22 +58,22 @@ describe("inspect --json", () => {
   });
 
   it("lists the starter's sample files that are in place, and its sample settings", () => {
-    const site = makeSite();
+    const site = makeSite(mainSamples);
     const settings = readSite(site, "content/settings/settings.json");
+    assert.deepEqual(inspect(site).samples, { settings: false, files: ["content/sprint-review/sprint-12.json", "content/sprint-forecast/sprint-13.json"] });
     writeFileSync(join(site, "content/settings/settings.json"), JSON.stringify({ ...settings, teamName: SAMPLE_TEAM_NAME }));
-    assert.deepEqual(inspect(site).samples, { settings: true, files: [] });
-    const save = (path, doc) => {
-      mkdirSync(dirname(join(site, path)), { recursive: true });
-      writeFileSync(join(site, path), JSON.stringify(doc));
-    };
-    const review = "content/sprint-review/sprint-12.json";
-    const forecast = "content/sprint-forecast/sprint-13.json";
-    save(review, { number: SAMPLE_REVIEW.number, details: { recordingUrl: SAMPLE_REVIEW.recordingUrl } });
-    assert.deepEqual(inspect(site).samples, { settings: true, files: [review] });
-    save(forecast, { number: SAMPLE_FORECAST.number, sections: [{ _template: "team", heading: "The Team", items: [{ name: "Priya", handle: SAMPLE_FORECAST.teamHandle }] }] });
     const report = inspect(site);
-    assert.deepEqual(report.samples, { settings: true, files: [review, forecast] });
-    assert.ok(report.lines.includes(`SAMPLES IN PLACE: Settings still hold the starter's sample team; the starter's sample files are still in content/ (${review}, ${forecast}).`));
+    assert.equal(report.samples.settings, true);
+    assert.ok(
+      report.lines.includes(
+        "SAMPLES IN PLACE: Settings still hold the starter's sample team; the starter's sample files are still in content/ (content/sprint-review/sprint-12.json, content/sprint-forecast/sprint-13.json)."
+      )
+    );
+  });
+
+  it("lists only the sample file that is still there", () => {
+    const site = makeSite({ "main-samples/sprint-forecast/sprint-13.json": "content/sprint-forecast/sprint-13.json" });
+    assert.deepEqual(inspect(site).samples.files, ["content/sprint-forecast/sprint-13.json"]);
   });
 
   it("does not list a Sprint 12 review or a Sprint 13 forecast that is the team's own", () => {
@@ -113,12 +113,18 @@ describe("inspect --json", () => {
     assert.match(result.stderr, /is not a sprint review site/);
   });
 
-  it("recognises the starter's own samples while this repo still holds them", (t) => {
-    const sample = join(repoRoot, "content/sprint-review/sprint-12.json");
-    if (!existsSync(sample) || !String(readSite(repoRoot, "content/sprint-review/sprint-12.json").details?.recordingUrl).startsWith("https://example.com/")) {
-      return t.skip("this site has replaced the starter's samples");
-    }
-    assert.deepEqual(inspect(repoRoot).samples, { settings: true, files: ["content/sprint-review/sprint-12.json", "content/sprint-forecast/sprint-13.json"] });
+  it("lists every file in this repo's content/ that is still the starter's sample", () => {
+    const sampleFiles = (collection, isSample) =>
+      readdirSync(join(repoRoot, "content", collection))
+        .filter((name) => name.endsWith(".json"))
+        .map((name) => `content/${collection}/${name}`)
+        .filter((path) => isSample(JSON.parse(readFileSync(join(repoRoot, path), "utf8"))));
+    // A sample is spotted by the example.com and example- values the starter writes in it, not by the markers inspect.mjs
+    // tests, so changing a marker without updating inspect.mjs fails here. A team that replaced the samples has none.
+    const sampleReview = (review) => String(review.details?.recordingUrl ?? review.recordingUrl).startsWith("https://example.com/");
+    const sampleForecast = (forecast) => forecast.sections.some((section) => section._template === "team" && section.items.some((member) => String(member.handle).startsWith("example-")));
+    const expected = [...sampleFiles("sprint-review", sampleReview), ...sampleFiles("sprint-forecast", sampleForecast)];
+    assert.deepEqual(inspect(repoRoot).samples.files, expected);
   });
 });
 

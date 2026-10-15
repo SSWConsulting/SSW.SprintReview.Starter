@@ -44,6 +44,12 @@ export const oldShapeSprints = {
   "old-shape/sprint-forecast/sprint-9.json": "content/sprint-forecast/sprint-9.json",
 };
 
+// The sample files as the starter's origin/main (1d41995) shipped them, before the details group.
+export const mainSamples = {
+  "main-samples/sprint-review/sprint-12.json": "content/sprint-review/sprint-12.json",
+  "main-samples/sprint-forecast/sprint-13.json": "content/sprint-forecast/sprint-13.json",
+};
+
 export const input = (name) => join(fixtures, name);
 
 // Writes a changed copy of a fixture and returns its path.

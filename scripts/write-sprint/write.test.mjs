@@ -1,12 +1,11 @@
 // End-to-end tests of `write-sprint.mjs`, run against throwaway sites built from the fixtures.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { collectNotes } from "./common.mjs";
-import { cleanUp, defaultArgs, input, makeSite, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, sectionOf, snapshot, variant, write } from "./helpers.mjs";
+import { cleanUp, defaultArgs, input, makeSite, mainSamples, oldShapeSprints, previousSprints, readSite, run, scratch, sectionOf, snapshot, variant, write } from "./helpers.mjs";
 import { migrateSite } from "./migrate-site.mjs";
 
 after(cleanUp);
@@ -522,31 +521,15 @@ describe("a site in an older shape", () => {
     assert.deepEqual(snapshot(site), before);
   });
 
-  it("migrates the starter main's own samples, when main is reachable and still holds the older shape", (t) => {
-    const show = (path) => {
-      try {
-        return execFileSync("git", ["show", `origin/main:${path}`], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-      } catch {
-        return null;
-      }
-    };
-    const review = show("content/sprint-review/sprint-12.json");
-    const forecast = show("content/sprint-forecast/sprint-13.json");
-    if (!review || !forecast) return t.skip("origin/main is not available");
-    if (!("startDate" in JSON.parse(review))) return t.skip("origin/main already holds the details group");
-
-    const site = makeSite();
-    for (const [path, text] of [["content/sprint-review/sprint-12.json", review], ["content/sprint-forecast/sprint-13.json", forecast]]) {
-      mkdirSync(dirname(join(site, path)), { recursive: true });
-      writeFileSync(join(site, path), text);
-    }
-    const sprint12 = JSON.parse(review);
+  it("migrates the sample files the starter shipped before the details group", async () => {
+    const site = makeSite(mainSamples);
+    const sprint12 = readSite(site, "content/sprint-review/sprint-12.json");
     const cache = variant("cache.json", (data) => {
       data.iteration = { ...data.iteration, title: "Sprint 13", number: 13, start_date: "2026-01-05" };
     });
-    const result = run(site, ["--cache", cache]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.lines[0], "Brought 2 saved files up to the site's schema with scripts/migrate.mjs:");
+    const report = await write(site, { cache, extras: null });
+    assert.deepEqual(report.migrations.changed, ["content/sprint-review/sprint-12.json", "content/sprint-forecast/sprint-13.json"]);
+    assert.equal(report.lines[0], "Brought 2 saved files up to the site's schema with scripts/migrate.mjs:");
     const migrated = readSite(site, "content/sprint-review/sprint-12.json");
     assert.equal(migrated.details.productOwner, sprint12.productOwner);
     assert.equal(migrated.details.attendees, sprint12.attendees.join(", "));

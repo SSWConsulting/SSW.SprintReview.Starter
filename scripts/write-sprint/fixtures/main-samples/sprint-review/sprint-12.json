@@ -1,0 +1,247 @@
+{
+  "number": 12,
+  "startDate": "2026-09-22T00:00:00.000Z",
+  "endDate": "2026-09-28T00:00:00.000Z",
+  "workingDays": 5,
+  "productOwner": "Sam Lee",
+  "recordingUrl": "https://example.com/recordings/sprint-12",
+  "recordingMinutes": 42,
+  "attendees": [
+    "Sam Lee",
+    "Priya Nair",
+    "Jordan Blake",
+    "Mei Tanaka",
+    "Tom Reyes"
+  ],
+  "references": [
+    {
+      "label": "Sprint 12 retro board",
+      "url": "https://example.com/boards/sprint-12-retro"
+    }
+  ],
+  "email": {
+    "subject": "",
+    "to": "sam.lee@example.com",
+    "cc": "product-team@example.com; stakeholders@example.com"
+  },
+  "goals": [
+    {
+      "status": "suggested",
+      "text": "Customers can invite a teammate to their account (web#115)"
+    },
+    {
+      "status": "done",
+      "title": "Self-service password reset",
+      "text": "Customers can reset their own password from the sign-in page (web#101)"
+    },
+    {
+      "status": "partial",
+      "title": "Faster dashboard",
+      "text": "Large accounts load the dashboard in under three seconds",
+      "fromCall": "Mei measured 4.1 seconds on the biggest account; the rest is the report query, which moves to Sprint 13."
+    },
+    {
+      "status": "missed",
+      "text": "Move the nightly billing jobs onto the new queue (api#58), blocked on the vendor's rate limit"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "Internal Hours",
+      "body": "![](/uploads/sprint-12/internal-hours.svg)\n\nInternal hours, Sprint 12: everyone is at or near their target - [Hours report](https://example.com/reports/internal-hours)\n",
+      "_template": "figures"
+    },
+    {
+      "heading": "Sprint Backlog",
+      "items": [
+        {
+          "title": "Password reset: request and email flow",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/101",
+          "assignees": "Priya",
+          "estimate": 8,
+          "status": "done",
+          "bold": true
+        },
+        {
+          "title": "Checkout fails for expired cards",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/110",
+          "assignees": "Jordan",
+          "estimate": 3,
+          "status": "done",
+          "bonus": true,
+          "bold": true
+        },
+        {
+          "title": "Rate-limit the reset endpoint",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApi/issues/104",
+          "assignees": "Jordan",
+          "estimate": 3,
+          "status": "pendingRelease"
+        },
+        {
+          "title": "Upgrade to the latest framework major",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/88",
+          "assignees": "Alex",
+          "estimate": 5,
+          "status": "inReview"
+        },
+        {
+          "title": "Audit log export as CSV",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApi/issues/63",
+          "assignees": "Mei",
+          "estimate": 5,
+          "status": "inProgress"
+        },
+        {
+          "title": "Move nightly billing jobs to the new queue",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApi/issues/58",
+          "assignees": "Tom",
+          "estimate": 8,
+          "status": "blocked",
+          "movedTo": 13
+        },
+        {
+          "title": "🤖 Weekly dependency updates",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/120",
+          "assignees": "",
+          "estimate": 2,
+          "status": "ready"
+        },
+        {
+          "title": "🤖 Add alt text to the dashboard charts",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/122",
+          "assignees": "Mei",
+          "estimate": 2,
+          "status": "backlog"
+        },
+        {
+          "title": "Support: triage the shared inbox",
+          "id": "OPS-12",
+          "assignees": "Alex",
+          "estimate": 5,
+          "status": "needsTriage"
+        },
+        {
+          "title": "Dark mode for the settings page",
+          "url": "https://github.com/SSWConsulting/SSW.ExampleApp/issues/99",
+          "assignees": "Priya",
+          "estimate": 3,
+          "status": "wontDo"
+        }
+      ],
+      "netChange": "+6 (backlog growing: 29 created, 23 closed)",
+      "note": "Billing queue work is blocked on the vendor's rate limit (api#58). The follow-up is ExampleApp#121.",
+      "_template": "backlog"
+    },
+    {
+      "heading": "Recent Velocity",
+      "items": [
+        {
+          "sprint": 12,
+          "committed": 24,
+          "delivered": 14,
+          "workingDays": 5,
+          "isCurrent": true
+        },
+        {
+          "sprint": 11,
+          "committed": 26,
+          "delivered": 24,
+          "workingDays": 5
+        },
+        {
+          "sprint": 10,
+          "committed": 22,
+          "delivered": 25,
+          "workingDays": 5
+        },
+        {
+          "sprint": 9,
+          "committed": 20,
+          "delivered": 19,
+          "workingDays": 4,
+          "workingNote": "Easter"
+        },
+        {
+          "sprint": 8,
+          "committed": 28,
+          "delivered": 25,
+          "workingDays": 5
+        }
+      ],
+      "_template": "velocity"
+    },
+    {
+      "heading": "R&D",
+      "entries": [
+        "Mei: spike on edge caching for the marketing site (web#119)",
+        "Tom: trialled a feature-flag service, see the [write-up](https://example.com/notes/feature-flags)"
+      ],
+      "_template": "list"
+    },
+    {
+      "heading": "AI Tool Usage",
+      "items": [
+        {
+          "member": "Priya",
+          "tools": "Claude Code, Copilot",
+          "planUsed": 82
+        },
+        {
+          "member": "Jordan",
+          "tools": "Claude Code",
+          "planUsed": 61
+        },
+        {
+          "member": "Mei",
+          "tools": "Copilot, ChatGPT",
+          "planUsed": 34
+        },
+        {
+          "member": "Tom",
+          "tools": "Claude Code, Cursor",
+          "planUsed": 90
+        }
+      ],
+      "caption": "Claude Code is the team's main tool; Mei has used only a third of her plan",
+      "_template": "aiTools"
+    },
+    {
+      "heading": "AI Stats",
+      "body": "### Claude Stats\n\n![](/uploads/sprint-12/claude-stats.svg)\n\nClaude Code usage, Sprint 12\n\n### Copilot Stats\n\n![](/uploads/sprint-12/copilot-stats.svg)\n\nCopilot usage, Sprint 12\n",
+      "_template": "figures"
+    },
+    {
+      "heading": "Overall Project Snapshot",
+      "items": [
+        {
+          "value": "74",
+          "label": "Open Items"
+        },
+        {
+          "value": "25",
+          "label": "Committed (S13)"
+        },
+        {
+          "value": "23.3",
+          "label": "Avg Velocity"
+        },
+        {
+          "value": "31",
+          "label": "Backlog Ready"
+        }
+      ],
+      "_template": "cards"
+    },
+    {
+      "heading": "Heads up",
+      "body": "**Vendor sandbox:** it is down for maintenance on Friday. The [status page](https://example.com/status) has the times.\n",
+      "_template": "text"
+    }
+  ],
+  "retro": {
+    "wentWell": "* Priya: **password reset** shipped early enough to get real feedback\n* Jordan: pairing on the checkout bug got it fixed in a day\n* Mei: the dashboard spike gave us a number to aim at\n",
+    "didntGoWell": "* Tom: the billing queue was blocked for four days waiting on the vendor\n* Alex: the framework upgrade PR sat in review for a week\n",
+    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n"
+  }
+}
