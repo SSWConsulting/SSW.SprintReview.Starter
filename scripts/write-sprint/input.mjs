@@ -3,7 +3,9 @@
 import { existsSync } from "node:fs";
 import { fail, isObject, readJson } from "./common.mjs";
 
-// The input formats this writer reads. A change to what a field means, or a field becoming required, is a new format.
+// NOTE: [16 Oct 2026] EK - The input formats this writer reads. A change to what a field means, or a field becoming
+// required, is a new format. prepare-sprint-review adds its own format (INPUT_FORMAT in its scripts/tina-site.mjs) to the
+// files it hands over, so dropping a format here stops that skill until it is updated.
 export const INPUT_FORMATS = [1];
 
 function readInput(path, what) {
