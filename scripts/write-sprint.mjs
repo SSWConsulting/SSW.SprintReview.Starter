@@ -42,10 +42,10 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       in Settings. An SVG with no pixel width and height gets them from its viewBox, and one with neither is
       refused. The width defaults to the current logoWidth, else 80.
   write-sprint.mjs statuses [--board <file or ->] [--json]
-      List the site's nine statuses in order, each with the words it has on the page. With --board, read a JSON
-      object ("format": ${Math.max(...INPUT_FORMATS)}, "board": the board's status names, and an optional "statusMap" of board status to site
-      status) and report which site status each board status gets, and whether the statusMap or the writer's own
-      words place it. A board status with none needs an answer in extras.statusMap.
+      List the site's nine statuses in order, each with its label and what the writer does with it. With --board,
+      read a JSON object ("format": ${Math.max(...INPUT_FORMATS)}, "board": the board's status names, and an optional "statusMap" of board
+      status to site status) and report which site status each board status gets, and whether the statusMap or
+      the writer's own words place it. A board status with none needs an answer in extras.statusMap.
 
 docs/write-sprint.md lists every field the cache, the extras file, the Settings patch and the board file carry.
 Site statuses: ${STATUSES.join(", ")}.`;
