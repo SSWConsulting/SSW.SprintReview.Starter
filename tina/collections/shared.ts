@@ -377,52 +377,76 @@ export const sectionsField = ({ kind }: { kind: "review" | "forecast" }): TinaFi
   templates: [backlogTemplate({ kind }), ...sharedTemplates, ...customSectionTemplates].map(withCommonFields),
 });
 
-// Fields every sprint document carries, in the order the editor shows them.
-export const sprintFields: TinaField[] = [
-  { type: "number", name: "number", label: "Sprint number", required: true },
-  { type: "datetime", name: "startDate", label: "Sprint start" },
-  {
-    type: "datetime",
-    name: "endDate",
-    label: "Sprint end",
-    description: "The last day of the Sprint, so a Sprint of 15 to 21 September ends on the 21st",
-  },
-  { type: "number", name: "workingDays", label: "Working days", description: "Shown in Sprint Details beside the calendar days" },
-  { type: "string", name: "publicHolidays", label: "Public holidays", list: true, description: "For example: Mon 5 Oct (Labour Day)" },
-  {
-    type: "string",
-    name: "durationLabel",
-    label: "Duration note (used when working days are blank)",
-    description: "For example: 1 week",
-  },
-  { type: "string", name: "productOwner", label: "Product Owner" },
-  { type: "string", name: "recordingUrl", label: "Meeting recording" },
-  { type: "number", name: "recordingMinutes", label: "Recording length (minutes)" },
-  { type: "string", name: "attendees", label: "Attendees", list: true },
-  { ...fromCall("A yellow FROM CALL note under Sprint Details"), name: "detailsFromCall", label: "Sprint Details: from the call" },
-  {
+export const numberField: TinaField = { type: "number", name: "number", label: "Sprint number", required: true };
+
+/**
+ * Everything Sprint Details draws, in one group. The document form stays short, and a click on a Details row
+ * opens the group with that field focused.
+ */
+export const detailsField = ({ kind }: { kind: "review" | "forecast" }): TinaField => {
+  const forecast = kind === "forecast";
+  return {
     type: "object",
-    name: "references",
-    label: "More references",
-    description: "Added to the References list after the SSW rule and the Project Portal",
-    list: true,
+    name: "details",
+    label: "Sprint Details",
     fields: [
-      { type: "string", name: "label", label: "Label" },
-      { type: "string", name: "url", label: "Link" },
+      { type: "datetime", name: "startDate", label: "Sprint start" },
+      {
+        type: "datetime",
+        name: "endDate",
+        label: "Sprint end",
+        description: "The last day of the Sprint, so a Sprint of 15 to 21 September ends on the 21st",
+      },
+      { type: "number", name: "workingDays", label: "Working days", description: "Shown in Sprint Details beside the calendar days" },
+      { type: "string", name: "publicHolidays", label: "Public holidays", list: true, description: "For example: Mon 5 Oct (Labour Day)" },
+      {
+        type: "string",
+        name: "durationLabel",
+        label: "Duration note (used when working days are blank)",
+        description: "For example: 1 week",
+      },
+      ...(forecast
+        ? ([
+            { type: "string", name: "capacity", label: "Capacity", description: "For example: ~28 pts (4 working days x 7 pts/day avg, minus 10% buffer)" },
+          ] as TinaField[])
+        : []),
+      { type: "string", name: "productOwner", label: "Product Owner" },
+      ...(forecast
+        ? ([
+            { type: "datetime", name: "reviewDate", label: "Sprint Review date", description: "Left blank, the Sprint end date is shown" },
+          ] as TinaField[])
+        : []),
+      richText(["bold", "italic", "link"], { name: "attendees", label: "Attendees", description: "Names separated by commas, drawn as one line" }),
+      { type: "string", name: "recordingUrl", label: "Meeting recording" },
+      { type: "number", name: "recordingMinutes", label: "Recording length (minutes)" },
+      fromCall("A yellow FROM CALL note under Sprint Details"),
     ],
-    ui: { itemProps: (item) => ({ label: item?.label }) },
-  },
-  {
-    type: "object",
-    name: "email",
-    label: "Email header",
-    fields: [
-      { type: "string", name: "subject", label: "Subject", description: "Left blank, it is built from the team name and Sprint number" },
-      { type: "string", name: "to", label: "To" },
-      { type: "string", name: "cc", label: "Cc", description: "Separate addresses with semicolons" },
-    ],
-  },
-];
+  };
+};
+
+export const referencesField: TinaField = {
+  type: "object",
+  name: "references",
+  label: "More references",
+  description: "Added to the References list after the SSW rule and the Project Portal",
+  list: true,
+  fields: [
+    { type: "string", name: "label", label: "Label" },
+    { type: "string", name: "url", label: "Link" },
+  ],
+  ui: { itemProps: (item) => ({ label: item?.label }) },
+};
+
+export const emailField: TinaField = {
+  type: "object",
+  name: "email",
+  label: "Email header",
+  fields: [
+    { type: "string", name: "subject", label: "Subject", description: "Left blank, it is built from the team name and Sprint number" },
+    { type: "string", name: "to", label: "To" },
+    { type: "string", name: "cc", label: "Cc", description: "Separate addresses with semicolons" },
+  ],
+};
 
 // New documents are named sprint-<number>, which the review and forecast pages use to find each other.
 export const sprintFilename = {

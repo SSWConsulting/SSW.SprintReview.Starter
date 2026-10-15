@@ -1,26 +1,22 @@
 {
   "number": 13,
-  "startDate": "2026-09-29T00:00:00.000Z",
-  "endDate": "2026-10-05T00:00:00.000Z",
-  "workingDays": 4,
-  "publicHolidays": [
-    "Mon 5 Oct (Labour Day)"
-  ],
-  "productOwner": "Sam Lee",
-  "attendees": [
-    "Sam Lee",
-    "Priya Nair",
-    "Jordan Blake",
-    "Mei Tanaka",
-    "Tom Reyes"
-  ],
+  "details": {
+    "startDate": "2026-09-29T00:00:00.000Z",
+    "endDate": "2026-10-05T00:00:00.000Z",
+    "workingDays": 4,
+    "publicHolidays": [
+      "Mon 5 Oct (Labour Day)"
+    ],
+    "capacity": "~25 pts (4 working days x 7 pts/day avg, minus 10% buffer)",
+    "productOwner": "Sam Lee",
+    "reviewDate": "2026-10-06T00:00:00.000Z",
+    "attendees": "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka, Tom Reyes"
+  },
   "email": {
     "subject": "",
     "to": "sam.lee@example.com",
     "cc": "product-team@example.com; stakeholders@example.com"
   },
-  "capacity": "~25 pts (4 working days x 7 pts/day avg, minus 10% buffer)",
-  "reviewDate": "2026-10-06T00:00:00.000Z",
   "goals": [
     {
       "status": "suggested",

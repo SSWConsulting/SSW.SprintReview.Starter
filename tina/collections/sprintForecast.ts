@@ -1,6 +1,6 @@
 import type { Collection } from "tinacms";
 import { fromCall } from "./fields";
-import { GOAL_STATUSES, sectionsField, sprintFields, sprintFilename } from "./shared";
+import { GOAL_STATUSES, detailsField, emailField, numberField, referencesField, sectionsField, sprintFilename } from "./shared";
 
 const sprintForecast: Collection = {
   label: "Sprint Forecasts",
@@ -8,7 +8,7 @@ const sprintForecast: Collection = {
   path: "content/sprint-forecast",
   format: "json",
   defaultItem: () => ({
-    workingDays: 5,
+    details: { workingDays: 5 },
     sections: [
       { _template: "team", heading: "The Team" },
       { _template: "backlog", heading: "Sprint Backlog" },
@@ -16,9 +16,8 @@ const sprintForecast: Collection = {
     ],
   }),
   fields: [
-    ...sprintFields,
-    { type: "string", name: "capacity", label: "Capacity", description: "For example: ~28 pts (4 working days x 7 pts/day avg, minus 10% buffer)" },
-    { type: "datetime", name: "reviewDate", label: "Sprint Review date", description: "Left blank, the Sprint end date is shown" },
+    numberField,
+    detailsField({ kind: "forecast" }),
     {
       type: "object",
       name: "goals",
@@ -32,6 +31,9 @@ const sprintForecast: Collection = {
       ],
       ui: { itemProps: (item) => ({ label: item?.title || item?.text }) },
     },
+    sectionsField({ kind: "forecast" }),
+    referencesField,
+    emailField,
     {
       type: "string",
       name: "scopeNote",
@@ -39,7 +41,6 @@ const sprintForecast: Collection = {
       description: "The quoted line under the greeting. Left blank, SSW's standard wording is used",
       ui: { component: "textarea" },
     },
-    sectionsField({ kind: "forecast" }),
   ],
   ui: {
     filename: sprintFilename,

@@ -1,6 +1,6 @@
 import type { Collection } from "tinacms";
 import { fromCall, richText } from "./fields";
-import { GOAL_STATUSES, sectionsField, sprintFields, sprintFilename } from "./shared";
+import { GOAL_STATUSES, detailsField, emailField, numberField, referencesField, sectionsField, sprintFilename } from "./shared";
 
 const retroField = (name: string, label: string) => richText(["bold", "italic", "link", "ul", "ol"], { name, label });
 
@@ -10,7 +10,7 @@ const sprintReview: Collection = {
   path: "content/sprint-review",
   format: "json",
   defaultItem: () => ({
-    workingDays: 5,
+    details: { workingDays: 5 },
     sections: [
       { _template: "figures", heading: "Internal Hours", placeholder: "Paste screenshot of Internal Hours in the editor" },
       { _template: "backlog", heading: "Sprint Backlog" },
@@ -26,7 +26,8 @@ const sprintReview: Collection = {
     ],
   }),
   fields: [
-    ...sprintFields,
+    numberField,
+    detailsField({ kind: "review" }),
     {
       type: "object",
       name: "goals",
@@ -52,6 +53,8 @@ const sprintReview: Collection = {
         fromCall("A yellow FROM CALL note under the retrospective"),
       ],
     },
+    referencesField,
+    emailField,
   ],
   ui: {
     filename: sprintFilename,
