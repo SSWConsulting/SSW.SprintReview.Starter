@@ -148,7 +148,7 @@ that has nothing to add leaves the file out.
 | ----- | ---- | ------- |
 | `id` | string | Names the section when `title` is missing. A figure's `section` names the section by this id. |
 | `title` | string | The heading. A section whose heading is already there is not added twice. |
-| `type` | string | `image_zone` is a Figures section. `editable_table` is a Table. `table_and_image` is a Table followed by a Figures section drawn as its subsection. Anything else is a Text section. |
+| `type` | string | `image_zone` is a Figures section. `editable_table` is a Table. `table_and_image` is a Table followed by a Figures section drawn as its subsection. A missing `type` is a Text section. Any other value is a Text section too, with a note. |
 | `columns` | array of strings | The Table's column headings. Each entry is a string, or an object with `label`, `title` or `name`. None means no header row. |
 | `content_hint` | string | The placeholder of a Figures or Text section. A Table has none. |
 | `email` | `"review_retro"`, `"forecast"` or `"both"` | Which document gets it. `review_retro` when missing. |

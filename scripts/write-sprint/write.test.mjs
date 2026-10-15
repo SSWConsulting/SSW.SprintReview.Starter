@@ -168,6 +168,16 @@ describe("figures and snapshot cards named by id", () => {
     assert.match(review.sections[at + 1].body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)/);
   });
 
+  it("keeps a custom section of an unknown type as a Text section and says so, and a missing type quietly", () => {
+    const { review, result } = written((data) => {
+      data.custom_sections.push({ id: "risks", title: "Risks", type: "chart", content_hint: "Add the risks" }, { id: "wins", title: "Wins" });
+    });
+    assert.deepEqual([sectionOf(review, "Risks")._template, sectionOf(review, "Risks").placeholder], ["text", "Add the risks"]);
+    assert.equal(sectionOf(review, "Wins")._template, "text");
+    const typeNotes = notesOf(result).filter((note) => note.includes("which the writer does not know"));
+    assert.deepEqual(typeNotes, ['Custom section "Risks" has type "chart", which the writer does not know (image_zone, editable_table, table_and_image), so it is a Text section.']);
+  });
+
   it("says a custom section of another type holds no figure", () => {
     const { review, result } = written((data) => (data.figures = [{ section: "demo-schedule", ...shot() }]));
     assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, []);

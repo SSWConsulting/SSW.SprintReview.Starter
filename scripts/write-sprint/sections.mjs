@@ -188,10 +188,15 @@ function columnHeadings(custom) {
   return labels.some(Boolean) ? labels : [];
 }
 
+const CUSTOM_TYPES = ["image_zone", "editable_table", "table_and_image"];
+
 // A profile section as the blocks it becomes. A table has no placeholder, so a table_and_image keeps its hint on the picture half,
 // which is a subsection with no heading of its own.
 function customSections(custom) {
   const heading = custom.title || custom.id;
+  if (custom.type != null && custom.type !== "" && !CUSTOM_TYPES.includes(custom.type)) {
+    note(`Custom section "${heading}" has type "${custom.type}", which the writer does not know (${CUSTOM_TYPES.join(", ")}), so it is a Text section.`);
+  }
   if (custom.type === "image_zone") return [figuresSection(heading, custom.content_hint || `Add the ${heading} figure`)];
   const columns = custom.type === "editable_table" || custom.type === "table_and_image" ? columnHeadings(custom) : [];
   const table = { _template: "table", heading, ...(columns.length ? { columns } : {}), tableRows: [], caption: "" };
