@@ -8,11 +8,13 @@ import { INPUT_FORMATS } from "./write-sprint/input.mjs";
 import { WriterError, fail, wholeNumberFrom } from "./write-sprint/common.mjs";
 import { inspectSite } from "./write-sprint/inspect.mjs";
 import { STATUSES } from "./write-sprint/rows.mjs";
+import { listSettings, setSettings } from "./write-sprint/settings.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
 
 const FLAGS = {
   write: ["cache", "extras", "sprint", "dry-run"],
   inspect: ["json"],
+  settings: ["set", "dry-run", "json"],
 };
 
 const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review site. Run it from the site root.
@@ -26,7 +28,13 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       Report the Sprints on disk, which of the starter's sample files are still in place, the saved files in
       an older shape, and whether the newest review's meeting looks done.
 
-docs/write-sprint.md lists every field the cache and the extras file carry.
+  write-sprint.mjs settings [--set <file or ->] [--dry-run] [--json]
+      List every Settings field: its type, whether it is required, what it holds and its value now. With --set,
+      merge a JSON object into content/settings/settings.json ("format": ${Math.max(...INPUT_FORMATS)} and the fields to set; - reads
+      standard input). A field the writer does not know, or a value of the wrong type, stops it with nothing
+      written. null removes a field.
+
+docs/write-sprint.md lists every field the cache, the extras file and the Settings patch carry.
 Site statuses: ${STATUSES.join(", ")}.`;
 
 function parseArgs(argv) {
@@ -72,17 +80,21 @@ function wholeNumber(opts, key) {
 
 async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
-  if (!["write", "inspect"].includes(command)) {
+  if (!["write", "inspect", "settings"].includes(command)) {
     console.log(HELP);
     if (!["help", "--help", "-h"].includes(command)) process.exitCode = 1;
     return;
   }
   const root = process.cwd();
-  if (command === "inspect") {
-    const result = await inspectSite(root);
+  // The commands that report print their lines, or with --json the same data and the lines.
+  const print = (result) => {
     if (opts.json) console.log(JSON.stringify(result, null, 2));
     else result.lines.forEach((line) => console.log(line));
-    return;
+  };
+  if (command === "inspect") return print(await inspectSite(root));
+  if (command === "settings") {
+    const set = text(opts, "set");
+    return print(set === undefined ? listSettings(root) : await setSettings(root, { set: set === "-" ? set : resolve(set), dry: Boolean(opts["dry-run"]) }));
   }
   const cache = text(opts, "cache") ?? fail("--cache is required.");
   const extras = text(opts, "extras");

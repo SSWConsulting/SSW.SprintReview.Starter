@@ -1,5 +1,7 @@
 import type { Collection } from "tinacms";
 
+// NOTE: [16 Oct 2026] EK - The writer's settings command lists these fields from SETTINGS_FIELDS in scripts/write-sprint/settings.mjs.
+// A new, renamed or retyped field updates that list, docs/write-sprint.md and settings.test.mjs in the same PR.
 const settings: Collection = {
   label: "Settings",
   name: "settings",

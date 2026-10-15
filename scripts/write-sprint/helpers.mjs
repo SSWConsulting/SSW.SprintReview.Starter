@@ -52,6 +52,13 @@ export const mainSamples = {
 
 export const input = (name) => join(fixtures, name);
 
+// Writes a JSON file of its own and returns its path.
+export function jsonFile(data, name = "input.json") {
+  const path = join(scratch(), name);
+  writeFileSync(path, JSON.stringify(data, null, 2));
+  return path;
+}
+
 // Writes a changed copy of a fixture and returns its path.
 export function variant(name, edit) {
   const data = JSON.parse(readFileSync(input(name), "utf8"));
@@ -68,9 +75,9 @@ export const defaultArgs = () => ["--cache", input("cache.json"), "--extras", in
 export const write = (site, { cache = input("cache.json"), extras = input("extras.json"), ...options } = {}) =>
   writeSprint({ root: site, cache, extras, ...options });
 
-// The command line run in a child process, for what only it does: parse flags, print, and set the exit code.
-export function run(site, args) {
-  const result = spawnSync(process.execPath, [script, ...args], { cwd: site, encoding: "utf8" });
+// The command line run in a child process, for what only it does: parse flags, print, read standard input and set the exit code.
+export function run(site, args, { stdin } = {}) {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: site, encoding: "utf8", input: stdin });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, lines: result.stdout.split("\n").filter(Boolean) };
 }
 
