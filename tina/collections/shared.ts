@@ -88,7 +88,7 @@ const sharedTemplates: Template[] = [
         type: "object",
         name: "items",
         label: "Figures (old)",
-        description: "Shown only while Figures above is blank. Run node scripts/migrate-rich-text.mjs to move these into it",
+        description: "Shown only while Figures above is blank. Run npm run migrate to move these into it",
         list: true,
         fields: figureFields,
         ui: { itemProps: (item) => ({ label: item?.title || plainText(item?.caption) || item?.placeholder }) },
@@ -334,7 +334,7 @@ const sharedTemplates: Template[] = [
     ],
   },
   {
-    name: "callout",
+    name: "callNotes",
     label: "Call notes",
     ui: { itemProps: (item) => ({ label: item?.heading || plainText(item?.body) }) },
     fields: [
@@ -354,14 +354,18 @@ const sharedTemplates: Template[] = [
 ];
 
 // Every section, custom ones included, gets a heading, the subsection switch and a FROM CALL note, so
-// the page can treat them all alike. A custom template must not define fromCall itself.
+// the page can treat them all alike. A custom template must not define fromCall itself. Call notes
+// is that box already, so it gets no second one.
 const withCommonFields = (template: Template): Template => ({
   ...template,
   ui: { itemProps: sectionLabel, ...template.ui },
-  fields: [heading, subsection, ...template.fields, fromCall()],
+  fields: [heading, subsection, ...template.fields, ...(template.name === "callNotes" ? [] : [fromCall()])],
 });
 
-/** The sections a team adds, removes and reorders between the Sprint Details and the Retrospective. */
+/**
+ * The sections a team adds, removes and reorders. They sit between Sprint Details and the Retrospective,
+ * except a Call notes block ticked "Show above Sprint Goals" and the subsections after it, which sit above the goals.
+ */
 export const sectionsField = ({ kind }: { kind: "review" | "forecast" }): TinaField => ({
   type: "object",
   name: "sections",

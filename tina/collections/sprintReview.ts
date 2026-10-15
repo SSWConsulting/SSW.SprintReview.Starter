@@ -36,7 +36,7 @@ const sprintReview: Collection = {
         { type: "string", name: "status", label: "Outcome", options: GOAL_STATUSES },
         { type: "string", name: "title", label: "Title", description: "Shown in bold before the goal" },
         { type: "string", name: "text", label: "Goal", ui: { component: "textarea" } },
-        { type: "string", name: "fromCall", label: "From the call", description: "A yellow FROM CALL note under the goal", ui: { component: "textarea" } },
+        fromCall("A yellow FROM CALL note under the goal"),
       ],
       ui: { itemProps: (item) => ({ label: item?.title || item?.text }) },
     },

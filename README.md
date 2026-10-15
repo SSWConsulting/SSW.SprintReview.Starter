@@ -72,7 +72,7 @@ and Overall Project Snapshot. A new forecast starts with The Team, Sprint Backlo
 Tick **Part of the section above** to show a section with a smaller heading, as part of the one before
 it. Give a figure, list or text a **Placeholder** to say what belongs there until someone fills it in.
 
-Every section, and Sprint Details and the retro, has a **From the call** box. What you type there is drawn
+Every section except Call notes (which is that box already), and Sprint Details and the retro, has a **From the call** box. What you type there is drawn
 as a yellow FROM CALL note under the content. A section holding only that note still counts as filled, so
 its heading stays in the email.
 
@@ -89,8 +89,9 @@ Backlog Changes from Sprint 14 Planning. Its body takes bold, italic, links, bul
 one heading level, which is drawn as a bold line inside the box (New PBIs, Closed on the call). **Box label**
 changes the small label in the corner, which reads FROM CALL when it is blank. A blank **Heading** draws no
 heading. Tick **Show above Sprint Goals** to draw the block between the masthead and the goals instead of
-in its place in the list (after the greeting on a forecast). Several blocks keep their list order. A block
-with no body is left out of the email.
+in its place in the list (after the greeting on a forecast). Several blocks keep their list order, and a
+section ticked **Part of the section above** after one is drawn under it. A block with no body is left out
+of the email.
 
 Write an issue as `web#42` in a goal, list or text section and it links to
 `github.com/<GitHub owner>/web/issues/42`. Write `acme/web#42` to name the owner. `[label](https://...)`

@@ -17,11 +17,12 @@ export const backlogPoints = (items: Maybe<Estimated>[], status?: string) =>
 const named = (section: Maybe<SectionBlock>, heading: string) => section?.heading?.trim().toLowerCase() === heading.toLowerCase();
 
 /**
- * Whether the document carries its own section under this heading, which then stands in for the fixed block
- * of that name. A blank one does not, so the fixed block shows and the blank one is left off the page.
+ * The document's own section under this heading, which then stands in for the fixed block of that name.
+ * A blank one does not, so the fixed block shows and the blank one is left off the page. Pass a test of
+ * the body alone: a section holding only a FROM CALL note must not replace the block.
  */
-export const hasSection = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, isEmpty: (section: SectionBlock) => boolean) =>
-  (sections ?? []).some((section) => !!section && named(section, heading) && !isEmpty(section));
+export const ownSection = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, isBlank: (section: SectionBlock) => boolean) =>
+  (sections ?? []).find((section): section is SectionBlock => !!section && named(section, heading) && !isBlank(section));
 
 // The blocks the page supplies itself, each of which a document's own section of the same name replaces.
 const FIXED_HEADINGS = ["Sprint Details", "References"];

@@ -7,10 +7,11 @@ import { References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals, Intro } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { Sections, TopCallouts, isEmpty } from "../../../components/sprint/sections";
+import { field } from "../../../components/sprint/section-kit";
+import { Sections, TopCallouts, isBodyEmpty, isEmpty, splitGroups } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
-import { backlogOf, backlogPoints, hasSection, withoutBlank } from "../../../lib/sections";
+import { backlogOf, backlogPoints, ownSection, withoutBlank } from "../../../lib/sections";
 
 interface ClientPageProps {
   query: string;
@@ -30,9 +31,12 @@ export default function SprintForecastPage(props: ClientPageProps) {
   const { settings } = props;
   const forecast = data.sprintForecast;
   const committedPoints = backlogPoints(backlogOf(forecast.sections)?.items ?? []);
-  // An older document may carry its own Sprint Details or References section; that one wins once it has content.
-  const ownDetails = hasSection(forecast.sections, "Sprint Details", isEmpty);
-  const ownReferences = hasSection(forecast.sections, "References", isEmpty);
+  // An older document may carry its own Sprint Details or References section; that one wins once its body has content.
+  // The fixed Details note then draws under the own section.
+  const ownDetails = ownSection(forecast.sections, "Sprint Details", isBodyEmpty);
+  const ownReferences = ownSection(forecast.sections, "References", isBodyEmpty);
+  const { top, rest } = splitGroups(withoutBlank(forecast.sections, isEmpty));
+  const fixedNote = { section: ownDetails, text: forecast.detailsFromCall, tinaField: field(forecast, "detailsFromCall") };
 
   return (
     <div className="review">
@@ -46,10 +50,10 @@ export default function SprintForecastPage(props: ClientPageProps) {
         <Sheet after={<Signature signature={settings.signature} />}>
           <Masthead doc={forecast} settings={settings} title={`${settings.teamName} - Sprint ${forecast.number} Forecast`} />
           <Intro doc={forecast} />
-          <TopCallouts sections={forecast.sections} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
+          <TopCallouts groups={top} fixedNote={fixedNote} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
           <Goals doc={forecast} kind="forecast" githubOwner={settings.githubOwner} />
           {ownDetails ? null : <Details doc={forecast} kind="forecast" settings={settings} committedPoints={committedPoints} />}
-          <Sections sections={withoutBlank(forecast.sections, isEmpty)} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
+          <Sections groups={rest} fixedNote={fixedNote} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
           {ownReferences ? null : <References doc={forecast} kind="forecast" settings={settings} />}
           <Footer team={settings.teamName} name="Forecast" number={forecast.number} />
         </Sheet>

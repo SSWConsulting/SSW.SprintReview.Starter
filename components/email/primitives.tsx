@@ -325,7 +325,7 @@ export function Grid({
   children,
   tinaField,
   top = 0,
-}: Tina & { head?: { label: string; num?: boolean; bold?: boolean }[]; children: ReactNode; top?: number }) {
+}: Tina & { head?: { label: string; num?: boolean; bold?: boolean; tinaField?: string }[]; children: ReactNode; top?: number }) {
   const tableRef = useRef<HTMLTableElement>(null);
   const widths = useColumnWidths(tableRef);
   return (
@@ -337,6 +337,7 @@ export function Grid({
               {head.map((cell, index) => (
                 <th
                   key={index}
+                  data-tina-field={cell.tinaField}
                   style={text(14, colour.ink, {
                     fontWeight: cell.bold ? 700 : 600,
                     backgroundColor: colour.chip,

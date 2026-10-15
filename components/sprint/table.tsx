@@ -35,7 +35,7 @@ export const TableSection: SectionRenderer = ({ section, githubOwner }) => {
   if (!rows.length) return <Pending tinaField={field(section, "tableRows")}>Add the rows</Pending>;
   return (
     <>
-      <Grid head={head.length ? head.map((label) => ({ label })) : undefined}>
+      <Grid head={head.length ? head.map((label, index) => ({ label, tinaField: field(section, "columns", index) })) : undefined}>
         {rows.map((row, index) => {
           const cells = row.cells ?? [];
           return (

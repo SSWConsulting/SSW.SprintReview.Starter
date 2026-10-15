@@ -86,8 +86,9 @@ built so the page and the email cannot drift apart:
   item can be added. On a populated list it makes a click select the whole list, and for a list of
   objects Tina opens an empty input you cannot type in. A rich-text field (a retro column, a caption) is
   one field, so it takes one hook, on its wrapper; the Figures body draws separate blocks, so each carries
-  the body's hook. Fixed text has no hook: the details labels, the
-  rule links, the footer and the headings of the fixed parts.
+  the body's hook. A `Grid` header cell takes an optional `tinaField`, which a Table uses to open its
+  column heading. Fixed text has no hook: the details labels, the rule links, the footer and the headings
+  of the fixed parts.
 - A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
   hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
   a details row): `data-copy="skip"` is a prompt or dashed box, and `data-copy="empty"` with
@@ -135,8 +136,11 @@ built so the page and the email cannot drift apart:
   A retro column still saved as a list reads as empty and says so on the page. Tina gives `children` as one
   object, not an array, when a list item holds a single raw HTML element, so read it through `kids()`.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
-  it has content. A blank one is left off the page and the fixed block shows, so the SSW rule and Project
-  Portal links stay in the email.
+  its body has content (`ownSection` with `isBodyEmpty`). A blank one is left off the page and the fixed
+  block shows, so the SSW rule and Project Portal links stay in the email. A section holding only a FROM
+  CALL note does not count: the fixed block shows and that section still draws in the list. When an own
+  Sprint Details section does replace the block, `detailsFromCall` draws under it (`fixedNote` on
+  `Sections`), after the section's own FROM CALL note.
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
@@ -144,26 +148,34 @@ built so the page and the email cannot drift apart:
   16px padding, 6px radius) with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
 - The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
 - A FROM CALL note is a `Callout`. Its small-caps label reads FROM CALL unless `label` says otherwise, written in
-  capitals and joined by `gap()`, never `text-transform`. Every section can carry one: `fromCall` is one string field
-  that `withCommonFields` adds to every template, so no template, custom ones included, defines its own, and a
-  renderer never draws one. `SectionGroups` in `components/sprint/sections.tsx` draws it once, 12px under the
-  content, with `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `detailsFromCall`
-  (Sprint Details) and `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an
-  empty body and no note, so a section holding only a note keeps its heading and the page-only prompt above it
-  is not copied.
+  capitals and joined by `gap()`, never `text-transform`. Every section can carry one, except Call notes, which is
+  that box already: `fromCall` is one string field (`fromCall()` in `tina/collections/fields.ts`, which a goal uses
+  too) that `withCommonFields` adds to every other template, so no template, custom ones included, defines its own,
+  and a renderer never draws one. Every note is drawn by `FromCall` (`components/sprint/from-call.tsx`), which draws
+  nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all use it.
+  `SectionGroups` in `components/sprint/sections.tsx` draws a section's note once, 12px under the content, with
+  `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `detailsFromCall` (Sprint Details) and
+  `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an empty body and no note
+  (`isBodyEmpty` tests the body alone), so a section holding only a note keeps its heading and the page-only prompt
+  above it is not copied.
 - A Table section is `columns` (header labels) and `tableRows`, each row a list of string `cells`. It never uses
   `items`, whose shapes already differ between templates. `components/sprint/table.tsx` draws it through `Grid`,
-  so the header, the hairlines and the widths follow the backlog's rules. A header row sets the column count and
+  so the header, the hairlines and the widths follow the backlog's rules. Each heading carries
+  `tinaField(section, "columns", index)`, so a click opens that heading. A header row sets the column count and
   drops the cells past it; with none, the widest row sets the count. A short row gets empty cells, and a row
   with no text is skipped. Each cell carries `tinaField(row, "cells", index)` and its words go through `linkify`
   (`web#42` and `[text](https://...)`). A padding cell hooks the row's `cells` list, so a click opens it to add
   the missing one. A table is empty when no drawn cell has text. Its caption is the `Table:` caption of AI Tool
   Usage, with the same page-only prompt while blank.
-- A Call notes section is one rich-text `body` in a full-width `Callout` (`components/sprint/call-notes.tsx`),
-  with the box label in `label` and a hook on the label cell and the body wrapper each. The editor offers one
-  heading level, which draws as a bold paragraph because `toBlocks()` keeps a heading outside the Figures shape
-  that way. With `top` ticked, `TopCallouts` draws the block between the masthead and the goals (after the
-  greeting on a forecast) in list order, and `Sections` skips it. Empty means a blank body.
+- A Call notes section (template `callNotes`) is one rich-text `body` in a full-width `Callout`
+  (`components/sprint/call-notes.tsx`), with the box label in `label` and a hook on the label cell and the body
+  wrapper each. It has no `fromCall` field. The editor offers one heading level, which draws as a bold paragraph
+  because `toBlocks()` keeps a heading outside the Figures shape that way. The page cuts the sections into groups
+  once (`splitGroups`), a main with the subsections ticked after it. With `top` ticked, the group led by the block
+  draws between the masthead and the goals (after the greeting on a forecast) through `TopCallouts`, in list
+  order, and `Sections` draws the rest. A section ticked "Part of the section above" after a top block draws
+  under it, above the goals. A top block always draws as a main, even with its own "Part of the section above"
+  ticked. Empty means a blank body.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.

@@ -1,12 +1,12 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Block, Callout, H2, H3, List, Pending, Section } from "../email/primitives";
+import { A, Block, H2, H3, List, Pending, Section } from "../email/primitives";
 import { RichText } from "../email/rich-text";
 import type { Settings } from "../../lib/settings";
-import { linkify } from "../../lib/refs";
 import { isRichTextEmpty, isUnreadable, type RichTextValue } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, RULE_FORECAST, RULE_REVIEW } from "../../lib/ssw";
+import { FromCall } from "./from-call";
 import type { SprintDoc } from "./sprint-frame";
 import { spaced, type Maybe, type SprintKind } from "./section-kit";
 
@@ -23,7 +23,7 @@ const RETRO = [
   { key: "improvements", title: "💡 Improvements for Next Sprint" },
 ] as const;
 
-const OLD_SHAPE = "This column is saved as a list, which Tina cannot read as text. Run node scripts/migrate-rich-text.mjs.";
+const OLD_SHAPE = "This column is saved as a list, which Tina cannot read as text. Run npm run migrate.";
 
 /** The three retro columns. An empty column, or the whole part, is left out of the email. */
 export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro> }; githubOwner?: string | null }) {
@@ -31,9 +31,9 @@ export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro>
   const empty = RETRO.map((column) => isRichTextEmpty(retro?.[column.key]));
   const allEmpty = empty.every(Boolean);
   const gaps = spaced(empty);
-  const call = retro?.fromCall?.trim() ? retro.fromCall : null;
+  const hasNote = !!retro?.fromCall?.trim();
   return (
-    <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty && !call} label="Sprint Retrospective">
+    <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty && !hasNote} label="Sprint Retrospective">
       <H2>Sprint Retrospective</H2>
       {RETRO.map((column, index) => {
         const field = retro ? tinaField(retro as any, column.key) : undefined;
@@ -60,11 +60,7 @@ export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro>
         );
       })}
       {/* The last column ends 14px down already; 2 more make the 16px between parts. */}
-      {call ? (
-        <Callout top={allEmpty ? 0 : 2} tinaField={tinaField(retro as any, "fromCall")}>
-          {linkify(call, githubOwner)}
-        </Callout>
-      ) : null}
+      <FromCall text={retro?.fromCall} tinaField={retro ? tinaField(retro as any, "fromCall") : undefined} top={allEmpty ? 0 : 2} githubOwner={githubOwner} />
     </Section>
   );
 }

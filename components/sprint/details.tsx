@@ -1,11 +1,11 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Callout, DetailsTable, type DetailRow, H2, Section } from "../email/primitives";
+import { A, DetailsTable, type DetailRow, H2, Section } from "../email/primitives";
 import { calendarDays, formatDate, formatRange } from "../../lib/dates";
-import { linkify } from "../../lib/refs";
 import { DEFAULT_PORTAL_HEADING, DEFAULT_RECORDING_HEADING } from "../../lib/ssw";
 import type { Settings } from "../../lib/settings";
+import { FromCall } from "./from-call";
 import type { SprintDoc } from "./sprint-frame";
 import { field, plural, present, type Maybe, type SprintKind } from "./section-kit";
 
@@ -145,11 +145,7 @@ export function Details({
     <Section>
       <H2>Sprint Details</H2>
       <DetailsTable rows={rows} />
-      {doc.detailsFromCall?.trim() ? (
-        <Callout top={12} tinaField={field(doc, "detailsFromCall")}>
-          {linkify(doc.detailsFromCall, settings.githubOwner)}
-        </Callout>
-      ) : null}
+      <FromCall text={doc.detailsFromCall} tinaField={field(doc, "detailsFromCall")} top={12} githubOwner={settings.githubOwner} />
     </Section>
   );
 }

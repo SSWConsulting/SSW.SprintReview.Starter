@@ -1,10 +1,11 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Block, Callout, GoalBadge, H2, Pending, Section } from "../email/primitives";
+import { A, Block, GoalBadge, H2, Pending, Section } from "../email/primitives";
 import { colour, text } from "../email/theme";
 import { linkify } from "../../lib/refs";
 import { RULE_FORECAST, SCOPE_QUOTE } from "../../lib/ssw";
+import { FromCall } from "./from-call";
 import { goalKey } from "./status";
 import { field, type Maybe, type SprintKind } from "./section-kit";
 
@@ -58,7 +59,7 @@ export function Goals({
                               </>
                             ) : null}
                             {linkify(goal.text ?? "", githubOwner)}
-                            {goal.fromCall ? <Callout tinaField={field(goal, "fromCall")}>{linkify(goal.fromCall, githubOwner)}</Callout> : null}
+                            <FromCall text={goal.fromCall} tinaField={field(goal, "fromCall")} githubOwner={githubOwner} />
                           </td>
                         </tr>
                       </tbody>

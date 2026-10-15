@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { tinaField } from "tinacms/dist/react";
-import { A, Badge, Block, Callout, Chip, Grid, H2, H3, List, Note, Pending, Section, Td } from "../email/primitives";
+import { A, Badge, Block, Chip, Grid, H2, H3, List, Note, Pending, Section, Td } from "../email/primitives";
 import { RichText } from "../email/rich-text";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
@@ -10,6 +10,7 @@ import { hasItems, templateOf } from "../../lib/sections";
 import { CallNotes, isCallNotesEmpty } from "./call-notes";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { Figures, isFiguresEmpty } from "./figures";
+import { FromCall } from "./from-call";
 import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
 import { statusBadge } from "./status";
 import { TableSection, isTableEmpty } from "./table";
@@ -369,7 +370,7 @@ const RENDERERS: Record<string, SectionRenderer> = {
   list: ListSection,
   text: TextSection,
   table: TableSection,
-  callout: CallNotes,
+  callNotes: CallNotes,
   ...CUSTOM_RENDERERS,
 };
 
@@ -395,30 +396,38 @@ const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
   list: (section) => !present(section.entries).length,
   text: (section) => isRichTextEmpty(section.body),
   table: isTableEmpty,
-  callout: isCallNotesEmpty,
+  callNotes: isCallNotesEmpty,
 };
 
 const hasCall = (section: SectionBlock) => !!section.fromCall?.trim();
 
-const isBodyEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;
+/** Whether the section's own content is blank, whatever FROM CALL note it carries. */
+export const isBodyEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;
 
 /** A section whose only content is its FROM CALL note is not empty. */
 export const isEmpty = (section: SectionBlock) => isBodyEmpty(section) && !hasCall(section);
 
 // A Call notes block with "Show above Sprint Goals" ticked is drawn there, not in the sections list.
-const isTop = (section: Maybe<SectionBlock>): section is SectionBlock => !!section && templateOf(section) === "callout" && !!section.top;
+const isTop = (section: SectionBlock) => templateOf(section) === "callnotes" && !!section.top;
 
-type Group = { main: SectionBlock; subsections: SectionBlock[] };
+export type Group = { main: SectionBlock; subsections: SectionBlock[] };
 
 // A subsection joins the cell of the section above it, so their margins collapse as one section's.
+// A top Call notes block always starts a group, so it never joins the section above it.
 const grouped = (sections: Maybe<Maybe<SectionBlock>[]>) =>
   (sections ?? []).reduce<Group[]>((groups, section) => {
     if (!section || !rendererFor(section)) return groups;
     const last = groups[groups.length - 1];
-    if (section.subsection && last) last.subsections.push(section);
+    if (section.subsection && last && !isTop(section)) last.subsections.push(section);
     else groups.push({ main: section, subsections: [] });
     return groups;
   }, []);
+
+/** The sections cut into groups once: those led by a top Call notes block (with their subsections), and the rest. */
+export const splitGroups = (sections: Maybe<Maybe<SectionBlock>[]>) => {
+  const all = grouped(sections);
+  return { top: all.filter((group) => isTop(group.main)), rest: all.filter((group) => !isTop(group.main)) };
+};
 
 type Props = {
   kind: SprintKind;
@@ -426,18 +435,18 @@ type Props = {
   sprintNumber?: number | null;
 };
 
-function SectionGroups({ groups, kind, githubOwner, sprintNumber }: Props & { groups: Group[] }) {
+/** A FROM CALL note the page keeps outside the sections, drawn under the section that stands in for its fixed block. */
+export type FixedNote = { section?: SectionBlock; text?: Maybe<string>; tinaField?: string };
+
+function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: Props & { groups: Group[]; fixedNote?: FixedNote }) {
   const body = (section: SectionBlock) => {
     const Renderer = rendererFor(section)!;
     return <Renderer section={section} kind={kind} githubOwner={githubOwner} sprintNumber={sprintNumber} />;
   };
   // The FROM CALL note closes its section's content. With nothing above it, it starts flush under the heading.
-  const note = (section: SectionBlock) =>
-    hasCall(section) ? (
-      <Callout top={isBodyEmpty(section) ? 0 : 12} tinaField={field(section, "fromCall")}>
-        {linkify(section.fromCall!, githubOwner)}
-      </Callout>
-    ) : null;
+  const note = (section: SectionBlock) => (
+    <FromCall text={section.fromCall} tinaField={field(section, "fromCall")} top={isBodyEmpty(section) ? 0 : 12} githubOwner={githubOwner} />
+  );
   return (
     <>
       {groups.map(({ main, subsections }, index) => {
@@ -457,6 +466,9 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber }: Props & { gr
               <>
                 {body(main)}
                 {note(main)}
+                {fixedNote?.section === main ? (
+                  <FromCall text={fixedNote.text} tinaField={fixedNote.tinaField} top={12} githubOwner={githubOwner} />
+                ) : null}
               </>
             )}
             {subsections.map((sub, subIndex) => (
@@ -484,17 +496,7 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber }: Props & { gr
 }
 
 /** The team's own sections, in the order the editor lists them. */
-export function Sections({
-  sections,
-  ...rest
-}: Props & {
-  sections?: Maybe<Maybe<SectionBlock>[]>;
-}) {
-  return <SectionGroups groups={grouped((sections ?? []).filter((section) => !isTop(section)))} {...rest} />;
-}
+export const Sections = SectionGroups;
 
 /** The Call notes blocks ticked "Show above Sprint Goals", which sit between the masthead and the goals. */
-export function TopCallouts({ sections, ...rest }: Props & { sections?: Maybe<Maybe<SectionBlock>[]> }) {
-  const groups = (sections ?? []).filter(isTop).map((main) => ({ main, subsections: [] }));
-  return <SectionGroups groups={groups} {...rest} />;
-}
+export const TopCallouts = SectionGroups;
