@@ -39,22 +39,32 @@ export const FORECAST_IDS = {
 // Parts of the page the starter always draws, so a profile switch cannot hide them.
 export const FIXED_IDS = ["sprint_details", "sprint_retrospective", "references", "forecast_sprint_details", "forecast_references"];
 
+// The profile id a figure's `section` names in a document. A forecast also reads `ai_stats` as `forecast_ai_stats`.
+export const profileId = (id, ids) => [id, `forecast_${id}`].find((each) => Object.hasOwn(ids, each));
+export const knownSectionIds = (customs) => [...Object.keys(REVIEW_IDS), ...Object.keys(FORECAST_IDS), ...list(customs).map((custom) => custom?.id).filter(Boolean)];
+
 // What a section keeps from last Sprint besides its content: its look, and a Table's column headings and a Call notes block's label and position.
 // A FROM CALL note is never in the list, because each Sprint's call has its own.
 const SECTION_KEYS = ["_template", "heading", "subsection", "small", "placeholder", "labelHeading", "sourceLabel", "sourceUrl", "columns", "label", "top"];
 
 // Words that name the same snapshot card in every spelling the skill and the starter have used.
-const CARD_ALIASES = { "average velocity": "avg velocity", "committed next sprint": "committed" };
+export const CARD_ALIASES = { "average velocity": "avg velocity", "committed next sprint": "committed" };
 export const cardKey = (label) => {
   const key = words(String(label ?? "").replace(/\([^)]*\)/g, ""));
   return CARD_ALIASES[key] ?? key;
 };
-export const cardLabels = (sprint) => ({
-  "open items": "Open Items",
-  committed: `Committed (S${sprint + 1})`,
-  "avg velocity": "Avg Velocity",
-  "backlog ready": "Backlog Ready",
-});
+export const CARD_LABELS = {
+  "open items": () => "Open Items",
+  committed: (sprint) => `Committed (S${sprint + 1})`,
+  "avg velocity": () => "Avg Velocity",
+  "backlog ready": () => "Backlog Ready",
+};
+export const cardLabels = (sprint) => Object.fromEntries(Object.entries(CARD_LABELS).map(([key, label]) => [key, label(sprint)]));
+// NOTE: [16 Oct 2026] EK - These ids are the extras file's contract for review.snapshot (docs/write-sprint.md). A card label
+// change edits CARD_LABELS and adds the new label to CARD_ALIASES, so the caller never changes.
+export const CARD_IDS = { open_items: "open items", committed: "committed", avg_velocity: "avg velocity", backlog_ready: "backlog ready" };
+// The card key for a key of review.snapshot: a card id, else a label spelling the writer has seen.
+export const snapshotKey = (given) => (Object.hasOwn(CARD_IDS, given) ? CARD_IDS[given] : cardKey(given));
 export const cardValue = (value) => (typeof value === "number" ? String(oneDecimal(value)) : String(value));
 
 // Last Sprint's section from the older starter, made into the template the SSW starter uses.
@@ -188,6 +198,15 @@ function customSections(custom) {
   if (custom.type === "editable_table") return [table];
   if (custom.type === "table_and_image") return [table, { _template: "figures", subsection: true, body: "", placeholder: custom.content_hint || `Add the ${heading} figure` }];
   return [{ _template: "text", heading, body: "", placeholder: custom.content_hint || `Add the ${heading} section` }];
+}
+
+// The Figures section a custom section keeps its picture in: its own for an image_zone, the one under the table for a table_and_image.
+export function customFigures(sections, custom) {
+  const heading = custom.title || custom.id;
+  if (custom.type === "image_zone") return sections.find((section) => section.heading === heading && section._template === "figures");
+  const at = sections.findIndex((section) => section.heading === heading && section._template === "table");
+  const below = at === -1 ? undefined : sections[at + 1];
+  return custom.type === "table_and_image" && below?._template === "figures" ? below : undefined;
 }
 
 // Puts each custom section after the section named by its placement, else at the end of the sections.

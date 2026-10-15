@@ -108,5 +108,8 @@ export function referencesFrom(previous, extras, portalUrl) {
 export function warnAboutOldExtras(extras) {
   if (extras.review?.velocityNote) note("review.velocityNote is not used any more: the Recent Velocity table works out its own average.");
   if (extras.forecast?.details) note("forecast.details is not used any more. Send forecast.capacity, forecast.publicHolidays and forecast.reviewDate; the page draws Sprint Details itself.");
+  const unplaced = list(extras.figures).filter((figure) => figure?.image && !(typeof figure.section === "string" && figure.section.trim()));
+  if (unplaced.some((figure) => figure.heading != null)) note("figures[].heading is no longer read, so a figure with only a heading was not placed. Name its section by id in figures[].section (docs/write-sprint.md).");
+  if (unplaced.some((figure) => figure.heading == null)) note("A figure has no figures[].section, so it was not placed. Name its section by id (docs/write-sprint.md).");
   if (list(extras.references).some((ref) => typeof ref === "string")) note("references takes { label, url } objects. Text entries were left out.");
 }

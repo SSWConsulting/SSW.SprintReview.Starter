@@ -19,7 +19,6 @@ import {
   weekdaysIn,
   writeJson,
 } from "./common.mjs";
-import { cardKey } from "./sections.mjs";
 import { fill } from "./fill.mjs";
 import { holidaysFrom, goalFrom, referencesFrom, warnAboutOldExtras } from "./extras.mjs";
 import { docPaths, latestBefore, requireSite } from "./files.mjs";
@@ -27,15 +26,18 @@ import { migrateSite } from "./migrate-site.mjs";
 import { refreshRows } from "./refresh.mjs";
 import { readCache, readExtras } from "./input.mjs";
 import {
+  CARD_IDS,
   FIXED_IDS,
   FORECAST_IDS,
   REVIEW_IDS,
   applyToggles,
   carrySections,
+  cardLabels,
   defaultForecastSections,
   defaultReviewSections,
   insertCustom,
   previousTools,
+  snapshotKey,
 } from "./sections.mjs";
 import { UNFINISHED, committedMatcher, firstBacklog, isPullRequest, keyOf, makeStatusOf, plainTitle, points, rowFrom, rowNotes, sortRows } from "./rows.mjs";
 import {
@@ -175,10 +177,10 @@ function planFrom(site, input) {
         })
       ),
   };
-  const givenReady = Object.keys(extras.review?.snapshot ?? {}).some((label) => cardKey(label) === "backlog ready");
-  if (readyItems.length >= 100 && !givenReady) note("Backlog Ready shows 100, the most GitHub reads. Send review.snapshot[\"Backlog Ready\"] for the true count.");
-  const givenOpen = Object.keys(extras.review?.snapshot ?? {}).some((label) => cardKey(label) === "open items");
-  if (computed.snapshot["open items"] == null && !givenOpen) note("The cache has no open item count, so the snapshot shows no Open Items figure.");
+  const given = (id) => Object.keys(extras.review?.snapshot ?? {}).some((key) => snapshotKey(key) === CARD_IDS[id]);
+  const labels = cardLabels(sprint);
+  if (readyItems.length >= 100 && !given("backlog_ready")) note(`${labels[CARD_IDS.backlog_ready]} shows 100, the most GitHub reads. Send review.snapshot.backlog_ready for the true count.`);
+  if (computed.snapshot["open items"] == null && !given("open_items")) note(`The cache has no open item count, so the snapshot shows no ${labels[CARD_IDS.open_items]} figure.`);
 
   const reviewDetails = { workingDays: reviewWorkingDays, publicHolidays: reviewHolidays.map((h) => h.label) };
   const forecastDetails = {

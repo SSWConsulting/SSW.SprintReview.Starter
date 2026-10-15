@@ -46,19 +46,19 @@ function figureMarkdown({ title, image, caption, sourceLabel, sourceUrl }) {
 // Adds a capture to a Figures section's body. A body that already holds the figure, by its image or its title, is left as
 // it is, and so is anything people typed: a missing figure goes after the text that is there.
 const filledThisRun = new WeakSet();
-export function placeFigure(section, capture) {
-  const what = `The ${capture.heading} capture`;
+export function placeFigure(section, capture, name) {
+  const what = `The ${name} capture`;
   const image = typeof capture.image === "string" ? capture.image.trim() : "";
   if (!SAFE_IMAGE.test(compactUrl(image))) {
     note(`${what}'s image "${String(capture.image).slice(0, 40)}" is not a path on the site (/uploads/...) or a web address, so it was left out.`);
     return;
   }
   if (oldFigures(section).length) {
-    note(`"${section.heading}" still holds figures in the old list, so ${what.charAt(0).toLowerCase()}${what.slice(1)} was not placed. Add the screenshot in Tina or delete the old figure, then run again.`);
+    note(`"${name}" still holds figures in the old list, so ${what.charAt(0).toLowerCase()}${what.slice(1)} was not placed. Add the screenshot in Tina or delete the old figure, then run again.`);
     return;
   }
   if (section.body != null && typeof section.body !== "string") {
-    note(`"${section.heading}" has a body that is not a markdown string, so ${what.charAt(0).toLowerCase()}${what.slice(1)} was not placed.`);
+    note(`"${name}" has a body that is not a markdown string, so ${what.charAt(0).toLowerCase()}${what.slice(1)} was not placed.`);
     return;
   }
   const body = section.body ?? "";
@@ -67,6 +67,6 @@ export function placeFigure(section, capture) {
   if (body.includes(image) || figureTitles({ body }).some((heading) => names.some((name) => heading.toLowerCase().includes(name)))) return;
   const block = figureMarkdown({ title, image, caption: markdownFrom(capture.caption, `${what}'s caption`) ?? "", sourceLabel: capture.sourceLabel, sourceUrl: capture.sourceUrl });
   section.body = blank(body) ? `${block}\n` : `${body.trimEnd()}\n\n${block}\n`;
-  if (!blank(body) && !filledThisRun.has(section)) note(`"${section.heading}" already held text, so the ${title || "captured"} figure was added after it.`);
+  if (!blank(body) && !filledThisRun.has(section)) note(`"${name}" already held text, so the ${title || "captured"} figure was added after it.`);
   filledThisRun.add(section);
 }

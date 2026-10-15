@@ -146,7 +146,7 @@ that has nothing to add leaves the file out.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `id` | string | Names the section when `title` is missing. |
+| `id` | string | Names the section when `title` is missing. A figure's `section` names the section by this id. |
 | `title` | string | The heading. A section whose heading is already there is not added twice. |
 | `type` | string | `image_zone` is a Figures section. `editable_table` is a Table. `table_and_image` is a Table followed by a Figures section drawn as its subsection. Anything else is a Text section. |
 | `columns` | array of strings | The Table's column headings. Each entry is a string, or an object with `label`, `title` or `name`. None means no header row. |
@@ -158,7 +158,7 @@ that has nothing to add leaves the file out.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `heading` | string | The Figures section it belongs to, such as `AI Stats`. A section the document does not have is reported as not placed. |
+| `section` | string | Required. The id of the Figures section it goes in, so renaming a heading in the starter never changes the caller. A profile section id: `ai_stats` or `internal_hours` in a review, `forecast_ai_stats` in a forecast (a forecast also reads `ai_stats`, so one `ai_stats` figure with `in: "both"` fills both). Or a custom section's `id`: an `image_zone` is its own Figures section, and a `table_and_image` is the one under its table. A section the document does not have is reported as not placed, unless the profile switched it off. An id the writer does not know is reported, with the ids it does. |
 | `image` | string | Required. A path on the site (`/uploads/sprint-9/claude-stats.png`) or a web address. Anything else is left out with a note. |
 | `title` | string | The small heading above the figure. When missing, a `match` of Claude or Copilot gets `Claude Stats` or `Copilot Stats`. |
 | `match` | string | A word the figure's title carries. A figure already in the body, by image or by this word in a heading, is not added again. |
@@ -177,7 +177,7 @@ that has nothing to add leaves the file out.
 | `averageVelocity`, `pointsPerDay` | number | Override what the page works out from the past rows. |
 | `aiTools` | array of `{ member, tools, planUsed }` or `"Name - tools"` strings | `planUsed` is a percent from 0 to 100 (send 62 for 62%). Anything else is left blank with a note. |
 | `aiToolsCaption` | string or `{ "markdown": string }` | The takeaway under the AI Tool Usage table. |
-| `snapshot` | object | Values for the Overall Project Snapshot cards, keyed by label: `Open Items`, `Committed`, `Avg Velocity`, `Backlog Ready`. A label that is not a card adds one. |
+| `snapshot` | object | Values for the Overall Project Snapshot cards, keyed by card id: `open_items`, `committed`, `avg_velocity`, `backlog_ready`. A card's label can change in the starter and its id does not. Any other key is written to a card with that label, with a note. |
 | `publicHolidays` | array of `{ date, name }` or strings | `date` is `YYYY-MM-DD`. Plain text is shown as written but not counted. |
 | `workingDays` | number | Overrides `iteration.working_days`. |
 
@@ -194,7 +194,7 @@ that has nothing to add leaves the file out.
 | `addFromReady` | array of strings | Links, or unique IDs, of `ready_backlog_items` that top the forecast up. They go after the board's rows. An ID that matches no item, or more than one, is skipped with a note. |
 | `backlogNote`, `netChange` | string | As for the review. |
 
-`review.velocityNote` and `forecast.details` are no longer used, and a note says so.
+`review.velocityNote`, `forecast.details` and `figures[].heading` are no longer used, and a note says so.
 
 ```json
 {
@@ -202,8 +202,8 @@ that has nothing to add leaves the file out.
   "statusMap": { "UAT": "inReview" },
   "meeting": { "productOwner": "Sam Lee", "attendees": ["Sam Lee", "Priya Nair"], "to": "sam.lee@example.com", "cc": "" },
   "custom_sections": [{ "id": "demo-schedule", "title": "Demo Schedule", "type": "editable_table", "columns": ["Client", "Date"], "email": "both", "placement": "after:sprint_backlog" }],
-  "figures": [{ "heading": "AI Stats", "match": "Claude", "image": "/uploads/sprint-9/claude-stats.png", "caption": "Claude Code usage this Sprint", "in": "both" }],
-  "review": { "velocity": [{ "sprint": 8, "committed": 26, "delivered": 24, "workingDays": 10 }], "aiTools": [{ "member": "Priya Nair", "tools": "Claude Code", "planUsed": 62 }] },
+  "figures": [{ "section": "ai_stats", "match": "Claude", "image": "/uploads/sprint-9/claude-stats.png", "caption": "Claude Code usage this Sprint", "in": "both" }],
+  "review": { "velocity": [{ "sprint": 8, "committed": 26, "delivered": 24, "workingDays": 10 }], "aiTools": [{ "member": "Priya Nair", "tools": "Claude Code", "planUsed": 62 }], "snapshot": { "backlog_ready": 134 } },
   "forecast": { "capacity": "~27 pts", "publicHolidays": [{ "date": "2026-01-26", "name": "Example Day" }] }
 }
 ```

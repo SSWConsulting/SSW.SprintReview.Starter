@@ -5,7 +5,7 @@ import { aiRowsFrom, teamFrom, velocityRowsFrom } from "./extras.mjs";
 import { placeFigure } from "./figures.mjs";
 import { markdownFrom } from "./markdown.mjs";
 import { firstBacklog } from "./rows.mjs";
-import { FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue } from "./sections.mjs";
+import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue, customFigures, knownSectionIds, profileId, snapshotKey } from "./sections.mjs";
 
 // The current Sprint's row, with the blanks filled from the board. Rows Claude sent keep their numbers.
 function velocityRows(part, computed, sprint) {
@@ -20,17 +20,50 @@ function velocityRows(part, computed, sprint) {
   return rows;
 }
 
-// Writes this run's extras (Claude's judgement and the captures) into sections found by heading. On a
+// Writes this run's extras (Claude's judgement and the captures) into their sections. On a
 // document that already exists, onlyEmpty keeps anything people have typed and fills only blank slots.
 export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {}) {
   const find = (heading, template) => sections.find((section) => section.heading === heading && (!template || section._template === template));
   // A section the profile switched off, or --simple left out, is missing on purpose.
   const ids = kind === "review" ? REVIEW_IDS : FORECAST_IDS;
-  const off = new Set(Object.entries(ids).filter(([id]) => extras.simple && kind === "review" ? true : extras.sections?.[id] === false).map(([, heading]) => heading));
+  const switchedOff = (id) => (extras.simple && kind === "review") || extras.sections?.[id] === false;
+  const off = new Set(Object.entries(ids).filter(([id]) => switchedOff(id)).map(([, heading]) => heading));
+  const missing = (what, heading) => note(`There is no "${heading}" section in this ${kind}, so ${what} was not placed. Add the section in Tina if you want it.`);
   const placed = (what, heading, template) => {
     const section = find(heading, template);
-    if (!section && !off.has(heading)) note(`There is no "${heading}" section in this ${kind}, so ${what} was not placed. Add the section in Tina if you want it.`);
+    if (!section && !off.has(heading)) missing(what, heading);
     return section;
+  };
+  // The Figures section a capture's `section` id names: a profile section id, or a custom section's id.
+  const figureSection = (capture) => {
+    const id = typeof capture.section === "string" ? capture.section.trim() : "";
+    if (!id) return null;
+    const what = `the ${id} capture`;
+    const profile = profileId(id, ids);
+    if (profile) {
+      const section = find(ids[profile]);
+      if (section?._template === "figures") return { section, name: ids[profile] };
+      if (section) note(`"${ids[profile]}" is not a Figures section, so ${what} was not placed.`);
+      else if (!switchedOff(profile)) missing(what, ids[profile]);
+      return null;
+    }
+    const custom = list(extras.custom_sections).find((each) => each?.id === id);
+    const other = kind === "review" ? "forecast" : "review";
+    if (!custom && Object.hasOwn(kind === "review" ? FORECAST_IDS : REVIEW_IDS, id)) {
+      note(`figures[].section "${id}" names a section of the ${other}, so ${what} was not placed in this ${kind}.`);
+      return null;
+    }
+    if (!custom) {
+      note(`figures[].section "${id}" is not a section id the writer knows. It knows: ${knownSectionIds(extras.custom_sections).join(", ")}.`);
+      return null;
+    }
+    if (custom.type !== "image_zone" && custom.type !== "table_and_image") {
+      note(`Custom section "${id}" holds no figure (its type is ${custom.type || "not set"}), so ${what} was not placed. Use type image_zone or table_and_image.`);
+      return null;
+    }
+    const section = customFigures(sections, custom);
+    if (!section && !switchedOff(id)) missing(what, custom.title || id);
+    return section ? { section, name: custom.title || id } : null;
   };
   const part = (kind === "review" ? extras.review : extras.forecast) ?? {};
   const setItems = (section, items) => {
@@ -78,14 +111,17 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
     const average = toNumber(part.averageVelocity) ?? velocity?.averageVelocity ?? mean(past);
     const values = new Map(Object.entries({ ...computed.snapshot, ...(average != null ? { "avg velocity": average } : {}) }).filter(([, value]) => value != null));
     const explicit = Object.entries(part.snapshot ?? {}).filter(([, value]) => value != null && value !== "");
-    for (const [label, value] of explicit) values.set(cardKey(label), value);
+    for (const [given, value] of explicit) values.set(snapshotKey(given), value);
     const snapshot = find(H.snapshot, "cards");
     if (!snapshot) {
       if (explicit.length) placed("the snapshot values", H.snapshot, "cards");
     } else {
       const fresh = !snapshot.items?.length;
       const labels = cardLabels(computed.sprint);
-      const explicitKeys = new Set(explicit.map(([label]) => cardKey(label)));
+      const explicitKeys = new Set(explicit.map(([given]) => snapshotKey(given)));
+      for (const [given] of explicit) {
+        if (!(snapshotKey(given) in labels)) note(`review.snapshot["${given}"] is not one of the starter's cards, so it is written to a card with that label. The starter's cards are ${Object.keys(CARD_IDS).join(", ")}.`);
+      }
       snapshot.items = snapshot.items ?? [];
       const present = new Set();
       for (const card of snapshot.items) {
@@ -96,7 +132,7 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
       // Cards the team deleted stay deleted; only a new section or an explicit extra adds one.
       for (const [key, value] of values) {
         if (present.has(key) || !(fresh || explicitKeys.has(key))) continue;
-        const label = labels[key] ?? explicit.find(([given]) => cardKey(given) === key)?.[0] ?? key;
+        const label = labels[key] ?? explicit.find(([given]) => snapshotKey(given) === key)?.[0] ?? key;
         snapshot.items.push({ label, value: cardValue(value) });
       }
     }
@@ -109,8 +145,8 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
     if (!capture?.image) continue;
     const target = capture.in ?? "review";
     if (target !== "both" && target !== kind) continue;
-    const section = placed(`the ${capture.heading} capture`, capture.heading, "figures");
-    if (section) placeFigure(section, capture);
+    const found = figureSection(capture);
+    if (found) placeFigure(found.section, capture, found.name);
   }
   return sections;
 }

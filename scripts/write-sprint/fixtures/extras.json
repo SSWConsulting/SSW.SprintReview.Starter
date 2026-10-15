@@ -14,7 +14,7 @@
   ],
   "figures": [
     {
-      "heading": "AI Stats",
+      "section": "ai_stats",
       "match": "Claude",
       "image": "/uploads/sprint-9/claude-stats.png",
       "caption": "Claude Code usage this Sprint, 214 sessions",
@@ -40,7 +40,7 @@
     ],
     "aiTools": [{ "member": "Priya Nair", "tools": "Claude Code, Copilot", "planUsed": 62 }],
     "aiToolsCaption": "Jordan uses little of the plan",
-    "snapshot": { "Backlog Ready": 134 },
+    "snapshot": { "backlog_ready": 134 },
     "publicHolidays": [{ "date": "2026-01-12", "name": "Example Day" }]
   },
   "forecast": {

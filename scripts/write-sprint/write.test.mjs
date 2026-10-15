@@ -127,6 +127,113 @@ describe("a first run", () => {
   });
 });
 
+describe("figures and snapshot cards named by id", () => {
+  const AI_STATS = "### Claude Stats\n\n![](/uploads/sprint-9/claude-stats.png)\n\nClaude Code usage this Sprint, 214 sessions - [Claude Code dashboard](https://example.com/claude)\n";
+  const shot = (extra) => ({ image: "/uploads/sprint-9/shot.png", title: "Conversion", caption: "Checkout conversion", ...extra });
+  const written = (edit) => {
+    const site = makeSite();
+    const result = run(site, ["--cache", input("cache.json"), "--extras", variant("extras.json", edit)]);
+    assert.equal(result.status, 0, result.stderr);
+    return { review: readSite(site, REVIEW), forecast: readSite(site, FORECAST), result };
+  };
+
+  it("places an ai_stats figure in the review and in the forecast", () => {
+    const site = makeSite();
+    run(site, defaultArgs());
+    assert.equal(sectionOf(readSite(site, REVIEW), "AI Stats").body, AI_STATS);
+    assert.equal(sectionOf(readSite(site, FORECAST), "AI Stats").body, AI_STATS);
+  });
+
+  it("places a figure by a custom image_zone id, whatever the section is titled", () => {
+    const { review, forecast, result } = written((data) => {
+      data.custom_sections.push({ id: "kpi-shots", title: "KPI Screenshots", type: "image_zone", email: "review_retro", placement: "after:sprint_backlog" });
+      data.figures = [{ section: "kpi-shots", ...shot() }];
+    });
+    assert.match(sectionOf(review, "KPI Screenshots").body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)\n\nCheckout conversion\n$/);
+    assert.equal(sectionOf(review, "AI Stats").body, "");
+    assert.equal(sectionOf(forecast, "KPI Screenshots"), undefined);
+    assert.deepEqual(notesOf(result).filter((note) => note.includes("capture")), []);
+  });
+
+  it("places a figure by a table_and_image id in the figures subsection under the table", () => {
+    const { review } = written((data) => {
+      data.custom_sections.push({ id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" });
+      data.figures = [{ section: "funnel", ...shot() }];
+    });
+    const at = review.sections.findIndex((section) => section.heading === "Funnel");
+    assert.equal(review.sections[at]._template, "table");
+    assert.equal("body" in review.sections[at], false);
+    assert.equal(review.sections[at + 1]._template, "figures");
+    assert.equal(review.sections[at + 1].subsection, true);
+    assert.match(review.sections[at + 1].body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)/);
+  });
+
+  it("says a custom section of another type holds no figure", () => {
+    const { review, result } = written((data) => (data.figures = [{ section: "demo-schedule", ...shot() }]));
+    assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, []);
+    assert.ok(notesOf(result).some((note) => note.startsWith('Custom section "demo-schedule" holds no figure (its type is editable_table)')));
+  });
+
+  it("does not place a figure that names a heading, and says figures[].heading is not read", () => {
+    const { review, result } = written((data) => (data.figures = [{ heading: "AI Stats", ...shot() }]));
+    assert.equal(sectionOf(review, "AI Stats").body, "");
+    assert.ok(notesOf(result).some((note) => note.startsWith("figures[].heading is no longer read") && note.includes("figures[].section")));
+  });
+
+  it("does not place a figure that names an id the writer does not know, and lists the ids it does", () => {
+    const { review, result } = written((data) => (data.figures = [{ section: "ai_statz", ...shot() }]));
+    assert.equal(sectionOf(review, "AI Stats").body, "");
+    const note = notesOf(result).find((each) => each.includes('"ai_statz"'));
+    assert.match(note, /^figures\[\]\.section "ai_statz" is not a section id the writer knows\. It knows: internal_hours, /);
+    for (const id of ["ai_stats", "forecast_ai_stats", "demo-schedule"]) assert.ok(note.includes(id), id);
+  });
+
+  it("stays quiet about a figure for a section the profile switched off", () => {
+    const { review, forecast, result } = written((data) => {
+      data.sections = { ...data.sections, ai_stats: false };
+      data.figures = [{ section: "ai_stats", ...shot(), in: "both" }];
+    });
+    assert.equal(sectionOf(review, "AI Stats"), undefined);
+    assert.match(sectionOf(forecast, "AI Stats").body, /^### Conversion/);
+    assert.deepEqual(notesOf(result).filter((note) => note.includes("capture")), []);
+  });
+
+  it("says when a figure's id names a section of the other document", () => {
+    const { review, result } = written((data) => (data.figures = [{ section: "internal_hours", ...shot(), in: "both" }]));
+    assert.match(sectionOf(review, "Internal Hours").body, /shot\.png/);
+    assert.ok(notesOf(result).includes('figures[].section "internal_hours" names a section of the review, so the internal_hours capture was not placed in this forecast.'));
+  });
+
+  it("says when a custom section is not in the document the figure is for", () => {
+    const { result } = written((data) => {
+      data.custom_sections.push({ id: "kpi-shots", title: "KPI Screenshots", type: "image_zone", email: "forecast" });
+      data.figures = [{ section: "kpi-shots", ...shot() }];
+    });
+    assert.ok(notesOf(result).includes('There is no "KPI Screenshots" section in this review, so the kpi-shots capture was not placed. Add the section in Tina if you want it.'));
+  });
+
+  it("writes snapshot values keyed by card id, and a key that is not a card as a card with that label", () => {
+    const { review, result } = written((data) => (data.review.snapshot = { open_items: 41, backlog_ready: 150, "Bugs": 3 }));
+    assert.deepEqual(sectionOf(review, "Overall Project Snapshot").items, [
+      { label: "Open Items", value: "41" },
+      { label: "Committed (S10)", value: "36" },
+      { label: "Avg Velocity", value: "21.5" },
+      { label: "Backlog Ready", value: "150" },
+      { label: "Bugs", value: "3" },
+    ]);
+    const note = notesOf(result).find((each) => each.startsWith('review.snapshot["Bugs"]'));
+    assert.match(note, /is not one of the starter's cards.*open_items, committed, avg_velocity, backlog_ready\.$/);
+    assert.equal(notesOf(result).filter((each) => each.startsWith("review.snapshot[")).length, 1);
+  });
+
+  it("still reads an older label spelling onto the same card", () => {
+    const { review } = written((data) => (data.review.snapshot = { "Backlog Ready": 150, "Average Velocity": 20 }));
+    const cards = sectionOf(review, "Overall Project Snapshot").items;
+    assert.equal(cards.length, 4);
+    assert.deepEqual([cards[2], cards[3]], [{ label: "Avg Velocity", value: "20" }, { label: "Backlog Ready", value: "150" }]);
+  });
+});
+
 describe("a second run", () => {
   it("is byte-identical and checks instead of writing", () => {
     const site = makeSite();
