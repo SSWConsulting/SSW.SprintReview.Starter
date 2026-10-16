@@ -38,6 +38,12 @@
   "scopeNote": "",
   "sections": [
     {
+      "heading": "Backlog Changes from Sprint 13 Planning",
+      "body": "### New PBIs\n\n* [#123](https://github.com/SSWConsulting/SSW.ExampleApp/issues/123) **Invite emails land in spam** - raised from Mei's test on the call. Not scheduled into Sprint 13\n* [#124](https://github.com/SSWConsulting/SSW.ExampleApp/issues/124) **Roles for invited teammates** - split out, so Sprint 13 ships *send and accept* only\n\n### Context added to existing PBIs\n\n* [#119](https://github.com/SSWConsulting/SSW.ExampleApp/issues/119) - edge caching starts with the marketing site only\n* api#58 - waiting on the vendor's rate limit\n\n### Closed on the call\n\n1. [#99](https://github.com/SSWConsulting/SSW.ExampleApp/issues/99) **Dark mode for the settings page** - won't do, no customer asked for it\n",
+      "top": true,
+      "_template": "callNotes"
+    },
+    {
       "heading": "The Team",
       "items": [
         {
@@ -132,6 +138,31 @@
       "fromCall": "Tom will confirm the vendor's new rate limit on Monday; if it is not raised, the billing queue moves to Sprint 14.",
       "note": "",
       "_template": "backlog"
+    },
+    {
+      "heading": "Sprint 13 Agreements",
+      "tableRows": [
+        {
+          "cells": [
+            "Release window",
+            "Thu 1 Oct, ahead of the Labour Day weekend"
+          ]
+        },
+        {
+          "cells": [
+            "Vendor contact",
+            "Tom, for the rate limit (api#58)"
+          ]
+        },
+        {
+          "cells": [
+            "Demo environment",
+            "[Staging](https://example.com/environments/staging)"
+          ]
+        }
+      ],
+      "caption": "What the team agreed at Planning, apart from the backlog",
+      "_template": "table"
     },
     {
       "heading": "AI Stats",

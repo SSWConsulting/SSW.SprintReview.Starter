@@ -13,6 +13,7 @@
     "Mei Tanaka",
     "Tom Reyes"
   ],
+  "detailsFromCall": "Priya was out for two days, so we planned 24 points instead of the usual 28.",
   "references": [
     {
       "label": "Sprint 12 retro board",
@@ -134,6 +135,43 @@
       "_template": "backlog"
     },
     {
+      "heading": "Open Blockers",
+      "columns": [
+        "ID",
+        "Blocked item",
+        "Owner",
+        "Waiting on"
+      ],
+      "tableRows": [
+        {
+          "cells": [
+            "api#58",
+            "Nightly billing jobs on the new queue",
+            "Tom",
+            "The vendor's rate limit increase"
+          ]
+        },
+        {
+          "cells": [
+            "web#91",
+            "SSO login for partner accounts",
+            "Jordan",
+            "[Partner test tenant](https://example.com/partners/sso-tenant)"
+          ]
+        },
+        {
+          "cells": [
+            "web#88",
+            "Framework major upgrade",
+            "Alex",
+            "A review from Priya"
+          ]
+        }
+      ],
+      "caption": "Three items are waiting on someone outside the team",
+      "_template": "table"
+    },
+    {
       "heading": "Recent Velocity",
       "items": [
         {
@@ -169,6 +207,7 @@
           "workingDays": 5
         }
       ],
+      "fromCall": "Sprint 12 delivered 14 of 24 points. The billing queue (8 pts) was blocked on the vendor all week, so it moves to Sprint 13.",
       "_template": "velocity"
     },
     {
@@ -237,11 +276,18 @@
       "heading": "Heads up",
       "body": "**Vendor sandbox:** it is down for maintenance on Friday. The [status page](https://example.com/status) has the times.\n",
       "_template": "text"
+    },
+    {
+      "heading": "Decisions from the Call",
+      "label": "Review notes",
+      "body": "### Decided on the call\n\n* **Roles** for invited teammates move to a follow-up PBI, so Sprint 13 ships *send and accept* only\n* The framework upgrade (web#88) waits for the vendor SDK release\n\n### Follow-ups\n\n1. Tom confirms the vendor rate limit on Monday ([thread](https://example.com/threads/rate-limit))\n2. Priya writes up the invite flow for the Sprint 13 demo\n",
+      "_template": "callNotes"
     }
   ],
   "retro": {
     "wentWell": "* Priya: **password reset** shipped early enough to get real feedback\n* Jordan: pairing on the checkout bug got it fixed in a day\n* Mei: the dashboard spike gave us a number to aim at\n",
     "didntGoWell": "* Tom: the billing queue was blocked for four days waiting on the vendor\n* Alex: the framework upgrade PR sat in review for a week\n",
-    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n"
+    "improvements": "* Raise **vendor dependencies** at Sprint Planning, not mid-Sprint\n* Review PRs before starting new work each morning\n",
+    "fromCall": "Sam agreed to the vendor dependency check at Sprint Planning from Sprint 13."
   }
 }

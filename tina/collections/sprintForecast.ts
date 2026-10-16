@@ -1,4 +1,5 @@
 import type { Collection } from "tinacms";
+import { fromCall } from "./fields";
 import { GOAL_STATUSES, sectionsField, sprintFields, sprintFilename } from "./shared";
 
 const sprintForecast: Collection = {
@@ -27,7 +28,7 @@ const sprintForecast: Collection = {
         { type: "string", name: "status", label: "Outcome", description: "Left blank, it reads as suggested", options: GOAL_STATUSES },
         { type: "string", name: "title", label: "Title", description: "Shown in bold before the goal" },
         { type: "string", name: "text", label: "Goal", ui: { component: "textarea" } },
-        { type: "string", name: "fromCall", label: "From the call", description: "A yellow FROM CALL note under the goal", ui: { component: "textarea" } },
+        fromCall("A yellow FROM CALL note under the goal"),
       ],
       ui: { itemProps: (item) => ({ label: item?.title || item?.text }) },
     },

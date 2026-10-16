@@ -6,6 +6,7 @@ import { RichText } from "../email/rich-text";
 import type { Settings } from "../../lib/settings";
 import { isRichTextEmpty, isUnreadable, type RichTextValue } from "../../lib/rich-text";
 import { DEFAULT_PORTAL_HEADING, RULE_FORECAST, RULE_REVIEW } from "../../lib/ssw";
+import { FromCall } from "./from-call";
 import type { SprintDoc } from "./sprint-frame";
 import { spaced, type Maybe, type SprintKind } from "./section-kit";
 
@@ -13,6 +14,7 @@ type Retro = {
   wentWell?: RichTextValue;
   didntGoWell?: RichTextValue;
   improvements?: RichTextValue;
+  fromCall?: Maybe<string>;
 };
 
 const RETRO = [
@@ -21,16 +23,17 @@ const RETRO = [
   { key: "improvements", title: "💡 Improvements for Next Sprint" },
 ] as const;
 
-const OLD_SHAPE = "This column is saved as a list, which Tina cannot read as text. Run node scripts/migrate-rich-text.mjs.";
+const OLD_SHAPE = "This column is saved as a list, which Tina cannot read as text. Run npm run migrate.";
 
 /** The three retro columns. An empty column, or the whole part, is left out of the email. */
-export function RetroSection({ doc }: { doc: { retro?: Maybe<Retro> } }) {
+export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro> }; githubOwner?: string | null }) {
   const retro = doc.retro;
   const empty = RETRO.map((column) => isRichTextEmpty(retro?.[column.key]));
   const allEmpty = empty.every(Boolean);
   const gaps = spaced(empty);
+  const hasNote = !!retro?.fromCall?.trim();
   return (
-    <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty} label="Sprint Retrospective">
+    <Section tinaField={tinaField(doc as any, "retro")} empty={allEmpty && !hasNote} label="Sprint Retrospective">
       <H2>Sprint Retrospective</H2>
       {RETRO.map((column, index) => {
         const field = retro ? tinaField(retro as any, column.key) : undefined;
@@ -56,6 +59,8 @@ export function RetroSection({ doc }: { doc: { retro?: Maybe<Retro> } }) {
           </Block>
         );
       })}
+      {/* The last column ends 14px down already; 2 more make the 16px between parts. */}
+      <FromCall text={retro?.fromCall} tinaField={retro ? tinaField(retro as any, "fromCall") : undefined} top={allEmpty ? 0 : 2} githubOwner={githubOwner} />
     </Section>
   );
 }

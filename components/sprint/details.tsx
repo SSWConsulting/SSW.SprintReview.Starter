@@ -5,8 +5,9 @@ import { A, DetailsTable, type DetailRow, H2, Section } from "../email/primitive
 import { calendarDays, formatDate, formatRange } from "../../lib/dates";
 import { DEFAULT_PORTAL_HEADING, DEFAULT_RECORDING_HEADING } from "../../lib/ssw";
 import type { Settings } from "../../lib/settings";
+import { FromCall } from "./from-call";
 import type { SprintDoc } from "./sprint-frame";
-import { plural, present, type Maybe, type SprintKind } from "./section-kit";
+import { field, plural, present, type Maybe, type SprintKind } from "./section-kit";
 
 type DetailsDoc = SprintDoc & { capacity?: Maybe<string>; reviewDate?: Maybe<string> };
 
@@ -144,6 +145,7 @@ export function Details({
     <Section>
       <H2>Sprint Details</H2>
       <DetailsTable rows={rows} />
+      <FromCall text={doc.detailsFromCall} tinaField={field(doc, "detailsFromCall")} top={12} githubOwner={settings.githubOwner} />
     </Section>
   );
 }

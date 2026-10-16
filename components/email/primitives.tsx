@@ -325,7 +325,7 @@ export function Grid({
   children,
   tinaField,
   top = 0,
-}: Tina & { head?: { label: string; num?: boolean; bold?: boolean }[]; children: ReactNode; top?: number }) {
+}: Tina & { head?: { label: string; num?: boolean; bold?: boolean; tinaField?: string }[]; children: ReactNode; top?: number }) {
   const tableRef = useRef<HTMLTableElement>(null);
   const widths = useColumnWidths(tableRef);
   return (
@@ -336,7 +336,8 @@ export function Grid({
             <tr>
               {head.map((cell, index) => (
                 <th
-                  key={cell.label}
+                  key={index}
+                  data-tina-field={cell.tinaField}
                   style={text(14, colour.ink, {
                     fontWeight: cell.bold ? 700 : 600,
                     backgroundColor: colour.chip,
@@ -458,8 +459,14 @@ export const Chip = ({ kind, children, tinaField }: Tina & { kind: keyof typeof 
   </>
 );
 
-/** A note that came from the call, in the template's yellow bar. */
-export function Callout({ children, top = 6, tinaField }: Tina & { children: ReactNode; top?: number }) {
+/** A note that came from the call, in the template's yellow bar. Its small-caps label reads FROM CALL unless `label` says otherwise. */
+export function Callout({
+  children,
+  top = 6,
+  tinaField,
+  label: tag,
+  labelField,
+}: Tina & { children: ReactNode; top?: number; label?: string | null; labelField?: string }) {
   return (
     <table {...plain} width="100%" style={table}>
       <tbody>
@@ -481,9 +488,10 @@ export function Callout({ children, top = 6, tinaField }: Tina & { children: Rea
                         <tr>
                           <td
                             {...({ bgcolor: colour.callTag } as object)}
+                            data-tina-field={labelField}
                             style={text(11, colour.callText, { backgroundColor: colour.callTag, padding: "1px 4px" })}
                           >
-                            FROM{gap()}CALL
+                            {joined(caps(tag?.trim() || "FROM CALL"))}
                           </td>
                         </tr>
                       </tbody>

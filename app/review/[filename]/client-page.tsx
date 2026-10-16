@@ -7,10 +7,11 @@ import { RetroSection, References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
-import { Sections, isEmpty } from "../../../components/sprint/sections";
+import { field } from "../../../components/sprint/section-kit";
+import { Sections, TopCallouts, isBodyEmpty, isEmpty, splitGroups } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
-import { hasSection, withoutBlank } from "../../../lib/sections";
+import { ownSection, withoutBlank } from "../../../lib/sections";
 
 interface ClientPageProps {
   query: string;
@@ -29,9 +30,12 @@ export default function SprintReviewPage(props: ClientPageProps) {
 
   const { settings } = props;
   const review = data.sprintReview;
-  // An older document may carry its own Sprint Details or References section; that one wins once it has content.
-  const ownDetails = hasSection(review.sections, "Sprint Details", isEmpty);
-  const ownReferences = hasSection(review.sections, "References", isEmpty);
+  // An older document may carry its own Sprint Details or References section; that one wins once its body has content.
+  // The fixed Details note then draws under the own section.
+  const ownDetails = ownSection(review.sections, "Sprint Details", isBodyEmpty);
+  const ownReferences = ownSection(review.sections, "References", isBodyEmpty);
+  const { top, rest } = splitGroups(withoutBlank(review.sections, isEmpty));
+  const fixedNote = { section: ownDetails, text: review.detailsFromCall, tinaField: field(review, "detailsFromCall") };
 
   return (
     <div className="review">
@@ -44,10 +48,11 @@ export default function SprintReviewPage(props: ClientPageProps) {
       <div className="sheet-host">
         <Sheet after={<Signature signature={settings.signature} />}>
           <Masthead doc={review} settings={settings} title={`${settings.teamName} - Sprint ${review.number} Review + Retro`} />
+          <TopCallouts groups={top} fixedNote={fixedNote} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
           <Goals doc={review} kind="review" githubOwner={settings.githubOwner} />
           {ownDetails ? null : <Details doc={review} kind="review" settings={settings} committedPoints={0} />}
-          <Sections sections={withoutBlank(review.sections, isEmpty)} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
-          <RetroSection doc={review} />
+          <Sections groups={rest} fixedNote={fixedNote} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
+          <RetroSection doc={review} githubOwner={settings.githubOwner} />
           {ownReferences ? null : <References doc={review} kind="review" settings={settings} />}
           <Footer team={settings.teamName} name="Review + Retro" number={review.number} />
         </Sheet>

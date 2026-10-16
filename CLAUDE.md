@@ -86,8 +86,9 @@ built so the page and the email cannot drift apart:
   item can be added. On a populated list it makes a click select the whole list, and for a list of
   objects Tina opens an empty input you cannot type in. A rich-text field (a retro column, a caption) is
   one field, so it takes one hook, on its wrapper; the Figures body draws separate blocks, so each carries
-  the body's hook. Fixed text has no hook: the details labels, the
-  rule links, the footer and the headings of the fixed parts.
+  the body's hook. A `Grid` header cell takes an optional `tinaField`, which a Table uses to open its
+  column heading. Fixed text has no hook: the details labels, the rule links, the footer and the headings
+  of the fixed parts.
 - A part with nothing in it shows a placeholder on the page and is left out of the copy, heading and
   hairline with it. Two markers, written on the part's outermost element (the `Block` table, a `tr` for
   a details row): `data-copy="skip"` is a prompt or dashed box, and `data-copy="empty"` with
@@ -99,7 +100,7 @@ built so the page and the email cannot drift apart:
   for an item added and left blank, and a new review starts with snapshot cards that have labels and no
   numbers, so a backlog row needs a title, ID or link, a card a number and a team member a name or handle.
   The page keeps its placeholder in that case too.
-- The retro columns, the AI Tool Usage caption and tools, and the bodies of Text and Figures sections are Tina rich-text fields. `richText()` in
+- The retro columns, the AI Tool Usage and Table captions, the AI Tool Usage tools, and the bodies of Text, Call notes and Figures sections are Tina rich-text fields. `richText()` in
   `tina/collections/fields.ts` limits the toolbar to what the email carries and sets the `markdown` parser,
   so a field is saved as a markdown string in the JSON file (`""` once emptied) and read back as a tree.
   A caption has no bold button because the template's captions are bold already. The default `mdx` parser
@@ -135,14 +136,48 @@ built so the page and the email cannot drift apart:
   A retro column still saved as a list reads as empty and says so on the page. Tina gives `children` as one
   object, not an array, when a list item holds a single raw HTML element, so read it through `kids()`.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
-  it has content. A blank one is left off the page and the fixed block shows, so the SSW rule and Project
-  Portal links stay in the email.
+  its body has content (`ownSection` with `isBodyEmpty`). A blank one is left off the page and the fixed
+  block shows, so the SSW rule and Project Portal links stay in the email. A section holding only a FROM
+  CALL note does not count: the fixed block shows and that section still draws in the list. When an own
+  Sprint Details section does replace the block, `detailsFromCall` draws under it (`fixedNote` on
+  `Sections`), after the section's own FROM CALL note, whether that section is a main or a subsection.
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
 - A figure with an image, from the Figures body or the old list, sits in the template's grey frame (`colour.frame`,
   16px padding, 6px radius) with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
 - The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
+- A FROM CALL note is a `Callout`. Its small-caps label reads FROM CALL unless `label` says otherwise, written in
+  capitals and joined by `gap()`, never `text-transform`. Every section can carry one, except Call notes, which is
+  that box already: `fromCall` is one string field (`fromCall()` in `tina/collections/fields.ts`, which a goal uses
+  too) that `withCommonFields` adds to every other template, so no template, custom ones included, defines its own,
+  and a renderer never draws one. A custom template saved with its own `fromCall` keeps it and gets no second one,
+  because Tina rejects a duplicate field name. Every note is drawn by `FromCall` (`components/sprint/from-call.tsx`),
+  which draws nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all
+  use it.
+  `SectionGroups` in `components/sprint/sections.tsx` draws a section's note once, 12px under the content, with
+  `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `detailsFromCall` (Sprint Details) and
+  `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an empty body and no note
+  (`isBodyEmpty` tests the body alone), so a section holding only a note keeps its heading and the page-only prompt
+  above it is not copied.
+- A Table section is `columns` (header labels) and `tableRows`, each row a list of string `cells`. It never uses
+  `items`, whose shapes already differ between templates. `components/sprint/table.tsx` draws it through `Grid`,
+  so the header, the hairlines and the widths follow the backlog's rules. Each heading carries
+  `tinaField(section, "columns", index)`, so a click opens that heading. A header row sets the column count and
+  drops the cells past it; with none, the widest row sets the count. A short row gets empty cells, and a row
+  with no text is skipped. Each cell carries `tinaField(row, "cells", index)` and its words go through `linkify`
+  (`web#42` and `[text](https://...)`). A padding cell hooks the row's `cells` list, so a click opens it to add
+  the missing one. A table is empty when no drawn cell has text. Its caption is the `Table:` caption of AI Tool
+  Usage, with the same page-only prompt while blank.
+- A Call notes section (template `callNotes`) is one rich-text `body` in a full-width `Callout`
+  (`components/sprint/call-notes.tsx`), with the box label in `label` and a hook on the label cell and the body
+  wrapper each. It has no `fromCall` field. The editor offers one heading level, which draws as a bold paragraph
+  because `toBlocks()` keeps a heading outside the Figures shape that way. The page cuts the sections into groups
+  once (`splitGroups`), a main with the subsections ticked after it. With `top` ticked, the group led by the block
+  draws between the masthead and the goals (after the greeting on a forecast) through `TopCallouts`, in list
+  order, and `Sections` draws the rest. A section ticked "Part of the section above" after a top block draws
+  under it, above the goals. A top block always draws as a main, even with its own "Part of the section above"
+  ticked. Empty means a blank body.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.
@@ -192,7 +227,9 @@ f.remove();
 ```
 
 `diffs` must be 0, and the Copy for Email message must read "Copied - paste with Keep source
-formatting". "Copied, but N things Outlook will render differently" means the change used a style
+formatting". A page-only prompt that the copy leaves out (a Table with no caption, a section holding only a
+FROM CALL note) is as tall on the page as it is absent from the email, so the check needs every table
+captioned and every section filled. "Copied, but N things Outlook will render differently" means the change used a style
 Outlook's filter removes, and the console lists them. Reload the page afterwards, since the check stubs
 the clipboard. The masthead matches because the picture takes the span's measured box; if a masthead row
 differs by more than 1px, adjust the image `display` and the span `vertical-align` until it does not.
@@ -205,11 +242,13 @@ proves the test can fail.
 
 Then three more, on a copy of a sample under a throwaway name (move it to `junk/` after):
 
-- Drop test: blank the goals, the Details values, every image, every team member, every retro column and
-  every caption. The copied email has none of the placeholder text, no heading of an empty part and no
-  FROM CALL, and the note beside the button lists each heading it left out.
+- Drop test: blank the goals, the Details values, every image, every team member, every retro column,
+  every caption, the rows of every Table, the body of every Call notes block and every FROM CALL note. The
+  copied email has none of the placeholder text, no heading of an empty part and no FROM CALL, and the note
+  beside the button lists each heading it left out.
 - Rich text: in a copy of a review, put bold, italic, a link, a bulleted list, a numbered list and a line
-  break into a retro column, and italic, a link and a list into a caption, in the editor. Save. The file
+  break into a retro column and a Call notes body (with a heading too), and italic, a link and a list into a
+  caption, in the editor. Save. The file
   holds markdown, the page shows each, and the parity check gives 0 diffs. The check only compares leaf
   elements, so also compare every `li`, `p`, `strong`, `em`, `a` and `br` between the page and the copy.
 - Figures: in a copy of a review, open a Figures section in the editor. Upload a screenshot through the media
