@@ -5,6 +5,7 @@
 
 import { resolve } from "node:path";
 import { INPUT_FORMATS } from "./write-sprint/input.mjs";
+import { COMMANDS, FLAGS } from "./write-sprint/commands.mjs";
 import { WriterError, fail, wholeNumberFrom } from "./write-sprint/common.mjs";
 import { inspectSite } from "./write-sprint/inspect.mjs";
 import { setLogo } from "./write-sprint/logo.mjs";
@@ -12,14 +13,6 @@ import { STATUSES } from "./write-sprint/rows.mjs";
 import { listSettings, setSettings } from "./write-sprint/settings.mjs";
 import { listStatuses } from "./write-sprint/statuses.mjs";
 import { writeSprint } from "./write-sprint/write.mjs";
-
-const FLAGS = {
-  write: ["cache", "extras", "sprint", "dry-run"],
-  inspect: ["json"],
-  settings: ["set", "dry-run", "json"],
-  logo: ["file", "width", "json"],
-  statuses: ["board", "json"],
-};
 
 const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review site. Run it from the site root.
 
@@ -94,13 +87,10 @@ function wholeNumber(opts, key) {
 
 async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
-  // NOTE: [16 Oct 2026] EK - prepare-sprint-review reads help on stdout, exit 1 and an empty stderr as "this site's writer
-  // is older than the command". An ERROR line here would make it report a broken site instead.
-  // See https://github.com/SSWConsulting/SSW.AISkills/pull/244.
-  if (!["write", "inspect", "settings", "logo", "statuses"].includes(command)) {
+  if (!COMMANDS.includes(command)) {
     console.log(HELP);
-    if (!["help", "--help", "-h"].includes(command)) process.exitCode = 1;
-    return;
+    if (["help", "--help", "-h"].includes(command)) return;
+    fail(`Unknown command "${command}". The commands are ${COMMANDS.join(", ")}.`);
   }
   const root = process.cwd();
   // The commands that report print their lines, or with --json the same data and the lines.

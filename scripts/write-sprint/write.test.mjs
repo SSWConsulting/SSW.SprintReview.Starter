@@ -148,13 +148,36 @@ describe("the command line", () => {
     assert.equal(result.stdout, `${(await write(makeSite(oldShapeSprints), { dry: true })).lines.join("\n")}\n`);
   });
 
-  // prepare-sprint-review takes exactly this as a site whose writer is older than the command.
-  it("answers a command it does not know with the help on stdout, exit 1 and nothing on stderr", () => {
+  it("answers a command it does not know with the help on stdout, an ERROR on stderr and exit 1", () => {
     for (const args of [["newer-command"], ["newer-command", "--json"]]) {
       const result = run(makeSite(), args);
-      assert.deepEqual([result.status, result.stderr], [1, ""], args.join(" "));
+      assert.equal(result.status, 1, args.join(" "));
+      assert.match(result.stderr, /^ERROR: Unknown command "newer-command"/);
       assert.match(result.stdout, /^write-sprint\.mjs: writes /);
     }
+  });
+
+  it("answers help, --help and -h with the help and exit 0", () => {
+    for (const command of ["help", "--help", "-h"]) {
+      const result = run(makeSite(), [command]);
+      assert.deepEqual([result.status, result.stderr], [0, ""], command);
+      assert.match(result.stdout, /^write-sprint\.mjs: writes /);
+    }
+  });
+
+  // prepare-sprint-review requires the commands it calls from this list, so each one named must be a command the CLI runs.
+  it("runs every command that inspect lists, and refuses one it does not", () => {
+    const site = makeSite();
+    const listed = JSON.parse(run(site, ["inspect", "--json"]).stdout).commands;
+    assert.ok(listed.length > 0);
+    for (const name of listed) {
+      const result = run(site, [name, "--not-a-flag"]);
+      assert.equal(result.status, 1, name);
+      assert.match(result.stderr, new RegExp(`^ERROR: ${name} does not take --not-a-flag`), name);
+    }
+    const unlisted = run(site, ["not-a-command"]);
+    assert.equal(unlisted.status, 1);
+    assert.match(unlisted.stderr, /^ERROR: Unknown command "not-a-command"/);
   });
 });
 

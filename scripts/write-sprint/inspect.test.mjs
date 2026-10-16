@@ -23,7 +23,7 @@ describe("inspect --json", () => {
     const site = makeSite(oldShapeSprints);
     const before = snapshot(site);
     const report = inspect(site);
-    assert.deepEqual(Object.keys(report), ["root", "inputFormats", "teamName", "reviews", "forecasts", "samples", "migrations", "newestReview", "problems", "lines"]);
+    assert.deepEqual(Object.keys(report), ["root", "inputFormats", "commands", "teamName", "reviews", "forecasts", "samples", "migrations", "newestReview", "problems", "lines"]);
     assert.equal(report.root, realpathSync(site));
     assert.deepEqual(report.inputFormats, [1]);
     assert.equal(report.teamName, "Example Team");

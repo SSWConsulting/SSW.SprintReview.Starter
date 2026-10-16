@@ -31,9 +31,7 @@ prints its own two lines before the JSON.
 | `--sprint <n>` | The Sprint to write. Defaults to `iteration.number` in the cache. When both are given they must match. |
 | `--dry-run` | Print what would happen. Nothing is written. |
 
-A command the writer does not know prints this help on stdout and exits 1 with nothing on stderr. The
-prepare-sprint-review skill reads exactly that as a site whose writer is older than the command, so it stays that
-way.
+A command the writer does not know prints this help and an `ERROR: Unknown command` line, and exits 1.
 
 ## What a run does
 
@@ -251,13 +249,14 @@ A FROM CALL note, a recording link and a retro never do.
 `node scripts/write-sprint.mjs inspect --json` reads the site and prints one JSON object. It writes nothing. The
 skill's `status` uses it, so no other script needs to read the shape of a Sprint file.
 
-A caller reads `inputFormats`, `samples` and `lines`. The other fields are for a person reading the output, and they
-can change without a new input format.
+A caller reads `inputFormats`, `commands`, `samples` and `lines`. The other fields are for a person reading the output,
+and they can change without a new input format.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `root` | string | The site folder. |
 | `inputFormats` | array of integers | The input formats this writer reads. |
+| `commands` | array of strings | The commands this writer runs. A caller checks it holds every command it calls, and tells the person to update the site when one is missing. |
 | `teamName` | string or null | From Settings. |
 | `reviews`, `forecasts` | array of integers | The Sprint numbers on disk, oldest first. |
 | `samples` | `{ settings, files }` | `settings` is true while Settings still hold the starter's sample team (`SSW.ExampleApp`). `files` lists the site-relative path of each starter sample file still in `content/` (`content/sprint-review/sprint-12.json`, `content/sprint-forecast/sprint-13.json`), so a caller moves exactly those and holds no path of its own. A file is a sample while it carries the starter's marker: the review its recording link, the forecast a member of its team. A Sprint 12 or 13 the team wrote is not listed. |
@@ -267,7 +266,7 @@ can change without a new input format.
 | `migrations.files` | array | The migration report per file: `path`, `changes` and `left`, each a list of `{ migration, message }`. |
 | `newestReview` | object or null | The newest review: `number`, `meetingLooksDone` and `signs`, which lists `a recording link`, `retro entries` and `goal outcomes` as they apply. |
 | `problems` | array of strings | A file `inspect` could not read. The rest of the report is still filled. |
-| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller prints the writer's own wording and reads only `inputFormats` and `samples`. |
+| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller prints the writer's own wording and reads only `inputFormats`, `commands` and `samples`. |
 
 Without `--json` it prints those lines.
 
@@ -409,4 +408,5 @@ in the same PR as the schema change. A new, renamed or relabelled status updates
 `scripts/write-sprint/rows.mjs`, the labels and meanings in `scripts/write-sprint/statuses.mjs` and this page the same
 way. `settings.test.mjs` and `statuses.test.mjs` read the schema from `tina/tina-lock.json`, which `npm run dev` updates
 and a schema change commits, and fail when it and the writer disagree. A new section template needs a case in
-`carrySections` in `scripts/write-sprint/sections.mjs`, or `sections.test.mjs` fails.
+`carrySections` in `scripts/write-sprint/sections.mjs`, or `sections.test.mjs` fails. A new command goes in `FLAGS` in
+`scripts/write-sprint/commands.mjs`, which also lists it in `inspect`'s `commands`.
