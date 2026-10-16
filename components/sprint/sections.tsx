@@ -447,6 +447,11 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: P
   const note = (section: SectionBlock) => (
     <FromCall text={section.fromCall} tinaField={field(section, "fromCall")} top={isBodyEmpty(section) ? 0 : 12} githubOwner={githubOwner} />
   );
+  // The section standing in for the fixed block can be a main or a subsection.
+  const fixed = (section: SectionBlock) =>
+    fixedNote?.section === section ? (
+      <FromCall text={fixedNote.text} tinaField={fixedNote.tinaField} top={12} githubOwner={githubOwner} />
+    ) : null;
   return (
     <>
       {groups.map(({ main, subsections }, index) => {
@@ -466,9 +471,7 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: P
               <>
                 {body(main)}
                 {note(main)}
-                {fixedNote?.section === main ? (
-                  <FromCall text={fixedNote.text} tinaField={fixedNote.tinaField} top={12} githubOwner={githubOwner} />
-                ) : null}
+                {fixed(main)}
               </>
             )}
             {subsections.map((sub, subIndex) => (
@@ -486,6 +489,7 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixedNote }: P
                 ) : null}
                 {body(sub)}
                 {note(sub)}
+                {fixed(sub)}
               </div>
             ))}
           </Section>

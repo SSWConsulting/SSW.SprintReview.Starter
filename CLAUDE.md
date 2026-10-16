@@ -140,7 +140,7 @@ built so the page and the email cannot drift apart:
   block shows, so the SSW rule and Project Portal links stay in the email. A section holding only a FROM
   CALL note does not count: the fixed block shows and that section still draws in the list. When an own
   Sprint Details section does replace the block, `detailsFromCall` draws under it (`fixedNote` on
-  `Sections`), after the section's own FROM CALL note.
+  `Sections`), after the section's own FROM CALL note, whether that section is a main or a subsection.
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
@@ -151,8 +151,10 @@ built so the page and the email cannot drift apart:
   capitals and joined by `gap()`, never `text-transform`. Every section can carry one, except Call notes, which is
   that box already: `fromCall` is one string field (`fromCall()` in `tina/collections/fields.ts`, which a goal uses
   too) that `withCommonFields` adds to every other template, so no template, custom ones included, defines its own,
-  and a renderer never draws one. Every note is drawn by `FromCall` (`components/sprint/from-call.tsx`), which draws
-  nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all use it.
+  and a renderer never draws one. A custom template saved with its own `fromCall` keeps it and gets no second one,
+  because Tina rejects a duplicate field name. Every note is drawn by `FromCall` (`components/sprint/from-call.tsx`),
+  which draws nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all
+  use it.
   `SectionGroups` in `components/sprint/sections.tsx` draws a section's note once, 12px under the content, with
   `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `detailsFromCall` (Sprint Details) and
   `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an empty body and no note
