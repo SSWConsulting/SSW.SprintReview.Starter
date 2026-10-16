@@ -149,6 +149,8 @@ export function carrySections(previousSections, backlogRows, { sprint }) {
           return { ...base, tableRows: [], caption: bodyFrom(section.caption, section.heading) };
         case "callNotes":
           return { ...base, body: "" };
+        // NOTE: [16 Oct 2026] EK - Only a team's own templates belong here. A starter template needs its case above, and
+        // sections.test.mjs checks every template in tina/tina-lock.json for one. See sectionsField in tina/collections/shared.ts.
         default:
           note(`The script copied custom section "${section.heading || section._template}" without its content. Fill it in Tina.`);
           return base;

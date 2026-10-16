@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { cleanUp, jsonFile, makeSite, readSite, repoRoot, run, scratch, snapshot } from "./helpers.mjs";
+import { cleanUp, jsonFile, makeSite, readSite, repoRoot, run, scratch, snapshot, tinaCollection } from "./helpers.mjs";
 import { SETTINGS_FIELDS, listSettings, setSettings } from "./settings.mjs";
 
 after(cleanUp);
@@ -265,24 +265,14 @@ describe("settings --set on the command line", () => {
 });
 
 describe("the field list and the Tina schema", () => {
-  // The schema is TypeScript the writer cannot import, so this reads it as text and fails when the two disagree.
   const TINA_TYPES = { string: "text", number: "number", image: "image" };
-  const schemaFields = () => {
-    const source = readFileSync(join(repoRoot, "tina/collections/settings.ts"), "utf8");
-    const starts = [...source.matchAll(/type:\s*"(\w+)",\s*name:\s*"(\w+)"/g)];
-    return starts.map((match, i) => {
-      const body = source.slice(match.index, starts[i + 1]?.index ?? source.length);
-      return { name: match[2], type: TINA_TYPES[match[1]] ?? match[1], required: /\brequired:\s*true\b/.test(body) };
-    });
-  };
 
-  it("agrees with tina/collections/settings.ts on each field's name, type and required flag", () => {
-    const fromSchema = schemaFields();
-    assert.ok(fromSchema.length > 0, "found no fields in settings.ts, so this test reads it wrongly");
+  it("agrees with the Settings collection in tina/tina-lock.json on each field's name, type and required flag", () => {
+    const fromSchema = tinaCollection("settings").fields.map((field) => ({ name: field.name, type: TINA_TYPES[field.type] ?? field.type, required: field.required === true }));
     assert.deepEqual(
       SETTINGS_FIELDS.map(({ name, type, required }) => ({ name, type, required })),
       fromSchema,
-      "tina/collections/settings.ts and SETTINGS_FIELDS in scripts/write-sprint/settings.mjs disagree. Update the list, docs/write-sprint.md and this test with the schema."
+      "The Settings collection in tina/tina-lock.json and SETTINGS_FIELDS in scripts/write-sprint/settings.mjs disagree. After a change to tina/collections/settings.ts, run npm run dev to update the lock, then update the list and docs/write-sprint.md to match."
     );
   });
 

@@ -20,7 +20,9 @@ npm run write-sprint -- logo --file ./logo.svg
 npm run write-sprint -- statuses --board .board.json --json
 ```
 
-Run it from the site root, the folder that holds `content/settings/settings.json`. It needs Node 22.
+Run it from the site root, the folder that holds `content/settings/settings.json`. It needs Node 22. A script that
+parses `--json` runs `node scripts/write-sprint.mjs` or `npm run --silent write-sprint --`, because a plain `npm run`
+prints its own two lines before the JSON.
 
 | Flag | Meaning |
 | ---- | ------- |
@@ -28,6 +30,10 @@ Run it from the site root, the folder that holds `content/settings/settings.json
 | `--extras <file>` | The judgement and captures (below). Optional. |
 | `--sprint <n>` | The Sprint to write. Defaults to `iteration.number` in the cache. When both are given they must match. |
 | `--dry-run` | Print what would happen. Nothing is written. |
+
+A command the writer does not know prints this help on stdout and exits 1 with nothing on stderr. The
+prepare-sprint-review skill reads exactly that as a site whose writer is older than the command, so it stays that
+way.
 
 ## What a run does
 
@@ -150,11 +156,11 @@ that has nothing to add leaves the file out.
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `format` | `1` | Required. |
-| `statusMap` | object | Board status word to one of the nine site statuses, for words the writer does not know. `{ "UAT": "inReview" }` |
+| `statusMap` | object | Board status word to one of the nine site statuses, for words the writer does not know. `{ "UAT": "inReview" }`. A value that is not one of the nine ids is ignored, with a note naming it. |
 | `sections` | object of booleans | `false` switches a profile section off, in a new document and in a carried layout. Review ids: `internal_hours`, `recent_velocity`, `rnd`, `ai_tool_usage`, `ai_stats`, `project_snapshot`, `sprint_goals`. Forecast ids: `forecast_the_team`, `forecast_ai_stats`, `forecast_sprint_goals`. The backlog cannot be switched off. The ids of the parts the page always draws (`sprint_details`, `sprint_retrospective`, `references`, `forecast_sprint_details`, `forecast_references`) have no effect, and a note says so. |
 | `simple` | boolean | The review holds only the Sprint Backlog. |
 | `meeting` | object | `productOwner` (string), `attendees` (array of names, or one string), `to` and `cc` (strings). Used only when the previous review has none; later Sprints carry them. Attendees are written as the one line of text the Attendees field holds, names joined by commas. |
-| `references` | array of `{ label, url }` | Links beyond the SSW rule and the Project Portal, which the page draws itself. A link either of those already holds is dropped. |
+| `references` | array of `{ label, url }` | Links beyond the SSW rule and the Project Portal, which the page draws itself. A link either of those already holds is dropped. A link that is not http, https, mailto, tel or a path on the site is left out, with a note. |
 | `custom_sections` | array | The profile's extra sections (below). |
 | `figures` | array | Captured figures (below). |
 | `review` | object | Values for the review (below). |
@@ -242,8 +248,11 @@ A FROM CALL note, a recording link and a retro never do.
 
 ## `inspect`
 
-`npm run write-sprint -- inspect --json` reads the site and prints one JSON object. It writes nothing. The skill's
-`status` uses it, so no other script needs to read the shape of a Sprint file.
+`node scripts/write-sprint.mjs inspect --json` reads the site and prints one JSON object. It writes nothing. The
+skill's `status` uses it, so no other script needs to read the shape of a Sprint file.
+
+A caller reads `inputFormats`, `samples` and `lines`. The other fields are for a person reading the output, and they
+can change without a new input format.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
@@ -323,6 +332,11 @@ so nothing is set.` `--dry-run` starts with `Dry run: nothing is written.` and s
 - It copies a file, or downloads an address with `fetch`, into `public/uploads/brand/<name>`, the media folder Tina
   serves images from. The name is the file's own with every run of characters other than letters, digits, `_`, `.`
   and `-` turned into `-`, and `logo` when nothing is left.
+- The bytes must be a PNG, JPEG, GIF, WebP or SVG image, whatever the name or the server says, so a sign-in page
+  saved from a share link is refused. The copy's extension follows the bytes: a PNG named `mark.jpg` or `mark` is
+  saved as `mark.png`.
+- An SVG holding script (a `<script>` or `<foreignObject>` element, an `on...` attribute or a `javascript:` link) is
+  refused, because the site serves the logo from its own origin. A refused file leaves nothing copied.
 - An SVG with a pixel width and height is copied as it is. One without them gets the viewBox's width and height on its
   `<svg>` tag, because Copy for Email redraws an SVG logo as a PNG and needs them. One with neither is refused, and
   nothing is copied.
@@ -390,7 +404,9 @@ A change to what a Sprint file stores updates `scripts/write-sprint.mjs` and `sc
 tests, and this page, in the same PR as the schema and the migration. A change to a field of the cache or the extras
 updates this page and, when it changes what a field means, the format number. `npm run test:write` runs the tests.
 
-A new, renamed or retyped Settings field updates `SETTINGS_FIELDS` in `scripts/write-sprint/settings.mjs`, this page and
-`settings.test.mjs` in the same PR as the schema change. A new, renamed or relabelled status updates `STATUSES` in
-`scripts/write-sprint/rows.mjs`, the labels and meanings in `scripts/write-sprint/statuses.mjs`, this page and
-`statuses.test.mjs` the same way. Both tests read the Tina schema as text and fail when it and the writer disagree.
+A new, renamed or retyped Settings field updates `SETTINGS_FIELDS` in `scripts/write-sprint/settings.mjs` and this page
+in the same PR as the schema change. A new, renamed or relabelled status updates `STATUSES` in
+`scripts/write-sprint/rows.mjs`, the labels and meanings in `scripts/write-sprint/statuses.mjs` and this page the same
+way. `settings.test.mjs` and `statuses.test.mjs` read the schema from `tina/tina-lock.json`, which `npm run dev` updates
+and a schema change commits, and fail when it and the writer disagree. A new section template needs a case in
+`carrySections` in `scripts/write-sprint/sections.mjs`, or `sections.test.mjs` fails.

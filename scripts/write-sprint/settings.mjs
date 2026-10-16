@@ -8,8 +8,8 @@ import { INPUT_FORMATS, readPatch } from "./input.mjs";
 export const SETTINGS_FILE = "content/settings/settings.json";
 
 // NOTE: [16 Oct 2026] EK - These are the fields of tina/collections/settings.ts, in its order. A caller learns them from
-// the settings command and holds none of its own, so a new field updates this list, docs/write-sprint.md and the drift
-// test in settings.test.mjs in the same PR as the schema.
+// the settings command and holds none of its own, so a new field updates this list and docs/write-sprint.md in the same PR
+// as the schema. settings.test.mjs checks the list against tina/tina-lock.json.
 export const SETTINGS_FIELDS = [
   { name: "teamName", type: "text", required: true, meaning: "The team's name. It heads the home page, each Sprint's title and email subject, the Project row of Sprint Details and the footer." },
   { name: "logo", type: "image", required: false, meaning: "The logo at the right of the dark masthead, so use the white SSW logo. It is a path on the site, such as /uploads/brand/logo.png. An SVG needs a pixel width and height. The logo command copies a file in and sets this." },

@@ -24,6 +24,15 @@ describe("a board status the writer does not know", () => {
     assert.deepEqual(notes, ['Board status "UAT" has no site status yet, so its rows show as Backlog. Add it to extras.statusMap.']);
   });
 
+  it("says which extras.statusMap value to fix when the map sends it somewhere that is not a site status", async () => {
+    const { value, notes } = await collectNotes(async () => makeStatusOf({ UAT: "inreview" })("UAT"));
+    assert.deepEqual(value, { status: "backlog", mapped: false });
+    assert.deepEqual(notes, [
+      'extras.statusMap sends "UAT" to "inreview", which is not a site status, so the writer ignored it. The site statuses are: done, pendingRelease, inReview, inProgress, blocked, ready, backlog, needsTriage, wontDo.',
+      'Board status "UAT" has no site status, so its rows show as Backlog until its extras.statusMap value is fixed.',
+    ]);
+  });
+
   it("is mapped quietly once extras.statusMap names it", async () => {
     const { value, notes } = await collectNotes(async () => makeStatusOf({ UAT: "inReview" })("UAT"));
     assert.deepEqual([value, notes], [{ status: "inReview", mapped: true }, []]);

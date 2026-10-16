@@ -4,7 +4,8 @@ import { customSectionTemplates } from "./custom-sections";
 import { captionField, figureFields, figuresBody, fromCall, heading, placeholder, richText, sectionLabel, subsection, textarea } from "./fields";
 
 // NOTE: [16 Oct 2026] EK - The writer's statuses command lists these from STATUSES in scripts/write-sprint/rows.mjs and the labels and
-// meanings in scripts/write-sprint/statuses.mjs. A new, renamed or relabelled status updates both, docs/write-sprint.md and statuses.test.mjs.
+// meanings in scripts/write-sprint/statuses.mjs. A new, renamed or relabelled status updates both and docs/write-sprint.md, and
+// statuses.test.mjs checks them against tina/tina-lock.json.
 export const STATUSES = [
   { value: "done", label: "Done" },
   { value: "pendingRelease", label: "Pending Release" },
@@ -373,6 +374,9 @@ export const sectionsField = ({ kind }: { kind: "review" | "forecast" }): TinaFi
   name: "sections",
   label: "Sections",
   list: true,
+  // NOTE: [16 Oct 2026] EK - The writer carries each section forward by its template name (carrySections in
+  // scripts/write-sprint/sections.mjs), and one it does not know loses its content as a custom section. sections.test.mjs
+  // fails until a new starter template has its case there.
   templates: [backlogTemplate({ kind }), ...sharedTemplates, ...customSectionTemplates].map(withCommonFields),
 });
 

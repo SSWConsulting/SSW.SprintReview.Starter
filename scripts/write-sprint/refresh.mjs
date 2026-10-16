@@ -6,7 +6,7 @@ import { firstBacklog, keyOf, plainTitle, sortRows } from "./rows.mjs";
 
 // Updates an existing document's backlog from the board. A review keeps rows the board dropped; a
 // forecast after Planning removes them. Row order is kept when people arranged it by hand.
-export function refreshRows(doc, boardRows, kind, { start, lastDay, number: sprint, knownTitles = new Set() }) {
+export function refreshRows(doc, boardRows, kind, { start, lastDay, number: sprint, knownTitles = new Set(), knownLinks = new Set() }) {
   const changes = [];
   const backlog = firstBacklog(doc);
   if (!backlog) return [`no Backlog section to refresh`];
@@ -47,12 +47,15 @@ export function refreshRows(doc, boardRows, kind, { start, lastDay, number: spri
   const onBoard = new Set(boardRows.map(keyOf));
   let kept = rows;
   if (kind === "forecast") {
-    // Board rows Planning dropped go, including board drafts with no link; a row someone typed by hand stays.
-    const fromBoard = (row) => Boolean(row.url) || knownTitles.has(plainTitle(row.title));
+    // Board rows Planning dropped go, including board drafts with no link. A row the cache does not know, link or not,
+    // was typed by hand and stays.
+    const fromBoard = (row) => knownLinks.has(row.url) || knownTitles.has(plainTitle(row.title));
     const dropped = rows.filter((row) => fromBoard(row) && !onBoard.has(keyOf(row)));
     kept = rows.filter((row) => !dropped.includes(row));
     for (const row of dropped) changes.push(`removed ${row.title}`);
-    for (const row of rows.filter((row) => !fromBoard(row) && !onBoard.has(keyOf(row)))) note(`Forecast ${sprint} keeps "${row.title}", a row that is not on the board.`);
+    for (const row of rows.filter((row) => !fromBoard(row) && !onBoard.has(keyOf(row)))) {
+      note(`Forecast ${sprint} keeps "${row.title}", a row that is not on the board. Remove it in Tina if it should go.`);
+    }
   } else {
     for (const row of rows.filter((row) => !onBoard.has(keyOf(row)))) note(`Review ${sprint} keeps "${row.title}", which is not in the Sprint on the board any more. Remove it in Tina if it should go.`);
   }

@@ -317,8 +317,10 @@ function writeForecast(plan) {
   const changes = [];
   if (nextItems.length) {
     // After Sprint Planning the board is the plan, so the forecast backlog takes the board's rows.
-    const knownTitles = new Set([...(cache.items ?? []), ...(cache.next_sprint_items ?? []), ...(cache.ready_backlog_items ?? [])].map((item) => plainTitle(item.title)));
-    changes.push(...refreshRows(existingForecast, forecastRows, "forecast", { number: sprint + 1, knownTitles }));
+    const known = [...(cache.items ?? []), ...(cache.next_sprint_items ?? []), ...(cache.ready_backlog_items ?? [])];
+    const knownTitles = new Set(known.map((item) => plainTitle(item.title)));
+    const knownLinks = new Set(known.map((item) => item.url).filter(Boolean));
+    changes.push(...refreshRows(existingForecast, forecastRows, "forecast", { number: sprint + 1, knownTitles, knownLinks }));
   }
   fillDetails(existingForecast, forecastDetails, forecastReferences, `Forecast ${sprint + 1}`);
   fill(existingForecast.sections ?? [], extras, "forecast", computed, { onlyEmpty: true });

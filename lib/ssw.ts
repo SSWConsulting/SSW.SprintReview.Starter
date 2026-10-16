@@ -1,6 +1,8 @@
 // SSW's fixed wording and links for the Sprint emails, from the prepare-sprint-review templates.
 export const LOGO_ALT = "SSW";
 
+// NOTE: [16 Oct 2026] EK - scripts/write-sprint/extras.mjs copies these two links (SSW_RULES), so a reference to one is left
+// out as a duplicate. Change both together. See scripts/write-sprint/extras.mjs.
 export const RULE_REVIEW = {
   label: "SSW Rule: Sprint Review/Retro Email",
   url: "https://www.ssw.com.au/rules/sprint-review-retro-email",

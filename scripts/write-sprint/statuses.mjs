@@ -10,7 +10,7 @@ const UNFINISHED_ROW =
 
 // NOTE: [16 Oct 2026] EK - The labels are those of STATUSES in tina/collections/shared.ts, and each meaning rests on what the
 // writer does with the status (the Done points in write.mjs, UNFINISHED in rows.mjs). A new status, or a change to either, updates
-// this list, docs/write-sprint.md and the drift tests in statuses.test.mjs in the same PR as the schema.
+// this list and docs/write-sprint.md in the same PR as the schema. statuses.test.mjs checks the labels against tina/tina-lock.json.
 const DETAILS = {
   done: { label: "Done", meaning: "Finished. Its points count toward points done and the Delivered figure. It does not go into a new forecast built from unfinished items." },
   pendingRelease: { label: "Pending Release", meaning: `Waiting for release. A note says how many of its points Delivered leaves out. ${UNFINISHED_ROW}` },

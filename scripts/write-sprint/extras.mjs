@@ -1,8 +1,9 @@
 // Reads the extras file's data rows into the shapes a Sprint file holds: goals, AI tool rows, velocity, the team, holidays, references.
 
-import { MONTH_NAMES, WEEKDAY_NAMES, clean, dayOf, isObject, list, note, toNumber, weekdayOf } from "./common.mjs";
+import { MONTH_NAMES, WEEKDAY_NAMES, clean, dayOf, isObject, list, note, safeLink, toNumber, weekdayOf } from "./common.mjs";
 
-// The links the starter's References block already holds, so a References entry for one is a duplicate.
+// NOTE: [16 Oct 2026] EK - Copies of RULE_REVIEW and RULE_FORECAST in lib/ssw.ts, the links the References block already holds,
+// so a References entry for one is a duplicate. Change both together. See lib/ssw.ts.
 const SSW_RULES = ["https://www.ssw.com.au/rules/sprint-review-retro-email", "https://www.ssw.com.au/rules/sprint-forecast"];
 
 // "Name - tools" is how the older shape wrote an AI Tool Usage line.
@@ -99,6 +100,10 @@ export function referencesFrom(previous, extras, portalUrl) {
   const kept = [];
   for (const ref of [...list(previous), ...list(extras.references)]) {
     if (!isObject(ref) || !ref.url || known.some((url) => sameLink(url, ref.url)) || seen.some((url) => sameLink(url, ref.url))) continue;
+    if (!safeLink(ref.url)) {
+      note(`The reference "${ref.label || ref.url}" links to ${ref.url}, which is not a web, mail or phone address, so it was left out.`);
+      continue;
+    }
     seen.push(ref.url);
     kept.push(clean({ label: ref.label || ref.url, url: ref.url }));
   }

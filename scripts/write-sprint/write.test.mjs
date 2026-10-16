@@ -147,6 +147,15 @@ describe("the command line", () => {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, `${(await write(makeSite(oldShapeSprints), { dry: true })).lines.join("\n")}\n`);
   });
+
+  // prepare-sprint-review takes exactly this as a site whose writer is older than the command.
+  it("answers a command it does not know with the help on stdout, exit 1 and nothing on stderr", () => {
+    for (const args of [["newer-command"], ["newer-command", "--json"]]) {
+      const result = run(makeSite(), args);
+      assert.deepEqual([result.status, result.stderr], [1, ""], args.join(" "));
+      assert.match(result.stdout, /^write-sprint\.mjs: writes /);
+    }
+  });
 });
 
 describe("the notes of a run", () => {
@@ -304,6 +313,42 @@ describe("a second run", () => {
     assert.deepEqual(snapshot(site), first);
     assert.deepEqual(second.review, { number: 9, action: "check", changes: [], filled: false });
     assert.deepEqual(second.forecast, { number: 10, action: "keep" });
+  });
+});
+
+describe("references from the extras", () => {
+  it("leaves out a link that is not a web, mail or phone address, and says so", async () => {
+    const site = makeSite();
+    const extras = variant("extras.json", (data) => {
+      data.references = [{ label: "Bad", url: "java\nscript:alert(1)" }, { label: "Good", url: "https://example.com/good" }];
+    });
+    const report = await write(site, { extras });
+    for (const doc of [readSite(site, REVIEW), readSite(site, FORECAST)]) {
+      const labels = doc.references.map((reference) => reference.label);
+      assert.ok(labels.includes("Good") && !labels.includes("Bad"), labels.join(", "));
+    }
+    assert.ok(report.notes.some((note) => note.startsWith('The reference "Bad" links to')));
+  });
+});
+
+describe("an existing forecast", () => {
+  it("loses the board rows Planning dropped and keeps a row typed with a link", async () => {
+    const site = makeSite();
+    await write(site);
+    assert.ok(row(readSite(site, FORECAST), "Audit log"));
+    edit(site, FORECAST, (forecast) => {
+      sectionOf(forecast, "Sprint Backlog").items.push({ title: "Typed link row", url: "https://example.com/plan", status: "backlog", bold: false });
+    });
+    const planned = variant("cache.json", (cache) => {
+      cache.next_sprint_items = cache.ready_backlog_items.filter((item) => item.id === "120");
+    });
+    const report = await write(site, { cache: planned });
+    const forecast = readSite(site, FORECAST);
+    assert.ok(row(forecast, "Single sign-on"));
+    assert.ok(row(forecast, "Typed link row"));
+    assert.equal(row(forecast, "Audit log"), undefined);
+    assert.ok(report.forecast.changes.includes("removed Audit log"));
+    assert.ok(report.notes.some((note) => note.includes('keeps "Typed link row"')));
   });
 });
 

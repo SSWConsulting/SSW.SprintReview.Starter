@@ -1,6 +1,6 @@
 // Figures sections: a captured figure is a heading, a picture and its caption inside the section's markdown body.
 
-import { blank, emptyValue, isObject, list, note } from "./common.mjs";
+import { blank, emptyValue, isObject, list, note, safeImage, safeLink } from "./common.mjs";
 import { destination, escapePlain, isParagraph, markdownFrom } from "./markdown.mjs";
 
 const oldFigures = (section) =>
@@ -9,10 +9,6 @@ const oldFigures = (section) =>
 // NOTE: [12 Oct 2026] EK - A Figures section's body is markdown that the starter cuts into figures in lib/figures.ts: a
 // heading for the title, the picture, and the paragraph straight under it as the caption. Change this writer with that reader.
 // See lib/figures.ts.
-const SAFE_IMAGE = /^(https?:\/\/|\/(?!\/))/i;
-const SAFE_LINK = /^(https?:|mailto:|tel:|\/|#)/i;
-// Browsers ignore control characters and spaces inside a scheme, so a check reads without them.
-const compactUrl = (url) => url.replace(/[\u0000-\u001f\u007f\s]+/g, "");
 
 const joinWords = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0] ?? "");
 
@@ -37,7 +33,7 @@ function figureTitle(capture) {
 function figureMarkdown({ title, image, caption, sourceLabel, sourceUrl }) {
   const label = typeof sourceLabel === "string" ? sourceLabel.trim() : "";
   const url = typeof sourceUrl === "string" ? sourceUrl.trim() : "";
-  const source = label ? (url && SAFE_LINK.test(compactUrl(url)) ? `[${escapePlain(label).replace(/]/g, "\\]")}](${destination(url)})` : escapePlain(label)) : "";
+  const source = label ? (url && safeLink(url) ? `[${escapePlain(label).replace(/]/g, "\\]")}](${destination(url)})` : escapePlain(label)) : "";
   const rest = caption.trim() ? caption.trim().split(/\n{2,}/) : [];
   const first = rest.length && isParagraph(rest[0]) ? rest.shift().trim() : "";
   return [title && `### ${escapePlain(title).replace(/(\s)(#+)$/, "$1\\$2")}`, `![](${destination(image)})`, first && source ? `${first} - ${source}` : first || source, ...rest].filter(Boolean).join("\n\n");
@@ -49,7 +45,7 @@ const filledThisRun = new WeakSet();
 export function placeFigure(section, capture, name) {
   const what = `The ${name} capture`;
   const image = typeof capture.image === "string" ? capture.image.trim() : "";
-  if (!SAFE_IMAGE.test(compactUrl(image))) {
+  if (!safeImage(image)) {
     note(`${what}'s image "${String(capture.image).slice(0, 40)}" is not a path on the site (/uploads/...) or a web address, so it was left out.`);
     return;
   }

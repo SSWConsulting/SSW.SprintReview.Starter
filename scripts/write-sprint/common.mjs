@@ -88,6 +88,15 @@ const hasWords = (node) => (typeof node?.text === "string" ? node.text.trim() !=
 // Blank also covers markdown of only whitespace and a rich-text root with no words, which is how Tina reads an emptied field.
 export const blank = (value) => value == null || (typeof value === "string" ? value.trim() === "" : Array.isArray(value) ? !value.length : isRoot(value) && !hasWords(value));
 
+// NOTE: [16 Oct 2026] EK - Copies of SAFE_URL and SAFE_IMAGE_URL in lib/rich-text.ts, which the page applies again when it
+// draws. Change both together, or the writer places links and images the page then drops. See lib/rich-text.ts.
+const SAFE_LINK = /^(https?:|mailto:|tel:|\/|#)/i;
+const SAFE_IMAGE = /^(https?:\/\/|\/(?!\/))/i;
+// Browsers ignore control characters and spaces inside a scheme, so a check reads without them.
+const compactUrl = (url) => String(url).replace(/[\u0000-\u001f\u007f\s]+/g, "");
+export const safeLink = (url) => SAFE_LINK.test(compactUrl(url));
+export const safeImage = (url) => SAFE_IMAGE.test(compactUrl(url));
+
 export const emptyValue = (value) => value == null || (typeof value === "string" ? !value.trim() : typeof value === "object" && !Object.keys(value).length);
 
 export const keep = (source, keys) =>

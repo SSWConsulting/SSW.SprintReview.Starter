@@ -12,6 +12,12 @@ export const fixtures = join(here, "fixtures");
 export const repoRoot = join(here, "..", "..");
 const script = join(repoRoot, "scripts", "write-sprint.mjs");
 
+// A collection of the Tina schema, from tina/tina-lock.json, which holds it as JSON and is committed with every schema change.
+export const tinaCollection = (name) =>
+  JSON.parse(readFileSync(join(repoRoot, "tina/tina-lock.json"), "utf8")).schema.collections.find((collection) => collection.name === name);
+// The section templates a Sprint collection offers, a team's own ones included.
+export const sectionTemplates = (collection) => tinaCollection(collection).fields.find((field) => field.name === "sections").templates;
+
 const made = [];
 export function cleanUp() {
   made.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true }));

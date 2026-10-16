@@ -40,7 +40,8 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
   write-sprint.mjs logo --file <path or URL> [--width <px>] [--json]
       Copy a logo file, or download it from a web address, into public/uploads/brand, and set logo and logoWidth
       in Settings. An SVG with no pixel width and height gets them from its viewBox, and one with neither is
-      refused. The width defaults to the current logoWidth, else 80.
+      refused. So is a file that is not a PNG, JPEG, GIF, WebP or SVG image, and an SVG holding script. The width
+      defaults to the current logoWidth, else 80.
   write-sprint.mjs statuses [--board <file or ->] [--json]
       List the site's nine statuses in order, each with its label and what the writer does with it. With --board,
       read a JSON object ("format": ${Math.max(...INPUT_FORMATS)}, "board": the board's status names, and an optional "statusMap" of board
@@ -93,6 +94,9 @@ function wholeNumber(opts, key) {
 
 async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
+  // NOTE: [16 Oct 2026] EK - prepare-sprint-review reads help on stdout, exit 1 and an empty stderr as "this site's writer
+  // is older than the command". An ERROR line here would make it report a broken site instead.
+  // See https://github.com/SSWConsulting/SSW.AISkills/pull/244.
   if (!["write", "inspect", "settings", "logo", "statuses"].includes(command)) {
     console.log(HELP);
     if (!["help", "--help", "-h"].includes(command)) process.exitCode = 1;

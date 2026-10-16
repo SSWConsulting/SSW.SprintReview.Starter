@@ -43,10 +43,11 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   `write-sprint.mjs settings` and `write-sprint.mjs statuses`. `SETTINGS_FIELDS` in `scripts/write-sprint/settings.mjs`
   lists the fields of `tina/collections/settings.ts`, and `DETAILS` in `scripts/write-sprint/statuses.mjs` gives the label
   and meaning of each status in `STATUSES` (`scripts/write-sprint/rows.mjs`, and `tina/collections/shared.ts`). A new,
-  renamed or retyped Settings field, or a new, renamed or relabelled status, updates that constant, `docs/write-sprint.md`
-  and the drift test (`settings.test.mjs`, `statuses.test.mjs`) in the same PR as the schema change. Both tests read the
-  schema file as text and fail when it and the writer disagree. A change to what the writer does with a status updates
-  that status's meaning in `statuses.mjs`.
+  renamed or retyped Settings field, or a new, renamed or relabelled status, updates that constant and `docs/write-sprint.md`
+  in the same PR as the schema change and its `tina/tina-lock.json`. The drift tests (`settings.test.mjs`,
+  `statuses.test.mjs`) read the schema from the lock and fail when it and the writer disagree. A new section template
+  needs a case in `carrySections` (`scripts/write-sprint/sections.mjs`), or `sections.test.mjs` fails. A change to what
+  the writer does with a status updates that status's meaning in `statuses.mjs`.
 - A new field name inside any section's `items` must keep one type across all templates. GraphQL
   rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
   `isCurrent`.

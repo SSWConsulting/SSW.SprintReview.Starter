@@ -43,11 +43,19 @@ export function placeStatus(statusMap) {
 
 export function makeStatusOf(statusMap) {
   const place = placeStatus(statusMap);
+  // statuses --board refuses such a value. A write goes on without it, so the note names the value to fix.
+  const badlyMapped = new Set();
+  for (const [raw, id] of Object.entries(statusMap ?? {})) {
+    if (STATUSES.includes(id)) continue;
+    badlyMapped.add(words(raw));
+    note(`extras.statusMap sends "${raw}" to ${JSON.stringify(id)}, which is not a site status, so the writer ignored it. The site statuses are: ${STATUSES.join(", ")}.`);
+  }
   return (raw) => {
     if (!raw) return { status: "backlog", mapped: false };
     const { status } = place(raw);
     if (status) return { status, mapped: true };
-    note(`Board status "${raw}" has no site status yet, so its rows show as Backlog. Add it to extras.statusMap.`);
+    if (badlyMapped.has(words(raw))) note(`Board status "${raw}" has no site status, so its rows show as Backlog until its extras.statusMap value is fixed.`);
+    else note(`Board status "${raw}" has no site status yet, so its rows show as Backlog. Add it to extras.statusMap.`);
     return { status: "backlog", mapped: false };
   };
 }

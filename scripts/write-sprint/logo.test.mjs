@@ -77,6 +77,21 @@ describe("logo, from a local file", () => {
     assert.deepEqual(readFileSync(brandFile(site, "logo.png")), PNG);
   });
 
+  it("refuses a file that is not an image, whatever its name, and copies nothing", async () => {
+    for (const [name, bytes] of [["secrets.env", "TOKEN=abc"], ["page.png", "<!DOCTYPE html><html></html>"], ["logo.gif", "GIF"]]) {
+      const site = makeSite();
+      await assert.rejects(setLogo(site, { file: source(name, bytes) }), /is not a PNG, JPEG, GIF, WebP or SVG image\./, name);
+      noLogoWritten(site);
+    }
+  });
+
+  it("gives the copy the extension its bytes call for", async () => {
+    const site = makeSite();
+    assert.equal((await setLogo(site, { file: source("mark.jpg", PNG) })).logo, "/uploads/brand/mark.png");
+    assert.equal((await setLogo(site, { file: source("mark", PNG) })).logo, "/uploads/brand/mark.png");
+    assert.equal((await setLogo(site, { file: source("photo.JPEG", Buffer.from([0xff, 0xd8, 0xff, 0xe0])) })).logo, "/uploads/brand/photo.JPEG");
+  });
+
   it("refuses a file that is not there, and a folder that is not a site", async () => {
     const site = makeSite();
     await assert.rejects(setLogo(site, { file: "nowhere.png" }), /nowhere\.png not found\./);
@@ -129,10 +144,30 @@ describe("logo, an SVG", () => {
     noLogoWritten(site);
   });
 
-  it("is refused when it has no <svg> tag", async () => {
-    const site = makeSite();
-    await assert.rejects(setLogo(site, { file: source("not.svg", "<html></html>") }), /has no <svg> tag\./);
-    noLogoWritten(site);
+  it("is found after an XML declaration, a comment and a doctype", async () => {
+    const svg = '<?xml version="1.0"?>\n<!-- Generator: Illustrator -->\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x">\n<svg width="10" height="10"><path d="M0 0"/></svg>';
+    const { copied } = await set(svg);
+    assert.equal(copied, svg);
+  });
+
+  it("is refused with nothing copied when it is a web page or carries script", async () => {
+    const pages = ["<html></html>", '<!DOCTYPE html><html><body><svg viewBox="0 0 1 1"></svg></body></html>'];
+    const scripted = [
+      '<svg viewBox="0 0 10 10" onload="alert(1)"><path d="M0 0"/></svg>',
+      '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>',
+      '<svg viewBox="0 0 10 10"><foreignObject><div/></foreignObject></svg>',
+      '<svg viewBox="0 0 10 10"><a href="javascript:alert(1)"><path d="M0 0"/></a></svg>',
+    ];
+    for (const svg of pages) {
+      const site = makeSite();
+      await assert.rejects(setLogo(site, { file: source("logo.svg", svg) }), /is not a PNG, JPEG, GIF, WebP or SVG image\./);
+      noLogoWritten(site);
+    }
+    for (const svg of scripted) {
+      const site = makeSite();
+      await assert.rejects(setLogo(site, { file: source("logo.svg", svg) }), /holds script .* Save the logo without it\./);
+      noLogoWritten(site);
+    }
   });
 });
 
@@ -179,10 +214,18 @@ describe("logo, from a web address", () => {
     await stop();
   });
 
-  it("calls an address with no file name logo", async () => {
+  it("calls an address with no file name logo, with the extension its bytes call for", async () => {
     const base = await serve((request, response) => response.writeHead(200).end(PNG));
     const site = makeSite();
-    assert.equal((await setLogo(site, { file: `${base}/` })).logo, "/uploads/brand/logo");
+    assert.equal((await setLogo(site, { file: `${base}/` })).logo, "/uploads/brand/logo.png");
+    await stop();
+  });
+
+  it("refuses a sign-in page served in place of the logo, and copies nothing", async () => {
+    const base = await serve((request, response) => response.writeHead(200, { "content-type": "text/html" }).end("<!DOCTYPE html><html>Sign in</html>"));
+    const site = makeSite();
+    await assert.rejects(setLogo(site, { file: `${base}/logo.png` }), /logo\.png is not a PNG, JPEG, GIF, WebP or SVG image\./);
+    noLogoWritten(site);
     await stop();
   });
 

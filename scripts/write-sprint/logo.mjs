@@ -1,7 +1,7 @@
 // Logo: puts a logo file or web address into the site's media folder and sets it in Settings.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { fail } from "./common.mjs";
 import { requireSite } from "./files.mjs";
 import { patchSettings, readSettings } from "./settings.mjs";
@@ -30,6 +30,20 @@ function readLocal(path) {
   }
 }
 
+const EXTENSIONS = { png: [".png"], jpg: [".jpg", ".jpeg"], gif: [".gif"], webp: [".webp"], svg: [".svg"] };
+// The site serves the logo from its own origin, beside the Tina admin's sign-in, so an SVG may not run anything.
+const ACTIVE_SVG = /<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:/i;
+
+// What the bytes are, whatever the name or the server says, so a sign-in page saved from a share link is refused.
+function imageType(bytes) {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  if (/^GIF8[79]a/.test(bytes.toString("latin1", 0, 6))) return "gif";
+  if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "webp";
+  const start = bytes.toString("utf8").replace(/^\uFEFF/, "").replace(/^(\s+|<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)*/i, "");
+  return /^<svg\b/i.test(start) ? "svg" : null;
+}
+
 // Copy for Email redraws an SVG logo as a PNG, which needs a pixel width and height. Takes them from the viewBox when the tag has none.
 function sizedSvg(bytes, source) {
   const svg = bytes.toString("utf8");
@@ -49,10 +63,15 @@ export async function setLogo(root, { file, width }) {
   const remote = /^https?:\/\//i.test(file);
   if (remote && !URL.canParse(file)) fail(`${file} is not a valid web address.`);
   const source = remote ? file : resolve(root, file);
-  const name = basename(remote ? new URL(source).pathname : source).replace(/[^\w.-]+/g, "-") || "logo";
+  const given = basename(remote ? new URL(source).pathname : source).replace(/[^\w.-]+/g, "-") || "logo";
   let bytes = remote ? await download(source) : readLocal(source);
+  const type = imageType(bytes) ?? fail(`${source} is not a PNG, JPEG, GIF, WebP or SVG image.`);
+  // The extension follows the bytes, so the site serves the file as the image it is.
+  const extension = extname(given).toLowerCase();
+  const name = EXTENSIONS[type].includes(extension) ? given : `${given.slice(0, given.length - extension.length) || "logo"}.${type}`;
   let svgSize = null;
-  if (/\.svg$/i.test(name)) {
+  if (type === "svg") {
+    if (ACTIVE_SVG.test(bytes.toString("utf8"))) fail(`${source} holds script (a <script> or <foreignObject> element, an on... attribute or a javascript: link). Save the logo without it.`);
     const sized = sizedSvg(bytes, source);
     bytes = sized.bytes;
     svgSize = sized.size;

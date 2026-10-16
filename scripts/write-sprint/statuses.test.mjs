@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { cleanUp, input, jsonFile, makeSite, readSite, repoRoot, run, scratch, sectionOf, snapshot, variant, write } from "./helpers.mjs";
+import { cleanUp, input, jsonFile, makeSite, readSite, run, scratch, sectionOf, sectionTemplates, snapshot, variant, write } from "./helpers.mjs";
 import { STATUSES } from "./rows.mjs";
 import { SITE_STATUSES, listStatuses } from "./statuses.mjs";
 
@@ -218,21 +218,20 @@ describe("what the meanings say, against a write", () => {
 });
 
 describe("the statuses and the Tina schema", () => {
-  // The schema is TypeScript the writer cannot import, so this reads it as text and fails when the two disagree.
-  const schemaStatuses = () => {
-    const source = readFileSync(join(repoRoot, "tina/collections/shared.ts"), "utf8");
-    const block = /export const STATUSES = \[([\s\S]*?)\n\];/.exec(source)?.[1] ?? "";
-    return [...block.matchAll(/\{\s*value:\s*"(\w+)",\s*label:\s*"([^"]+)"\s*\}/g)].map((match) => ({ id: match[1], label: match[2] }));
+  const schemaStatuses = (collection) => {
+    const backlog = sectionTemplates(collection).find((template) => template.name === "backlog");
+    const status = backlog.fields.find((field) => field.name === "items").fields.find((field) => field.name === "status");
+    return status.options.map(({ value, label }) => ({ id: value, label }));
   };
 
-  it("agrees with STATUSES in tina/collections/shared.ts on each status's id, label and order", () => {
-    const fromSchema = schemaStatuses();
-    assert.ok(fromSchema.length > 0, "found no statuses in shared.ts, so this test reads it wrongly");
-    assert.deepEqual(
-      SITE_STATUSES.map(({ id, label }) => ({ id, label })),
-      fromSchema,
-      "STATUSES in tina/collections/shared.ts and the writer's statuses disagree. Update STATUSES in rows.mjs and the list in statuses.mjs, docs/write-sprint.md and this test with the schema."
-    );
+  it("agrees with a backlog row's status options in tina/tina-lock.json on each status's id, label and order", () => {
+    for (const collection of ["sprintReview", "sprintForecast"]) {
+      assert.deepEqual(
+        SITE_STATUSES.map(({ id, label }) => ({ id, label })),
+        schemaStatuses(collection),
+        `The ${collection} statuses in tina/tina-lock.json and the writer's statuses disagree. After a change to STATUSES in tina/collections/shared.ts, run npm run dev to update the lock, then update STATUSES in rows.mjs, the list in statuses.mjs and docs/write-sprint.md to match.`
+      );
+    }
   });
 
   it("gives every status a label and a meaning", () => {
