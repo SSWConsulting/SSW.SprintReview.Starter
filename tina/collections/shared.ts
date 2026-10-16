@@ -357,12 +357,15 @@ const sharedTemplates: Template[] = [
 ];
 
 // Every section, custom ones included, gets a heading, the subsection switch and a FROM CALL note, so
-// the page can treat them all alike. A custom template must not define fromCall itself. Call notes
-// is that box already, so it gets no second one.
+// the page can treat them all alike. A custom template that already defines fromCall keeps its own,
+// because Tina rejects a duplicate field name. Call notes is that box already, so it gets no second one.
+const needsFromCall = (template: Template) =>
+  template.name !== "callNotes" && !template.fields.some((field) => field.name === "fromCall");
+
 const withCommonFields = (template: Template): Template => ({
   ...template,
   ui: { itemProps: sectionLabel, ...template.ui },
-  fields: [heading, subsection, ...template.fields, ...(template.name === "callNotes" ? [] : [fromCall()])],
+  fields: [heading, subsection, ...template.fields, ...(needsFromCall(template) ? [fromCall()] : [])],
 });
 
 /**

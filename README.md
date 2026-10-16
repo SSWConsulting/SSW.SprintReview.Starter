@@ -72,9 +72,9 @@ and Overall Project Snapshot. A new forecast starts with The Team, Sprint Backlo
 Tick **Part of the section above** to show a section with a smaller heading, as part of the one before
 it. Give a figure, list or text a **Placeholder** to say what belongs there until someone fills it in.
 
-Every section except Call notes (which is that box already), and Sprint Details and the retro, has a **From the call** box. What you type there is drawn
-as a yellow FROM CALL note under the content. A section holding only that note still counts as filled, so
-its heading stays in the email.
+Every section has a **From the call** box, as do Sprint Details and the retro. Call notes is the one
+exception, because it is that box already. What you type there is drawn as a yellow FROM CALL note under
+the content. A section holding only that note still counts as filled, so its heading stays in the email.
 
 ### Finding your way around the editor
 

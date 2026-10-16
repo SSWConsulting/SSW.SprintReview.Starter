@@ -184,8 +184,10 @@ built so the page and the email cannot drift apart:
   capitals and joined by `gap()`, never `text-transform`. Every section can carry one, except Call notes, which is
   that box already: `fromCall` is one string field (`fromCall()` in `tina/collections/fields.ts`, which a goal uses
   too) that `withCommonFields` adds to every other template, so no template, custom ones included, defines its own,
-  and a renderer never draws one. Every note is drawn by `FromCall` (`components/sprint/from-call.tsx`), which draws
-  nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all use it.
+  and a renderer never draws one. A custom template saved with its own `fromCall` keeps it and gets no second one,
+  because Tina rejects a duplicate field name. Every note is drawn by `FromCall` (`components/sprint/from-call.tsx`),
+  which draws nothing for a blank or whitespace-only note: the section list, Sprint Details, the retro and a goal all
+  use it.
   `SectionGroups` in `components/sprint/sections.tsx` draws a section's note once, 12px under the content, with
   `tinaField(section, "fromCall")` on the box. The fixed parts keep theirs in `details.fromCall` (Sprint Details) and
   `retro.fromCall`, and a goal keeps its own. `isEmpty` is true only for a section with an empty body and no note
