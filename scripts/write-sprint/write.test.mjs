@@ -634,6 +634,51 @@ describe("a bad input", () => {
     untouched(makeSite(), ["--cache", input("cache.json"), "--extras", variant("extras.json", (data) => delete data.format)], /extras.json has no "format" field/);
   });
 
+  it("refuses an array field that holds an object, naming it, before migrating an old-shape site", () => {
+    const cache = variant("cache.json", (data) => (data.items = {}));
+    untouched(makeSite(oldShapeSprints), ["--cache", cache], /cache\.json has "items" as an object, and it must be an array\./);
+  });
+
+  it("refuses every array field of the cache and the extras that holds something else, with nothing changed", async () => {
+    const site = makeSite(oldShapeSprints);
+    const before = snapshot(site);
+    const cacheFields = {
+      items: (data) => (data.items = {}),
+      next_sprint_items: (data) => (data.next_sprint_items = "none"),
+      ready_backlog_items: (data) => (data.ready_backlog_items = {}),
+      team: (data) => (data.team = 4),
+      "items[0].assignees": (data) => (data.items[0].assignees = {}),
+      "next_sprint_items[0].labels_or_tags": (data) => (data.next_sprint_items = [{ title: "Next", labels_or_tags: "armada" }]),
+    };
+    const extrasFields = {
+      references: (data) => (data.references = {}),
+      custom_sections: (data) => (data.custom_sections = {}),
+      figures: (data) => (data.figures = {}),
+      "review.goals": (data) => (data.review.goals = "Ship it"),
+      "review.committed": (data) => (data.review.committed = {}),
+      "review.velocity": (data) => (data.review.velocity = {}),
+      "review.aiTools": (data) => (data.review.aiTools = {}),
+      "review.publicHolidays": (data) => (data.review.publicHolidays = {}),
+      "forecast.goals": (data) => (data.forecast.goals = {}),
+      "forecast.publicHolidays": (data) => (data.forecast.publicHolidays = "Mon 26 Jan"),
+      "forecast.team": (data) => (data.forecast.team = {}),
+      "forecast.addFromReady": (data) => (data.forecast.addFromReady = "120"),
+      "custom_sections[0].columns": (data) => (data.custom_sections[0].columns = "Client"),
+    };
+    const refuses = async (options, name) =>
+      assert.rejects(write(site, options), (error) => error.message.includes(`has "${name}" as `) && error.message.includes("must be an array"), name);
+    for (const [name, edit] of Object.entries(cacheFields)) await refuses({ cache: variant("cache.json", edit) }, name);
+    for (const [name, edit] of Object.entries(extrasFields)) await refuses({ extras: variant("extras.json", edit) }, name);
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("reads an array field that is null as left out", async () => {
+    const cache = variant("cache.json", (data) => Object.assign(data, { next_sprint_items: null, ready_backlog_items: null, team: null }));
+    const extras = variant("extras.json", (data) => Object.assign(data, { references: null, figures: null, review: { ...data.review, goals: null }, forecast: { addFromReady: null } }));
+    const report = await write(makeSite(), { cache, extras });
+    assert.equal(report.review.items, 13);
+  });
+
   it("refuses a Sprint the cache does not hold", () => {
     untouched(makeSite(), [...defaultArgs(), "--sprint", "8"], /The cache holds Sprint 9, not Sprint 8/);
   });

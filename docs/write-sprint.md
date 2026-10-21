@@ -35,8 +35,8 @@ A command the writer does not know prints this help and an `ERROR: Unknown comma
 
 ## What a run does
 
-1. Reads the cache and the extras and checks their `format`. A problem here stops the run before anything is
-   migrated or written.
+1. Reads the cache and the extras and checks their `format` and that every field typed as an array (below) is one.
+   A problem here stops the run before anything is migrated or written.
 2. Runs the starter's migrations over `content/` (`scripts/migrate.mjs`), so every Sprint file is in the shape this
    writer's schema expects. A dry run migrates a throwaway copy, so its preview matches a real run. A migration
    that would still change a file on another run stops the run. A saved file that is not valid JSON stops it too.
@@ -73,6 +73,9 @@ Every file a caller hands the writer carries `"format": 1`: the cache, the extra
 - A file with a format newer than the writer reads is refused, and the message names it: `... is input format 2,
   and this writer reads format 1`. The fix is to merge the starter's latest changes into the site (`git merge
   starter/main`, then `npm ci`) and run again.
+- A field of the cache or the extras typed as an array in the tables below that holds an object, a string or a number is
+  refused, and the message names the field: `... has "items" as an object, and it must be an array`. `null` reads as left
+  out.
 - A file read from standard input (`-`) is named `Standard input` in these messages.
 - A new optional field does not change the format. Changing what a field means, or making a new field required,
   does. A writer that reads more than one format lists them all in `inputFormats`.
