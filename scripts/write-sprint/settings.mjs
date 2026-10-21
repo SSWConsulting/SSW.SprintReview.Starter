@@ -61,6 +61,8 @@ function checkChanges(changes) {
       if (field.required) fail(`"${name}" is required, so it cannot be removed. The fields are: ${fieldList()}.`);
     } else if (!FITS[field.type](value)) {
       fail(`"${name}" takes ${TAKES[field.type]}, not ${JSON.stringify(value)}. The fields are: ${fieldList()}.`);
+    } else if (field.required && typeof value === "string" && !value.trim()) {
+      fail(`"${name}" is required, so it cannot be blank. The fields are: ${fieldList()}.`);
     }
   }
 }

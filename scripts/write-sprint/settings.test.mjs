@@ -139,6 +139,23 @@ describe("settings --set", () => {
     assert.deepEqual(snapshot(site), before);
   });
 
+  it("will not blank the required team name", async () => {
+    const site = makeSite();
+    const before = snapshot(site);
+    for (const teamName of ["", "  ", "\n\t"]) {
+      await assert.rejects(set(site, { teamName }), /"teamName" is required, so it cannot be blank\./, JSON.stringify(teamName));
+    }
+    await assert.rejects(set(site, { teamName: "  ", signature: "Cheers" }), /"teamName" is required, so it cannot be blank\./);
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("still lets an optional text field be blank", async () => {
+    const site = makeSite();
+    const report = await set(site, { boardLabel: "" });
+    assert.deepEqual(report.set, { boardLabel: "" });
+    assert.equal(readSite(site, FILE).boardLabel, "");
+  });
+
   it("says what it would do on a dry run and writes nothing", async () => {
     const site = makeSite();
     const before = snapshot(site);

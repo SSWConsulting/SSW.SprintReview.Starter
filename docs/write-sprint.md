@@ -305,7 +305,7 @@ The patch is one JSON object. Its `format` is checked as above and is not writte
 
 - A key that is not a Settings field, or a value that is not the field's type, stops the command with `ERROR:` and
   the fields it knows. The whole patch is checked first, so a refused patch writes nothing.
-- `null` removes the field. The required `teamName` cannot be removed.
+- `null` removes the field. The required `teamName` cannot be removed, and cannot be set to an empty or blank string.
 - The values are merged into `settings.json`. Fields the patch leaves out keep their values. The file is written with
   a 2-space indent and a trailing newline.
 
