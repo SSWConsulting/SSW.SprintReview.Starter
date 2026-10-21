@@ -52,7 +52,7 @@ export function Details({
   const details = doc.details;
   const holidays = present(details?.publicHolidays).map((holiday) => holiday.text);
   const durationText = duration(details);
-  const oldShape = !details?.startDate && !!doc.startDate;
+  const oldShape = !!doc.startDate || doc.workingDays != null;
 
   const sprint: DetailRow = { label: "Sprint", value: doc.number, field: field(doc, "number"), empty: doc.number == null, prompt: "Set the Sprint number" };
   const durationRow: DetailRow = {

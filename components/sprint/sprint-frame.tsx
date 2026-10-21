@@ -35,6 +35,7 @@ export type SprintDoc = {
   details?: SprintDetails | null;
   /** Set only on a file saved before Sprint Details was a group. */
   startDate?: string | null;
+  workingDays?: number | null;
   references?: ({ label?: string | null; url?: string | null } | null)[] | null;
   email?: { subject?: string | null; to?: string | null; cc?: string | null } | null;
 };

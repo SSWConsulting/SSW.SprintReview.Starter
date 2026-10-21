@@ -98,8 +98,10 @@ built so the page and the email cannot drift apart:
   focused; a document with no `details` saved falls back to `tinaField(doc, "details")`. The Sprint row opens the top-level
   number. `attendees` is one rich-text field (bold, italic and link), drawn as one line through `RichText` with one hook on
   the row. A file saved before the group keeps these fields at the top level, where the page cannot read them. The top-level
-  `startDate` stays in the schema as Sprint start (old), hidden from the form, only so the Duration row can tell such a file apart and say to run
-  `npm run migrate`. Remove it once no site holds the old shape.
+  `startDate` and `workingDays` stay in the schema (`oldShapeFields` in `tina/collections/shared.ts`) as Sprint start (old) and
+  Working days (old), hidden from the form, only so the Duration row can tell such a file apart and say to run `npm run migrate`.
+  Every file made from the old default item holds `workingDays`, so a file with no dates yet is caught; one holding neither
+  (say, only a Product Owner) is not. Remove both once no site holds the old shape.
 - The document form is short on purpose: Sprint number, Sprint Details, Sprint Goals, Sections, Retrospective, References,
   Email header, then any other field. Tina cannot open a list from a click (a `tinaField(doc, "goals")` hook opens a blank
   item form), so the way to the Goals and Sections lists, for reordering and deleting, is the breadcrumb: from any item
