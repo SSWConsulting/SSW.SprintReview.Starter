@@ -25,15 +25,15 @@ export const ownSection = (sections: Maybe<Maybe<SectionBlock>[]>, heading: stri
   (sections ?? []).find((section): section is SectionBlock => !!section && named(section, heading) && !isBlank(section));
 
 /**
- * The sections without a blank one under the heading of a fixed block, so the page and the copy both skip it.
- * Pass the same fixed blocks the page draws, and a test of the body alone: a blank section's FROM CALL note is
- * drawn under the fixed block instead (`blankWithNote`), so it must not also draw in the list under a second heading.
+ * Whether the section is a blank one under the heading of a fixed block. The page draws such a section as that
+ * block: it is left off the list, and its FROM CALL note (`blankWithNote`) and the subsections after it draw under
+ * the block. Pass a test of the body alone, so a section holding only a note counts as blank.
  */
-export const withoutBlank = (
-  sections: Maybe<Maybe<SectionBlock>[]>,
+export const isBlankFixed = (
+  section: Maybe<SectionBlock>,
   fixed: { heading: string }[],
   isBlank: (section: SectionBlock) => boolean
-) => (sections ?? []).filter((section) => !section || !fixed.some((block) => named(section, block.heading)) || !isBlank(section));
+) => !!section && fixed.some((block) => named(section, block.heading)) && isBlank(section);
 
 /** The blank sections under a fixed block's heading that carry a FROM CALL note, in list order. */
 export const blankWithNote = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, isBlank: (section: SectionBlock) => boolean) =>

@@ -39,6 +39,7 @@ export function Details({
   settings,
   committedPoints,
   notes,
+  subsections,
 }: {
   doc: SprintDoc;
   kind: SprintKind;
@@ -47,18 +48,20 @@ export function Details({
   committedPoints: number;
   /** The FROM CALL notes under the rows: the group's own, then those of blank sections of this name. */
   notes: FromCallNote[];
+  /** The subsections of a blank own Sprint Details section, drawn after the notes. */
+  subsections?: React.ReactNode;
 }) {
   const review = kind === "review";
   const details = doc.details;
   const holidays = present(details?.publicHolidays).map((holiday) => holiday.text);
   const durationText = duration(details);
-  const oldShape = !details?.startDate && !!doc.startDate;
+  const oldShape = !!doc.startDate || doc.workingDays != null;
 
   const sprint: DetailRow = { label: "Sprint", value: doc.number, field: field(doc, "number"), empty: doc.number == null, prompt: "Set the Sprint number" };
   const durationRow: DetailRow = {
     label: "Duration",
     value: durationText,
-    field: oldShape ? field(doc, "startDate") : detailsHook(doc, "startDate"),
+    field: detailsHook(doc, "startDate"),
     empty: !durationText,
     prompt: oldShape ? OLD_SHAPE : "Set the Sprint start and end dates",
   };
@@ -147,6 +150,7 @@ export function Details({
       <H2>Sprint Details</H2>
       <DetailsTable rows={rows} />
       <FromCalls notes={notes} githubOwner={settings.githubOwner} />
+      {subsections}
     </Section>
   );
 }

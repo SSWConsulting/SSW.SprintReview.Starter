@@ -1,6 +1,6 @@
 import type { Collection } from "tinacms";
 import { fromCall } from "./fields";
-import { GOAL_STATUSES, detailsField, emailField, numberField, oldStartDateField, referencesField, sectionsField, sprintFilename } from "./shared";
+import { GOAL_STATUSES, detailsField, emailField, numberField, oldShapeFields, referencesField, sectionsField, sprintFilename } from "./shared";
 
 const sprintForecast: Collection = {
   label: "Sprint Forecasts",
@@ -41,7 +41,7 @@ const sprintForecast: Collection = {
       description: "The quoted line under the greeting. Left blank, SSW's standard wording is used",
       ui: { component: "textarea" },
     },
-    oldStartDateField,
+    ...oldShapeFields,
   ],
   ui: {
     filename: sprintFilename,

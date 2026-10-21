@@ -8,10 +8,9 @@ import { Details } from "../../../components/sprint/details";
 import { Goals } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
 import { detailsHook } from "../../../components/sprint/section-kit";
-import { Sections, TopCallouts, fixedBlock, isBodyEmpty, splitGroups } from "../../../components/sprint/sections";
+import { type FixedBlock, FixedSubsections, Sections, TopCallouts, fixedBlock, splitGroups } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
-import { withoutBlank } from "../../../lib/sections";
 
 interface ClientPageProps {
   query: string;
@@ -36,7 +35,10 @@ export default function SprintReviewPage(props: ClientPageProps) {
   const detailsBlock = fixedBlock(sections, "Sprint Details", { text: review.details?.fromCall, tinaField: detailsHook(review, "fromCall") });
   const referencesBlock = fixedBlock(sections, "References");
   const fixed = [detailsBlock, referencesBlock];
-  const { top, rest } = splitGroups(withoutBlank(sections, fixed, isBodyEmpty));
+  const { top, rest } = splitGroups(sections, fixed);
+  const under = (block: FixedBlock) => (
+    <FixedSubsections block={block} fixed={fixed} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
+  );
 
   return (
     <div className="review">
@@ -51,10 +53,10 @@ export default function SprintReviewPage(props: ClientPageProps) {
           <Masthead doc={review} settings={settings} title={`${settings.teamName} - Sprint ${review.number} Review + Retro`} />
           <TopCallouts groups={top} fixed={fixed} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
           <Goals doc={review} kind="review" githubOwner={settings.githubOwner} />
-          {detailsBlock.section ? null : <Details doc={review} kind="review" settings={settings} committedPoints={0} notes={detailsBlock.notes} />}
+          {detailsBlock.section ? null : <Details doc={review} kind="review" settings={settings} committedPoints={0} notes={detailsBlock.notes} subsections={under(detailsBlock)} />}
           <Sections groups={rest} fixed={fixed} kind="review" githubOwner={settings.githubOwner} sprintNumber={review.number} />
           <RetroSection doc={review} githubOwner={settings.githubOwner} />
-          {referencesBlock.section ? null : <References doc={review} kind="review" settings={settings} notes={referencesBlock.notes} />}
+          {referencesBlock.section ? null : <References doc={review} kind="review" settings={settings} notes={referencesBlock.notes} subsections={under(referencesBlock)} />}
           <Footer team={settings.teamName} name="Review + Retro" number={review.number} />
         </Sheet>
       </div>

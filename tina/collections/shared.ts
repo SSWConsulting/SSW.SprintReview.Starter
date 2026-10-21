@@ -431,16 +431,15 @@ export const detailsField = ({ kind }: { kind: "review" | "forecast" }): TinaFie
 };
 
 /**
- * The Sprint start of a file saved before Sprint Details was a group. A new file never holds it, so the form hides it;
- * it is read so the page can tell an old file apart and say to run `npm run migrate`. Remove it once no site holds
- * the old shape.
+ * The Sprint start and working days of a file saved before Sprint Details was a group. A new file never holds them,
+ * so the form hides them; they are read so the page can tell an old file apart and say to run `npm run migrate`.
+ * Every file made from the old default item holds `workingDays`, so that catches one with no dates yet.
+ * Remove them once no site holds the old shape.
  */
-export const oldStartDateField: TinaField = {
-  type: "datetime",
-  name: "startDate",
-  label: "Sprint start (old)",
-  ui: { component: "hidden" },
-};
+export const oldShapeFields: TinaField[] = [
+  { type: "datetime", name: "startDate", label: "Sprint start (old)", ui: { component: "hidden" } },
+  { type: "number", name: "workingDays", label: "Working days (old)", ui: { component: "hidden" } },
+];
 
 export const referencesField: TinaField = {
   type: "object",

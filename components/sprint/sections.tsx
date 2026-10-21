@@ -6,7 +6,7 @@ import { RichText } from "../email/rich-text";
 import { caps, colour, label } from "../email/theme";
 import { itemId, linkify } from "../../lib/refs";
 import { isRichTextEmpty, type RichTextValue } from "../../lib/rich-text";
-import { blankWithNote, hasItems, ownSection, templateOf } from "../../lib/sections";
+import { blankWithNote, hasItems, isBlankFixed, ownSection, templateOf } from "../../lib/sections";
 import { CallNotes, isCallNotesEmpty } from "./call-notes";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { Figures, isFiguresEmpty } from "./figures";
@@ -423,9 +423,15 @@ const grouped = (sections: Maybe<Maybe<SectionBlock>[]>) =>
     return groups;
   }, []);
 
-/** The sections cut into groups once: those led by a top Call notes block (with their subsections), and the rest. */
-export const splitGroups = (sections: Maybe<Maybe<SectionBlock>[]>) => {
-  const all = grouped(sections);
+/**
+ * The sections cut into groups once: those led by a top Call notes block (with their subsections), and the rest.
+ * A blank section under a fixed block's heading is left out with the subsections after it, which draw under the block.
+ */
+export const splitGroups = (sections: Maybe<Maybe<SectionBlock>[]>, fixed: { heading: string }[] = []) => {
+  const blank = (section: SectionBlock) => isBlankFixed(section, fixed, isBodyEmpty);
+  const all = grouped(sections)
+    .filter((group) => !blank(group.main))
+    .map((group) => ({ ...group, subsections: group.subsections.filter((sub) => !blank(sub)) }));
   return { top: all.filter((group) => isTop(group.main)), rest: all.filter((group) => !isTop(group.main)) };
 };
 
@@ -437,10 +443,11 @@ type Props = {
 
 /**
  * What the page keeps outside the sections for a fixed block (Sprint Details, References): the document's own
- * section of that name, which stands in for the block once its body has content, and the FROM CALL notes drawn
- * under whichever is shown. A blank section of that name is left off the list and its note joins these.
+ * section of that name, which stands in for the block once its body has content, and what is drawn under whichever
+ * is shown. A blank section of that name is left off the list, and its FROM CALL note joins `notes` while the
+ * subsections after it become `subsections`.
  */
-export type FixedBlock = { heading: string; section?: SectionBlock; notes: FromCallNote[] };
+export type FixedBlock = { heading: string; section?: SectionBlock; notes: FromCallNote[]; subsections: SectionBlock[] };
 
 export const fixedBlock = (sections: Maybe<Maybe<SectionBlock>[]>, heading: string, own?: FromCallNote): FixedBlock => ({
   heading,
@@ -449,9 +456,14 @@ export const fixedBlock = (sections: Maybe<Maybe<SectionBlock>[]>, heading: stri
     ...(own ? [own] : []),
     ...blankWithNote(sections, heading, isBodyEmpty).map((section) => ({ text: section.fromCall, tinaField: field(section, "fromCall") })),
   ],
+  subsections: grouped(sections)
+    .filter((group) => isBlankFixed(group.main, [{ heading }], isBodyEmpty))
+    .flatMap((group) => group.subsections),
 });
 
-function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixed }: Props & { groups: Group[]; fixed?: FixedBlock[] }) {
+type Drawing = Props & { fixed?: FixedBlock[] };
+
+function drawing({ kind, githubOwner, sprintNumber, fixed }: Drawing) {
   const body = (section: SectionBlock) => {
     const Renderer = rendererFor(section)!;
     return <Renderer section={section} kind={kind} githubOwner={githubOwner} sprintNumber={sprintNumber} />;
@@ -460,10 +472,46 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixed }: Props
   const note = (section: SectionBlock) => (
     <FromCall text={section.fromCall} tinaField={field(section, "fromCall")} top={isBodyEmpty(section) ? 0 : 12} githubOwner={githubOwner} />
   );
-  // The notes of a fixed block go under the section that stands in for it.
-  const fixedUnder = (section: SectionBlock) => (
-    <FromCalls notes={(fixed ?? []).filter((block) => block.section === section).flatMap((block) => block.notes)} githubOwner={githubOwner} />
+  const subsection = (sub: SectionBlock, key: string, gap: { top: number; bottom: number }, dropped: boolean, name: string) => (
+    <div
+      key={key}
+      data-tina-field={field(sub)}
+      data-copy={dropped ? "empty" : undefined}
+      data-empty-label={dropped ? sub.heading || name : undefined}
+      style={dropped ? { paddingBottom: `${gap.bottom}px` } : undefined}
+    >
+      {sub.heading ? (
+        <H3 top={gap.top} tinaField={field(sub, "heading")}>
+          {sub.heading}
+        </H3>
+      ) : null}
+      {body(sub)}
+      {note(sub)}
+      {fixedUnder(sub)}
+    </div>
   );
+  // The subsections of a blank section a fixed block replaced. Something is always drawn above them, so the first has its gap.
+  const held = (subsections: SectionBlock[], name: string) => {
+    const shown = subsections.filter((sub) => !isBlankFixed(sub, fixed ?? [], isBodyEmpty));
+    const dropped = shown.map(isEmpty);
+    const gaps = spaced([false, ...dropped]);
+    return shown.map((sub, index) => subsection(sub, `${name}-${index}`, gaps[index + 1], dropped[index], name));
+  };
+  // What a fixed block draws under the section that stands in for it: its notes, then the subsections held for it.
+  const fixedUnder = (section: SectionBlock) => {
+    const blocks = (fixed ?? []).filter((block) => block.section === section);
+    return (
+      <>
+        <FromCalls notes={blocks.flatMap((block) => block.notes)} githubOwner={githubOwner} />
+        {blocks.flatMap((block) => held(block.subsections, block.heading))}
+      </>
+    );
+  };
+  return { body, note, subsection, held, fixedUnder };
+}
+
+function SectionGroups({ groups, ...props }: Drawing & { groups: Group[] }) {
+  const { body, note, subsection, fixedUnder } = drawing(props);
   return (
     <>
       {groups.map(({ main, subsections }, index) => {
@@ -486,24 +534,7 @@ function SectionGroups({ groups, kind, githubOwner, sprintNumber, fixed }: Props
                 {fixedUnder(main)}
               </>
             )}
-            {subsections.map((sub, subIndex) => (
-              <div
-                key={subIndex}
-                data-tina-field={field(sub)}
-                data-copy={subEmpty[subIndex] ? "empty" : undefined}
-                data-empty-label={subEmpty[subIndex] ? sub.heading || name : undefined}
-                style={subEmpty[subIndex] ? { paddingBottom: `${gaps[subIndex + 1].bottom}px` } : undefined}
-              >
-                {sub.heading ? (
-                  <H3 top={gaps[subIndex + 1].top} tinaField={field(sub, "heading")}>
-                    {sub.heading}
-                  </H3>
-                ) : null}
-                {body(sub)}
-                {note(sub)}
-                {fixedUnder(sub)}
-              </div>
-            ))}
+            {subsections.map((sub, subIndex) => subsection(sub, String(subIndex), gaps[subIndex + 1], subEmpty[subIndex], name))}
           </Section>
         );
       })}
@@ -516,3 +547,8 @@ export const Sections = SectionGroups;
 
 /** The Call notes blocks ticked "Show above Sprint Goals", which sit between the masthead and the goals. */
 export const TopCallouts = SectionGroups;
+
+/** The subsections of a blank own Sprint Details or References section, drawn under the fixed block that stands in for it. */
+export function FixedSubsections({ block, ...props }: Drawing & { block: FixedBlock }) {
+  return <>{drawing(props).held(block.subsections, block.heading)}</>;
+}
