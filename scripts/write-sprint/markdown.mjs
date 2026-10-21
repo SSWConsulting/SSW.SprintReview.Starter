@@ -5,9 +5,9 @@ import { isObject, list, note } from "./common.mjs";
 // A line of plain text as markdown that reads back as the same characters, and a typed <T> is not read as HTML. Tina may
 // still rewrite the line on its first save, for example by turning a web address into a link, but the words stay the same.
 const LEAD_ESCAPES = [
-  [/^(#{1,6}\s|>|[-+]\s)/, "\\$1"],
-  [/^(\d+)([.)]\s)/, "$1\\$2"],
-  [/^([-=]{3,})\s*$/, "\\$1"],
+  [/^(#{1,6}(\s|$)|>|[-+](\s|$))/, "\\$1"],
+  [/^(\d+)([.)](\s|$))/, "$1\\$2"],
+  [/^([-=]+)\s*$/, "\\$1"],
 ];
 
 // A web address stays as typed: Tina links it, and a backslash inside would show in the text and break the target.
