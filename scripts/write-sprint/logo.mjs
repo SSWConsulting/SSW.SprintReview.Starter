@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { fail } from "./common.mjs";
+import { compactUrl, fail } from "./common.mjs";
 import { requireSite } from "./files.mjs";
 import { patchSettings, readSettings } from "./settings.mjs";
 
@@ -32,7 +32,21 @@ function readLocal(path) {
 
 const EXTENSIONS = { png: [".png"], jpg: [".jpg", ".jpeg"], gif: [".gif"], webp: [".webp"], svg: [".svg"] };
 // The site serves the logo from its own origin, beside the Tina admin's sign-in, so an SVG may not run anything.
-const ACTIVE_SVG = /<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:/i;
+const ACTIVE_SVG = /<([\w.-]+:)?(script|foreignObject)\b|\son[a-z]+\s*=|javascript:/i;
+// Letters have no named reference, so only the colon and the tab and newline a browser skips in a scheme need a name.
+const NAMED_REFERENCES = { colon: ":", Tab: "\t", NewLine: "\n" };
+
+// A browser decodes the character references in an attribute value, so jav&#x61;script&colon; is a javascript: link to it.
+const decodeReferences = (value) =>
+  value.replace(/&(?:#(\d+);?|#[xX]([\da-fA-F]+);?|(colon|Tab|NewLine);)/g, (_, decimal, hex, name) => {
+    const code = decimal ? Number(decimal) : hex ? parseInt(hex, 16) : null;
+    return code === null ? NAMED_REFERENCES[name] : code <= 0x10ffff ? String.fromCodePoint(code) : "";
+  });
+
+function holdsScript(svg) {
+  const values = [...svg.matchAll(/=\s*(?:"([^"]*)"|'([^']*)')/g)].map((match) => match[1] ?? match[2]);
+  return ACTIVE_SVG.test(svg) || values.some((value) => /javascript:/i.test(compactUrl(decodeReferences(value))));
+}
 
 // What the bytes are, whatever the name or the server says, so a sign-in page saved from a share link is refused.
 function imageType(bytes) {
@@ -71,7 +85,7 @@ export async function setLogo(root, { file, width }) {
   const name = EXTENSIONS[type].includes(extension) ? given : `${given.slice(0, given.length - extension.length) || "logo"}.${type}`;
   let svgSize = null;
   if (type === "svg") {
-    if (ACTIVE_SVG.test(bytes.toString("utf8"))) fail(`${source} holds script (a <script> or <foreignObject> element, an on... attribute or a javascript: link). Save the logo without it.`);
+    if (holdsScript(bytes.toString("utf8"))) fail(`${source} holds script (a <script> or <foreignObject> element, an on... attribute or a javascript: link). Save the logo without it.`);
     const sized = sizedSvg(bytes, source);
     bytes = sized.bytes;
     svgSize = sized.size;

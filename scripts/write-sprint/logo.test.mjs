@@ -157,6 +157,7 @@ describe("logo, an SVG", () => {
       '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>',
       '<svg viewBox="0 0 10 10"><foreignObject><div/></foreignObject></svg>',
       '<svg viewBox="0 0 10 10"><a href="javascript:alert(1)"><path d="M0 0"/></a></svg>',
+      '<svg xmlns:s="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><s:script>alert(1)</s:script></svg>',
     ];
     for (const svg of pages) {
       const site = makeSite();
@@ -168,6 +169,38 @@ describe("logo, an SVG", () => {
       await assert.rejects(setLogo(site, { file: source("logo.svg", svg) }), /holds script .* Save the logo without it\./);
       noLogoWritten(site);
     }
+  });
+});
+
+describe("logo, an SVG with a javascript: link written in character references", () => {
+  const link = (href, attribute = "href") => `<svg viewBox="0 0 10 10"><a ${attribute}="${href}"><path d="M0 0"/></a></svg>`;
+
+  it("is refused with nothing copied, however the scheme is written", async () => {
+    const encoded = [
+      link("jav&#x61;script:alert(1)"),
+      link("jav&#X61;script:alert(1)"),
+      link("&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;:alert(1)"),
+      link("&#106avascript:alert(1)"),
+      link("javascript&colon;alert(1)"),
+      link("java&Tab;script:alert(1)"),
+      link("java&#9;&#x0A;script:alert(1)"),
+      link("java\nscript:alert(1)"),
+      link("&#x20;jav&#x61;script:alert(1)", "xlink:href"),
+      "<svg viewBox=\"0 0 10 10\"><a href='jav&#x61;script:alert(1)'><path d=\"M0 0\"/></a></svg>",
+      '<svg viewBox="0 0 10 10"><animate attributeName="href" values="jav&#x61;script:alert(1)"/></svg>',
+    ];
+    for (const svg of encoded) {
+      const site = makeSite();
+      await assert.rejects(setLogo(site, { file: source("logo.svg", svg) }), /holds script .* Save the logo without it\./, svg);
+      noLogoWritten(site);
+    }
+  });
+
+  it("is not confused by references that do not make a script link", async () => {
+    const svg = '<svg viewBox="0 0 10 10"><title>Tom &amp; Jerry &#169;</title><a href="https://example.com/?a=1&amp;b=2"><path d="M0 0"/></a><text>&#x6A;&#97;va</text></svg>';
+    const site = makeSite();
+    const report = await setLogo(site, { file: source("logo.svg", svg) });
+    assert.match(readFileSync(join(site, report.file), "utf8"), /Tom &amp; Jerry/);
   });
 });
 

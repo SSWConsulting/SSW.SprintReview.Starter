@@ -337,8 +337,10 @@ so nothing is set.` `--dry-run` starts with `Dry run: nothing is written.` and s
 - The bytes must be a PNG, JPEG, GIF, WebP or SVG image, whatever the name or the server says, so a sign-in page
   saved from a share link is refused. The copy's extension follows the bytes: a PNG named `mark.jpg` or `mark` is
   saved as `mark.png`.
-- An SVG holding script (a `<script>` or `<foreignObject>` element, an `on...` attribute or a `javascript:` link) is
-  refused, because the site serves the logo from its own origin. A refused file leaves nothing copied.
+- An SVG holding script (a `<script>` or `<foreignObject>` element, with or without a namespace prefix, an `on...`
+  attribute or a `javascript:` link) is refused, because the site serves the logo from its own origin. A link is read as
+  a browser reads it, so `jav&#x61;script:`, `javascript&colon;` and a tab or newline inside the word are caught too.
+  A refused file leaves nothing copied.
 - An SVG with a pixel width and height is copied as it is. One without them gets the viewBox's width and height on its
   `<svg>` tag, because Copy for Email redraws an SVG logo as a PNG and needs them. One with neither is refused, and
   nothing is copied.

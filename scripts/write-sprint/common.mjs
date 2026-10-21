@@ -93,7 +93,7 @@ export const blank = (value) => value == null || (typeof value === "string" ? va
 const SAFE_LINK = /^(https?:|mailto:|tel:|\/|#)/i;
 const SAFE_IMAGE = /^(https?:\/\/|\/(?!\/))/i;
 // Browsers ignore control characters and spaces inside a scheme, so a check reads without them.
-const compactUrl = (url) => String(url).replace(/[\u0000-\u001f\u007f\s]+/g, "");
+export const compactUrl = (url) => String(url).replace(/[\u0000-\u001f\u007f\s]+/g, "");
 export const safeLink = (url) => SAFE_LINK.test(compactUrl(url));
 export const safeImage = (url) => SAFE_IMAGE.test(compactUrl(url));
 
