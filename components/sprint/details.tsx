@@ -58,7 +58,7 @@ export function Details({
   const durationRow: DetailRow = {
     label: "Duration",
     value: durationText,
-    field: oldShape ? field(doc, "startDate") : detailsHook(doc, "startDate"),
+    field: detailsHook(doc, "startDate"),
     empty: !durationText,
     prompt: oldShape ? OLD_SHAPE : "Set the Sprint start and end dates",
   };
