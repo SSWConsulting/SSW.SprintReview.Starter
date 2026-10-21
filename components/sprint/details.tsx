@@ -39,6 +39,7 @@ export function Details({
   settings,
   committedPoints,
   notes,
+  subsections,
 }: {
   doc: SprintDoc;
   kind: SprintKind;
@@ -47,6 +48,8 @@ export function Details({
   committedPoints: number;
   /** The FROM CALL notes under the rows: the group's own, then those of blank sections of this name. */
   notes: FromCallNote[];
+  /** The subsections of a blank own Sprint Details section, drawn after the notes. */
+  subsections?: React.ReactNode;
 }) {
   const review = kind === "review";
   const details = doc.details;
@@ -147,6 +150,7 @@ export function Details({
       <H2>Sprint Details</H2>
       <DetailsTable rows={rows} />
       <FromCalls notes={notes} githubOwner={settings.githubOwner} />
+      {subsections}
     </Section>
   );
 }

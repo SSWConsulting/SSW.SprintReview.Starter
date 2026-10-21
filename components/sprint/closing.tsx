@@ -65,17 +65,19 @@ export function RetroSection({ doc, githubOwner }: { doc: { retro?: Maybe<Retro>
   );
 }
 
-/** The rule, the Project Portal, and any links the team adds. `notes` are the FROM CALL notes of blank sections of this name. */
+/** The rule, the Project Portal, and any links the team adds. `notes` and `subsections` come from blank sections of this name. */
 export function References({
   doc,
   kind,
   settings,
   notes,
+  subsections,
 }: {
   doc: SprintDoc;
   kind: SprintKind;
   settings: Settings;
   notes: FromCallNote[];
+  subsections?: React.ReactNode;
 }) {
   const rule = kind === "review" ? RULE_REVIEW : RULE_FORECAST;
   const fixed = [
@@ -114,6 +116,7 @@ export function References({
         }
       />
       <FromCalls notes={notes} githubOwner={settings.githubOwner} />
+      {subsections}
     </Section>
   );
 }

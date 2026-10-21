@@ -155,9 +155,10 @@ built so the page and the email cannot drift apart:
   object, not an array, when a list item holds a single raw HTML element, so read it through `kids()`.
 - A document's own Sprint Details or References section replaces the fixed block of that name only once
   its body has content (`ownSection` with `isBodyEmpty`). A section of that name with an empty body is left off the list,
-  so the fixed block shows alone under one heading, and its FROM CALL note (if it has one) draws under the fixed block
-  (`blankWithNote` in `lib/sections.ts`, `fixedBlock` in `components/sprint/sections.tsx`, `FromCalls`). When an own section does replace the
-  block, `details.fromCall` and then those notes draw under it, after the section's own note, whether it is a main
+  so the fixed block shows alone under one heading. Its FROM CALL note (if it has one) and the subsections ticked after it draw
+  under the fixed block, the note first, so they never join the section above (`blankWithNote` and `isBlankFixed` in
+  `lib/sections.ts`; `fixedBlock`, `splitGroups` and `FixedSubsections` in `components/sprint/sections.tsx`; `FromCalls`). When an own section does replace the
+  block, `details.fromCall`, then those notes, then those subsections draw under it, after the section's own note, whether it is a main
   section or a subsection. The notes keep their own hooks.
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A

@@ -8,10 +8,10 @@ import { Details } from "../../../components/sprint/details";
 import { Goals, Intro } from "../../../components/sprint/goals";
 import { Footer, Masthead, Signature, SprintActions, SprintFooterLinks } from "../../../components/sprint/sprint-frame";
 import { detailsHook } from "../../../components/sprint/section-kit";
-import { Sections, TopCallouts, fixedBlock, isBodyEmpty, splitGroups } from "../../../components/sprint/sections";
+import { type FixedBlock, FixedSubsections, Sections, TopCallouts, fixedBlock, splitGroups } from "../../../components/sprint/sections";
 import type { Settings } from "../../../lib/settings";
 import type { SiblingLink } from "../../../lib/sibling";
-import { backlogOf, backlogPoints, withoutBlank } from "../../../lib/sections";
+import { backlogOf, backlogPoints } from "../../../lib/sections";
 
 interface ClientPageProps {
   query: string;
@@ -37,7 +37,10 @@ export default function SprintForecastPage(props: ClientPageProps) {
   const detailsBlock = fixedBlock(sections, "Sprint Details", { text: forecast.details?.fromCall, tinaField: detailsHook(forecast, "fromCall") });
   const referencesBlock = fixedBlock(sections, "References");
   const fixed = [detailsBlock, referencesBlock];
-  const { top, rest } = splitGroups(withoutBlank(sections, fixed, isBodyEmpty));
+  const { top, rest } = splitGroups(sections, fixed);
+  const under = (block: FixedBlock) => (
+    <FixedSubsections block={block} fixed={fixed} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
+  );
 
   return (
     <div className="review">
@@ -53,9 +56,9 @@ export default function SprintForecastPage(props: ClientPageProps) {
           <Intro doc={forecast} />
           <TopCallouts groups={top} fixed={fixed} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
           <Goals doc={forecast} kind="forecast" githubOwner={settings.githubOwner} />
-          {detailsBlock.section ? null : <Details doc={forecast} kind="forecast" settings={settings} committedPoints={committedPoints} notes={detailsBlock.notes} />}
+          {detailsBlock.section ? null : <Details doc={forecast} kind="forecast" settings={settings} committedPoints={committedPoints} notes={detailsBlock.notes} subsections={under(detailsBlock)} />}
           <Sections groups={rest} fixed={fixed} kind="forecast" githubOwner={settings.githubOwner} sprintNumber={forecast.number} />
-          {referencesBlock.section ? null : <References doc={forecast} kind="forecast" settings={settings} notes={referencesBlock.notes} />}
+          {referencesBlock.section ? null : <References doc={forecast} kind="forecast" settings={settings} notes={referencesBlock.notes} subsections={under(referencesBlock)} />}
           <Footer team={settings.teamName} name="Forecast" number={forecast.number} />
         </Sheet>
       </div>
