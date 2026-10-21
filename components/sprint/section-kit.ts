@@ -40,6 +40,10 @@ export type SectionRenderer = React.ComponentType<{
 
 export const field = (item: any, name?: string, index?: number) => (item ? tinaField(item, name, index) : undefined);
 
+/** The hook for a Sprint Details field. A document saved with no details has no group to point into, so it opens the group itself. */
+export const detailsHook = (doc: { details?: object | null }, name: string) =>
+  doc.details ? tinaField(doc.details as any, name) : tinaField(doc as any, "details");
+
 export const formatNumber = (value?: number | null) => (value == null ? null : value.toLocaleString("en"));
 
 /** One decimal place, and none for a whole number. */

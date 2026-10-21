@@ -1,19 +1,15 @@
 {
   "number": 12,
-  "startDate": "2026-09-22T00:00:00.000Z",
-  "endDate": "2026-09-28T00:00:00.000Z",
-  "workingDays": 5,
-  "productOwner": "Sam Lee",
-  "recordingUrl": "https://example.com/recordings/sprint-12",
-  "recordingMinutes": 42,
-  "attendees": [
-    "Sam Lee",
-    "Priya Nair",
-    "Jordan Blake",
-    "Mei Tanaka",
-    "Tom Reyes"
-  ],
-  "detailsFromCall": "Priya was out for two days, so we planned 24 points instead of the usual 28.",
+  "details": {
+    "startDate": "2026-09-22T00:00:00.000Z",
+    "endDate": "2026-09-28T00:00:00.000Z",
+    "workingDays": 5,
+    "productOwner": "Sam Lee",
+    "attendees": "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka, Tom Reyes",
+    "recordingUrl": "https://example.com/recordings/sprint-12",
+    "recordingMinutes": 42,
+    "fromCall": "Priya was out for two days, so we planned 24 points instead of the usual 28."
+  },
   "references": [
     {
       "label": "Sprint 12 retro board",
