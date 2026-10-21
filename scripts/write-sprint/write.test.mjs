@@ -354,6 +354,35 @@ describe("references from the extras", () => {
   });
 });
 
+describe("the working days", () => {
+  const reviewOf = async (cacheEdit, extrasEdit = () => {}) => {
+    const site = makeSite();
+    await write(site, { cache: variant("cache.json", cacheEdit), extras: variant("extras.json", extrasEdit) });
+    return readSite(site, REVIEW);
+  };
+  const withoutWorkingDays = (data) => delete data.iteration.working_days;
+  const currentRow = (review) => sectionOf(review, "Recent Velocity").items.find((item) => item.isCurrent);
+
+  it("take a dated weekday holiday off the review's weekdays when the cache has none, as the forecast does", async () => {
+    const review = await reviewOf(withoutWorkingDays);
+    assert.equal(review.details.workingDays, 9);
+    assert.deepEqual(review.details.publicHolidays, ["Mon 12 Jan (Example Day)"]);
+    assert.equal(currentRow(review).workingDays, 9);
+  });
+
+  it("are not reduced by a weekend holiday, one outside the Sprint or one given as text", async () => {
+    const review = await reviewOf(withoutWorkingDays, (data) => {
+      data.review.publicHolidays = [{ date: "2026-01-17", name: "Saturday" }, { date: "2026-01-19", name: "Next Sprint" }, "Founders Day"];
+    });
+    assert.equal(review.details.workingDays, 10);
+  });
+
+  it("are the cache's working_days, or review.workingDays over it, as given", async () => {
+    assert.equal((await reviewOf((data) => (data.iteration.working_days = 8))).details.workingDays, 8);
+    assert.equal((await reviewOf(withoutWorkingDays, (data) => (data.review.workingDays = 7))).details.workingDays, 7);
+  });
+});
+
 describe("an existing forecast", () => {
   it("loses the board rows Planning dropped and keeps a row typed with a link", async () => {
     const site = makeSite();

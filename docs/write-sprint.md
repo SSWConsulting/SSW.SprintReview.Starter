@@ -98,7 +98,7 @@ The board's data for one Sprint. `prepare-sprint-review` writes it, in the shape
 | `iteration.start_date` | `YYYY-MM-DD` | Required. The first day. A longer ISO timestamp is cut to its date. |
 | `iteration.end_date` | `YYYY-MM-DD` | Azure DevOps only: the last day, inclusive. GitHub ignores it. |
 | `iteration.duration_days` | integer | Calendar days, 14 when missing. GitHub: the Sprint ends the day before `start_date` plus this. Azure DevOps: used only when `end_date` is missing. |
-| `iteration.working_days` | integer | The review's working days. Weekdays in the Sprint when missing or 0. |
+| `iteration.working_days` | integer | The review's working days. When missing or 0, the weekdays in the Sprint less the review's dated weekday holidays (`review.publicHolidays`). |
 | `items` | array of items | The Sprint's board items. Each becomes a Sprint Backlog row. |
 | `next_sprint_items` | array of items | What the board already holds for Sprint N+1. When it has items they become the forecast's rows. |
 | `ready_backlog_items` | array of items | Optional. Fills the Backlog Ready card with its length, and is where `forecast.addFromReady` looks. Leave it out for no Backlog Ready figure. |
@@ -203,7 +203,7 @@ that has nothing to add leaves the file out.
 | `aiTools` | array of `{ member, tools, planUsed }` or `"Name - tools"` strings | `planUsed` is a percent from 0 to 100 (send 62 for 62%). Anything else is left blank with a note. |
 | `aiToolsCaption` | string or `{ "markdown": string }` | The takeaway under the AI Tool Usage table. |
 | `snapshot` | object | Values for the Overall Project Snapshot cards, keyed by card id: `open_items`, `committed`, `avg_velocity`, `backlog_ready`. A card's label can change in the starter and its id does not. Any other key is written to a card with that label, with a note. |
-| `publicHolidays` | array of `{ date, name }` or strings | `date` is `YYYY-MM-DD`. Plain text is shown as written but not counted. |
+| `publicHolidays` | array of `{ date, name }` or strings | `date` is `YYYY-MM-DD`. A dated weekday inside the Sprint takes a day off the review's working days when neither `workingDays` nor `iteration.working_days` is given. Plain text is shown as written but not counted. |
 | `workingDays` | number | Overrides `iteration.working_days`. |
 
 `forecast`:

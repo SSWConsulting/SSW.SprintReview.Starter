@@ -89,6 +89,9 @@ function previousReviewFor(site, sprint, extras) {
   return previous;
 }
 
+// How many of a Sprint's weekdays a dated holiday falls on. A holiday on a weekend, or one given as text, takes none off.
+const weekdayHolidaysIn = (holidays, first, last) => holidays.filter((holiday) => holiday.date && holiday.date >= first && holiday.date <= last && !isWeekend(holiday.date)).length;
+
 // Everything both documents are built from, worked out once.
 function planFrom(site, input) {
   const { cache, extras, sprint, start, lastDay, nextStart, nextLast, provider } = input;
@@ -139,12 +142,13 @@ function planFrom(site, input) {
 
   const reviewHolidays = holidaysFrom(extras.review?.publicHolidays);
   const forecastHolidays = holidaysFrom(extras.forecast?.publicHolidays);
-  const holidayHits = forecastHolidays.filter((holiday) => holiday.date && holiday.date >= nextStart && holiday.date <= nextLast && !isWeekend(holiday.date)).length;
+  const reviewHolidayHits = weekdayHolidaysIn(reviewHolidays, start, lastDay);
+  const forecastHolidayHits = weekdayHolidaysIn(forecastHolidays, nextStart, nextLast);
   if (forecastHolidays.some((holiday) => !holiday.date) && toNumber(extras.forecast?.workingDays) == null) {
     note("A public holiday was given as text, so forecast working days are not reduced for it. Send { date, name } or set forecast.workingDays.");
   }
-  const reviewWorkingDays = toNumber(extras.review?.workingDays) ?? (Number(cache.iteration?.working_days) || weekdaysIn(start, lastDay));
-  const forecastWorkingDays = toNumber(extras.forecast?.workingDays) ?? Math.max(0, weekdaysIn(nextStart, nextLast) - holidayHits);
+  const reviewWorkingDays = toNumber(extras.review?.workingDays) ?? (Number(cache.iteration?.working_days) || Math.max(0, weekdaysIn(start, lastDay) - reviewHolidayHits));
+  const forecastWorkingDays = toNumber(extras.forecast?.workingDays) ?? Math.max(0, weekdaysIn(nextStart, nextLast) - forecastHolidayHits);
   const portalUrl = settings?.boardUrl || cache.context?.portal_url;
   const reviewDateInput = dayOf(extras.forecast?.reviewDate);
   // An Azure DevOps Sprint ends on its finish day and the review is held on the next weekday.
