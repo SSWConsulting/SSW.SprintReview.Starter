@@ -1,0 +1,16 @@
+{
+  "number": 9,
+  "startDate": "2026-01-05T00:00:00.000Z",
+  "endDate": "2026-01-18T00:00:00.000Z",
+  "workingDays": 10,
+  "capacity": "~25 pts",
+  "productOwner": "Sam Lee",
+  "reviewDate": "2026-01-19T00:00:00.000Z",
+  "attendees": ["Sam Lee", "Priya Nair"],
+  "email": { "subject": "", "to": "sam.lee@example.com", "cc": "team@example.com" },
+  "goals": [{ "status": "suggested", "text": "Customers can reset their password (web#101)" }],
+  "scopeNote": "",
+  "sections": [
+    { "_template": "backlog", "heading": "Sprint Backlog", "items": [{ "title": "Add password reset", "url": "https://github.com/ExampleOrg/Example.Web/issues/101", "status": "backlog", "estimate": 5, "bold": false }], "netChange": "", "note": "" }
+  ]
+}

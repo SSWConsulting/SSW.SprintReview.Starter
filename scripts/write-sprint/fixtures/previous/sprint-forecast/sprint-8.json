@@ -1,0 +1,20 @@
+{
+  "number": 8,
+  "details": {
+    "startDate": "2025-12-22T00:00:00.000Z",
+    "endDate": "2026-01-04T00:00:00.000Z",
+    "workingDays": 7,
+    "capacity": "~20 pts",
+    "productOwner": "Sam Lee",
+    "attendees": "Sam Lee, Priya Nair, Jordan Blake"
+  },
+  "email": { "subject": "", "to": "sam.lee@example.com", "cc": "team@example.com" },
+  "goals": [{ "status": "suggested", "text": "Last forecast's goal" }],
+  "scopeNote": "Scope wording the team changed",
+  "sections": [
+    { "_template": "callNotes", "heading": "Planning Notes", "label": "FROM CALL", "top": false, "body": "Forecast call notes\n" },
+    { "_template": "team", "heading": "The Team", "items": [{ "name": "Priya Nair", "handle": "priya", "availability": "5 days" }] },
+    { "_template": "backlog", "heading": "Sprint Backlog", "items": [{ "title": "Forecast row", "status": "backlog", "bold": false }], "netChange": "", "note": "", "fromCall": "Backlog call note" },
+    { "_template": "figures", "heading": "AI Stats", "body": "", "placeholder": "Paste the Claude Stats screenshot in the editor" }
+  ]
+}

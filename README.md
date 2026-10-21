@@ -183,12 +183,50 @@ the forecast for the next Sprint link to each other, and the home page groups th
 The `prepare-sprint-review` skill can write these pages instead of two HTML files. Choose the Tina
 output for a team and the skill sets up a site from the starter, fills in Settings, and writes the
 review and the next forecast from the board. You then open them at `/admin`, add what only the meeting
-knows, and copy the email. Its `tina-site.md` moves the two sample files (`sprint-12` and `sprint-13`)
-aside when it sets a team up, so keep those names if you change the samples.
+knows, and copy the email. `npm run write-sprint -- inspect` lists which of the sample files (`sprint-12` and
+`sprint-13`) are still in place, so the skill moves exactly those aside when it sets a team up.
 
 The skill writes the retro empty, for people to fill in at the meeting, and puts each dashboard it captures
-into a Figures section as a heading, the picture and its caption. A site made before the rich-text update
-needs the starter's changes merged first (see Pulling starter changes), and the skill says so.
+into a Figures section as a heading, the picture and its caption. It hands the pages to the writer that ships
+with this starter (below), so a site made from an older starter needs the starter's changes merged first (see
+Pulling starter changes), and the skill says so.
+
+### Writing a Sprint from a script
+
+`npm run write-sprint` writes a review and the next forecast from two JSON files, so a script can fill in
+what the board knows. The `prepare-sprint-review` skill is the caller: it fetches the board, adds its own
+judgement and captures, then runs this command. The writer lives here, beside the schema it writes, so a
+schema change and the writer change together.
+
+```bash
+npm run write-sprint -- --cache .sprint-data-cache.json --extras .tina-extras.json --sprint 131
+npm run write-sprint -- --cache .sprint-data-cache.json --dry-run
+npm run write-sprint -- inspect --json
+npm run write-sprint -- settings --json
+npm run write-sprint -- settings --set .settings-patch.json
+npm run write-sprint -- logo --file ./logo.svg --width 96
+npm run write-sprint -- statuses --board .board.json --json
+```
+
+Run it from the site root. It runs the starter's migrations over `content/` first. It then writes review N and
+forecast N+1 with last Sprint's layout carried forward, refreshes an existing review from the board until its
+meeting has happened, and never replaces what people typed. A second run with the same files changes nothing.
+`--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, which sample
+files are still in place, the saved files in an older shape and whether the newest review's meeting looks done.
+
+Three more commands keep the caller free of the site's own names. `settings` lists the Settings fields (name, type,
+whether it is required, what it means and what it holds now), and `settings --set <file or ->` merges a JSON patch
+into `content/settings/settings.json`. It refuses a field it does not know or a value of the wrong type, and writes
+nothing then. `null` removes a field, and `--dry-run` prints the changes without writing. `logo --file <path or URL>`
+copies or downloads a logo into `public/uploads/brand/`, gives an SVG its pixel width and height from the viewBox,
+and sets `logo` and `logoWidth`. `statuses` lists the nine statuses with what each does, and `--board <file or ->`
+shows which one each of a board's own statuses gets. A caller learns the fields and statuses from these commands
+and holds no names of its own.
+
+The cache, the extras, the Settings patch and the board file each carry `"format": 1`, and the writer refuses a newer
+format with a message naming it.
+[docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.
+`npm run test:write` runs the writer's tests.
 
 ## Make it yours
 
@@ -234,7 +272,7 @@ ones included.
 
 A site made from this starter takes an update with `git merge starter/main`, then `npm ci`, then
 `npm run migrate`. Commit what the migration changed together with the merge, and run `npm run dev` once to
-commit `tina/tina-lock.json` if it changed.
+commit `tina/tina-lock.json` if it changed. `npm run write-sprint` runs the same migrations before it writes.
 
 Some updates change the shape of what a Sprint file stores. Each of those ships a migration in
 `scripts/migrations/`, and `npm run migrate` runs every one in order. A migration only touches a file still

@@ -1,0 +1,11 @@
+{
+  "teamName": "Example Team",
+  "logo": "/uploads/brand/logo.png",
+  "logoWidth": 80,
+  "boardHeading": "Project Portal",
+  "boardLabel": "ExampleOrg board",
+  "boardUrl": "https://github.com/orgs/ExampleOrg/projects/1",
+  "recordingHeading": "Summary Recording",
+  "githubOwner": "ExampleOrg",
+  "signature": ""
+}

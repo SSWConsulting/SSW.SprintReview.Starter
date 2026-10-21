@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "statusMap": { "UAT": "inReview" },
+  "sections": { "rnd": false },
+  "meeting": {
+    "productOwner": "Sam Lee",
+    "attendees": ["Sam Lee", "Priya Nair", "Jordan Blake"],
+    "to": "sam.lee@example.com",
+    "cc": "team@example.com"
+  },
+  "references": [{ "label": "Team handbook", "url": "https://example.com/handbook" }],
+  "custom_sections": [
+    { "id": "demo-schedule", "title": "Demo Schedule", "type": "editable_table", "columns": ["Client", "Date", "Owner"], "email": "both", "placement": "after:sprint_backlog" }
+  ],
+  "figures": [
+    {
+      "section": "ai_stats",
+      "match": "Claude",
+      "image": "/uploads/sprint-9/claude-stats.png",
+      "caption": "Claude Code usage this Sprint, 214 sessions",
+      "sourceLabel": "Claude Code dashboard",
+      "sourceUrl": "https://example.com/claude",
+      "in": "both"
+    }
+  ],
+  "review": {
+    "goals": [{ "title": "Password reset", "text": "Customers can reset their own password (web#101)" }],
+    "committed": [
+      "https://github.com/ExampleOrg/Example.Web/issues/101",
+      "https://github.com/ExampleOrg/Example.Web/issues/102",
+      "https://github.com/ExampleOrg/Example.Web/issues/103",
+      "https://github.com/ExampleOrg/Example.Web/issues/104",
+      "https://github.com/ExampleOrg/Example.Api/issues/105"
+    ],
+    "backlogNote": "Two items moved to the next Sprint",
+    "netChange": "+6 (backlog growing: 29 created, 23 closed)",
+    "velocity": [
+      { "sprint": 8, "committed": 26, "delivered": 24, "workingDays": 10 },
+      { "sprint": 7, "committed": 20, "delivered": 19, "workingDays": 8, "workingNote": "Public holiday" }
+    ],
+    "aiTools": [{ "member": "Priya Nair", "tools": "Claude Code, Copilot", "planUsed": 62 }],
+    "aiToolsCaption": "Jordan uses little of the plan",
+    "snapshot": { "backlog_ready": 134 },
+    "publicHolidays": [{ "date": "2026-01-12", "name": "Example Day" }]
+  },
+  "forecast": {
+    "goals": [{ "title": "", "text": "Customers can invite a teammate (web#104)" }],
+    "capacity": "~27 pts (3-Sprint average, 10% buffer)",
+    "publicHolidays": [{ "date": "2026-01-26", "name": "Another Day" }],
+    "team": [
+      { "name": "Priya Nair", "handle": "priya", "availability": "4 days" },
+      { "name": "Jordan Blake", "handle": "jordan", "unavailable": true, "reason": "Annual leave" }
+    ],
+    "addFromReady": ["https://github.com/ExampleOrg/Example.Web/issues/120"],
+    "backlogNote": "",
+    "netChange": ""
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "number": 8,
+  "details": {
+    "startDate": "2025-12-22T00:00:00.000Z",
+    "endDate": "2026-01-04T00:00:00.000Z",
+    "workingDays": 7,
+    "publicHolidays": ["Thu 25 Dec (Christmas Day)"],
+    "productOwner": "Sam Lee",
+    "attendees": "Sam Lee, Priya Nair, Jordan Blake",
+    "recordingUrl": "https://example.com/recordings/sprint-8",
+    "recordingMinutes": 31,
+    "fromCall": "Note about Sprint 8's call"
+  },
+  "references": [{ "label": "Sprint 8 retro board", "url": "https://example.com/boards/sprint-8-retro" }],
+  "email": { "subject": "", "to": "sam.lee@example.com", "cc": "team@example.com" },
+  "goals": [{ "status": "done", "title": "Old goal", "text": "Shipped in Sprint 8", "fromCall": "Goal note" }],
+  "sections": [
+    { "_template": "figures", "heading": "Internal Hours", "body": "### Hours\n\n![](/uploads/sprint-8/hours.png)\n\nHours logged, Sprint 8\n", "placeholder": "Paste the Hours screenshot in the editor" },
+    {
+      "_template": "backlog",
+      "heading": "Sprint Backlog",
+      "items": [{ "title": "Last Sprint row", "url": "https://github.com/ExampleOrg/Example.Web/issues/90", "id": "Example.Web#90", "assignees": "Priya Nair", "estimate": 3, "status": "done", "bold": false }],
+      "netChange": "+1",
+      "note": "Typed backlog note"
+    },
+    {
+      "_template": "table",
+      "heading": "Demo Schedule",
+      "columns": ["Client", "Date", "Owner"],
+      "tableRows": [{ "cells": ["Acme", "12 Jan", "Priya"] }, { "cells": ["Globex", "19 Jan", "Jordan"] }],
+      "caption": "Booked demos\n",
+      "fromCall": "Moved Globex a week"
+    },
+    {
+      "_template": "callNotes",
+      "heading": "Backlog Changes from Sprint 8 Planning",
+      "label": "PLANNING",
+      "top": true,
+      "body": "* Moved 2 items to Sprint 9\n* Closed 1 as won't do\n"
+    },
+    { "_template": "text", "heading": "Footnotes", "small": true, "body": "Small print that stays\n" },
+    { "_template": "text", "heading": "Heads up", "body": "Prose from last Sprint\n" },
+    { "_template": "velocity", "heading": "Recent Velocity", "items": [{ "sprint": 8, "committed": 20, "delivered": 18, "workingDays": 7, "isCurrent": true }] },
+    { "_template": "list", "heading": "R&D", "entries": ["A spike from last Sprint"], "placeholder": "Spikes and experiments this Sprint" },
+    { "_template": "aiTools", "heading": "AI Tool Usage", "items": [{ "member": "Priya Nair", "tools": "Claude Code", "planUsed": 80 }], "caption": "Last Sprint's takeaway\n" },
+    { "_template": "figures", "heading": "AI Stats", "body": "### Claude Stats\n\n![](/uploads/sprint-8/claude-stats.png)\n\nClaude Code usage, Sprint 8\n", "placeholder": "Paste the Claude Stats screenshot in the editor" },
+    {
+      "_template": "cards",
+      "heading": "Overall Project Snapshot",
+      "items": [{ "label": "Open Items", "value": "50" }, { "label": "Committed (S9)", "value": "30" }, { "label": "Avg Velocity", "value": "20" }, { "label": "Backlog Ready", "value": "100" }]
+    }
+  ],
+  "retro": { "wentWell": "* Typed retro entry\n", "didntGoWell": "", "improvements": "", "fromCall": "Retro note" }
+}

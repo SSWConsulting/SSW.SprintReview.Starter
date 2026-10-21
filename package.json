@@ -11,7 +11,9 @@
     "build-local": "tinacms build --local --skip-indexing --skip-cloud-checks && next build",
     "start": "tinacms build --no-client-build-cache && next start",
     "lint": "next lint",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "write-sprint": "node scripts/write-sprint.mjs",
+    "test:write": "node --test \"scripts/write-sprint/*.test.mjs\""
   },
   "dependencies": {
     "next": "^15.5.27",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@tinacms/cli": "^3.1.0",
+    "@tinacms/mdx": "^2.3.0",
     "@types/node": "^22.18.12",
     "@types/react": "^18.3.26",
     "@types/react-dom": "^18.3.7",

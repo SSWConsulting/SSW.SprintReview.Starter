@@ -22,15 +22,32 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   `tina/tina-lock.json` with it. The TinaCloud build fails its schema check without it.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
-- The sample content keeps the names `content/sprint-review/sprint-12.json` and
-  `content/sprint-forecast/sprint-13.json`, because `tina-site.md` in the skill moves exactly those two
-  aside when it sets a team up. Do not add a third sample file.
+- The sample content is `content/sprint-review/sprint-12.json` and `content/sprint-forecast/sprint-13.json`.
+  `write-sprint.mjs inspect` lists the ones still in place (`samples.files`), so the prepare-sprint-review skill moves
+  exactly those aside when it sets a team up and holds no path of its own. It tells them apart by the Settings team name,
+  the Sprint 12 recording link and a member of the Sprint 13 team (`SAMPLE_TEAM_NAME`, `SAMPLE_REVIEW` and `SAMPLE_FORECAST`
+  in `scripts/write-sprint/inspect.mjs`), and a test fails when the content and those constants disagree. A new sample
+  file needs its marker in `inspect.mjs`, or the skill never moves it.
 - An update that changes what a saved file stores ships a migration, `scripts/migrations/<next number>-<name>.mjs`.
   It exports `collections` (the folders under `content/` it reads) and `migrate(document)`, which changes the
   document in place and returns `{ changes, left }`, the lines to print. It must leave a file already in the new
   shape untouched, because `npm run migrate` runs every migration after every merge. Never rename a published one:
-  prepare-sprint-review checks the names to tell whether a site is new enough for what it writes. Add its row to
-  the table in the README's Pulling starter changes.
+  older copies of prepare-sprint-review check the names. Add its row to the table in the README's Pulling starter
+  changes.
+- A change to what a Sprint file stores (a field, a block, a default layout) updates `scripts/write-sprint.mjs` and
+  `scripts/write-sprint/`, its fixtures and tests, and `docs/write-sprint.md` in the same PR as the schema and the
+  migration. The writer is what the prepare-sprint-review skill calls, so the skill holds no knowledge of the shape.
+  A change to a field of the cache or extras files updates the contract in `docs/write-sprint.md`, and a change to what
+  a field means bumps the input format (`INPUT_FORMATS` in `scripts/write-sprint/input.mjs`). Run `npm run test:write`.
+- The writer also owns the Settings field names and the nine statuses, so the skill holds neither. It learns them from
+  `write-sprint.mjs settings` and `write-sprint.mjs statuses`. `SETTINGS_FIELDS` in `scripts/write-sprint/settings.mjs`
+  lists the fields of `tina/collections/settings.ts`, and `DETAILS` in `scripts/write-sprint/statuses.mjs` gives the label
+  and meaning of each status in `STATUSES` (`scripts/write-sprint/rows.mjs`, and `tina/collections/shared.ts`). A new,
+  renamed or retyped Settings field, or a new, renamed or relabelled status, updates that constant and `docs/write-sprint.md`
+  in the same PR as the schema change and its `tina/tina-lock.json`. The drift tests (`settings.test.mjs`,
+  `statuses.test.mjs`) read the schema from the lock and fail when it and the writer disagree. A new section template
+  needs a case in `carrySections` (`scripts/write-sprint/sections.mjs`), or `sections.test.mjs` fails. A change to what
+  the writer does with a status updates that status's meaning in `statuses.mjs`.
 - A new field name inside any section's `items` must keep one type across all templates. GraphQL
   rejects `current` as a number in Metrics and a boolean in Velocity, which is why Velocity uses
   `isCurrent`.
@@ -317,6 +334,5 @@ A site made from this starter takes updates with `git merge starter/main`, then 
 and commits what the migration changed with the merge. `scripts/migrate.mjs` runs every file in
 `scripts/migrations/` in name order over the folders each one names. It reads every file before it writes any, so a
 broken file stops the run with nothing changed. `--dry-run` writes nothing, and `--json` prints the result for
-scripts. prepare-sprint-review runs it with `--json` before each write, and stops when the site lacks the newest
-migration its writer needs. Captions and Text bodies were strings and stay as they are, now read as markdown, so
-they need no migration.
+scripts. `npm run write-sprint` runs the same migrations before each write and stops if one does not settle. Captions
+and Text bodies were strings and stay as they are, now read as markdown, so they need no migration.

@@ -29,6 +29,8 @@ export type RichTextValue = RichNode | null | undefined;
 const LISTS = new Set(["ul", "ol"]);
 const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const CONTAINERS = new Set(["root", "ul", "ol", "li", "blockquote", "code_block"]);
+// NOTE: [16 Oct 2026] EK - scripts/write-sprint/common.mjs copies SAFE_URL and SAFE_IMAGE_URL, because the writer cannot import
+// TypeScript. Change both together. See scripts/write-sprint/common.mjs.
 const SAFE_URL = /^(https?:|mailto:|tel:|\/|#)/i;
 const SAFE_IMAGE_URL = /^(https?:\/\/|\/(?!\/))/i;
 const PREFIXED = /^(Figure|Table):/i;

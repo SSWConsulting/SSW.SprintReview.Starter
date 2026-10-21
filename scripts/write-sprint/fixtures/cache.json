@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "provider": "github",
+  "fetched_at": "2026-01-19T09:00:00Z",
+  "context": {
+    "organization": "ExampleOrg",
+    "project_name": "Example Product Backlog",
+    "portal_url": "https://github.com/orgs/ExampleOrg/projects/1"
+  },
+  "iteration": {
+    "title": "Sprint 9",
+    "number": 9,
+    "start_date": "2026-01-05",
+    "end_date": "2026-01-18",
+    "duration_days": 14,
+    "working_days": 10
+  },
+  "total_open_item_count": 40,
+  "items": [
+    { "id": "101", "title": "Add password reset", "url": "https://github.com/ExampleOrg/Example.Web/issues/101", "type": "issue", "status": "Done", "effort": 5, "assignees": [{ "login": "priya", "name": "Priya Nair" }], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "102", "title": "Fix checkout rounding", "url": "https://github.com/ExampleOrg/Example.Web/issues/102", "type": "issue", "status": "Done", "effort": 3, "assignees": [{ "login": "jordan", "name": "Jordan Blake" }, { "login": "dependabot[bot]", "name": "dependabot[bot]" }], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "103", "title": "Dashboard speed-up", "url": "https://github.com/ExampleOrg/Example.Web/issues/103", "type": "issue", "status": "Pending Release", "effort": 8, "assignees": [{ "login": "priya", "name": "Priya Nair" }], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "104", "title": "Invite a teammate", "url": "https://github.com/ExampleOrg/Example.Web/issues/104", "type": "issue", "status": "In review", "effort": 5, "assignees": [{ "login": "jordan", "name": "Jordan Blake" }], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "105", "title": "Export to CSV", "url": "https://github.com/ExampleOrg/Example.Api/issues/105", "type": "issue", "status": "In progress", "effort": 3, "assignees": [{ "login": "priya", "name": "Priya Nair" }], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Api" },
+    { "id": "106", "title": "Billing webhook retries", "url": "https://github.com/ExampleOrg/Example.Api/issues/106", "type": "issue", "status": "Blocked", "effort": 2, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Api" },
+    { "id": "107", "title": "Audit log", "url": "https://github.com/ExampleOrg/Example.Api/issues/107", "type": "issue", "status": "Backlog - Ready", "effort": 5, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Api" },
+    { "id": "108", "title": "Dark mode", "url": "https://github.com/ExampleOrg/Example.Web/issues/108", "type": "issue", "status": "Backlog", "effort": null, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "109", "title": "Old feature request", "url": "https://github.com/ExampleOrg/Example.Web/issues/109", "type": "issue", "status": "Won't do", "effort": 1, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "110", "title": "Triage the new bug", "url": "https://github.com/ExampleOrg/Example.Web/issues/110", "type": "issue", "status": "Needs triage", "effort": 1, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "111", "title": "Check the UAT build", "url": "https://github.com/ExampleOrg/Example.Web/issues/111", "type": "issue", "status": "UAT", "effort": 2, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" },
+    { "id": "112", "title": "Tidy the CI cache", "url": "https://github.com/ExampleOrg/Example.Api/issues/112", "type": "issue", "status": "Done", "effort": 2, "assignees": [], "labels_or_tags": ["armada:ready"], "repository_or_area": "ExampleOrg/Example.Api" },
+    { "id": "", "title": "Draft: pricing page copy", "type": "issue", "status": "Backlog", "effort": 2, "assignees": [], "labels_or_tags": [] },
+    { "id": "55", "title": "Bump dependencies", "url": "https://github.com/ExampleOrg/Example.Web/pull/55", "type": "pull_request", "status": "Done", "effort": null, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" }
+  ],
+  "next_sprint_items": [],
+  "ready_backlog_items": [
+    { "id": "107", "title": "Audit log", "url": "https://github.com/ExampleOrg/Example.Api/issues/107", "type": "issue", "status": "Backlog - Ready", "effort": 5, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Api" },
+    { "id": "120", "title": "Single sign-on", "url": "https://github.com/ExampleOrg/Example.Web/issues/120", "type": "issue", "status": "Backlog - Ready", "effort": 8, "assignees": [], "labels_or_tags": [], "repository_or_area": "ExampleOrg/Example.Web" }
+  ],
+  "team": [
+    { "login": "priya", "name": "Priya Nair", "avatar_url": "https://example.com/avatars/priya.png" },
+    { "login": "jordan", "name": "Jordan Blake", "avatar_url": "" }
+  ]
+}
