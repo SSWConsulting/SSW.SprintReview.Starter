@@ -94,7 +94,7 @@ The board's data for one Sprint. `prepare-sprint-review` writes it, in the shape
 | `format` | `1` | Required. |
 | `provider` | `"github"` or `"azure_devops"` | Defaults to GitHub; any other value reads as GitHub. Decides how a Sprint's last day and an item's ID are worked out (below). |
 | `iteration.number` | integer | The Sprint number. Required unless `--sprint` is given. |
-| `iteration.title` | string | Names the Sprint in the error when `--sprint` disagrees. |
+| `iteration.title` | string | Optional. Names the Sprint in the error when `--sprint` disagrees, and the error says `Sprint N` when it is missing. |
 | `iteration.start_date` | `YYYY-MM-DD` | Required. The first day. A longer ISO timestamp is cut to its date. |
 | `iteration.end_date` | `YYYY-MM-DD` | Azure DevOps only: the last day, inclusive. GitHub ignores it. |
 | `iteration.duration_days` | integer | Calendar days, 14 when missing. GitHub: the Sprint ends the day before `start_date` plus this. Azure DevOps: used only when `end_date` is missing. |

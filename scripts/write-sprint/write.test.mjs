@@ -712,6 +712,13 @@ describe("a bad input", () => {
     untouched(makeSite(), [...defaultArgs(), "--sprint", "8"], /The cache holds Sprint 9, not Sprint 8/);
   });
 
+  it("names the Sprint the cache holds as Sprint N when iteration.title is missing or empty", () => {
+    for (const title of [undefined, ""]) {
+      const cache = variant("cache.json", (data) => (data.iteration.title = title));
+      untouched(makeSite(), ["--cache", cache, "--sprint", "8"], /^ERROR: The cache holds Sprint 9, not Sprint 8\. Fetch Sprint 8 into the cache first\./);
+    }
+  });
+
   it("reads a numeric iteration.number given as a string, as --sprint does", () => {
     const cache = variant("cache.json", (data) => (data.iteration.number = "9"));
     for (const extra of [[], ["--sprint", "9"]]) {

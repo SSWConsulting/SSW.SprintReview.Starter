@@ -62,7 +62,7 @@ function readInputs({ root, cache: cachePath, extras: extrasPath, sprint: reques
   const held = cache.iteration?.number == null ? undefined : wholeNumberFrom(cache.iteration.number, "iteration.number in the cache");
   const sprint = requested ?? held ?? fail("--sprint is required.");
   if (held !== undefined && held !== sprint) {
-    fail(`The cache holds ${cache.iteration.title}, not Sprint ${sprint}. Fetch Sprint ${sprint} into the cache first.`);
+    fail(`The cache holds ${cache.iteration.title || `Sprint ${held}`}, not Sprint ${sprint}. Fetch Sprint ${sprint} into the cache first.`);
   }
   const start = dayOf(cache.iteration?.start_date) ?? fail("The cache has no iteration.start_date.");
   const { lastDay, nextStart, cadence } = sprintDates(cache, start);
