@@ -58,13 +58,14 @@ function attendees(doc, given, ctx) {
 
 // The goal a call goal names: by number, else by title or text. Returns { goal } for one that exists, { add } for one to add, nothing to skip.
 function goalNamed(call, goals, at, ctx) {
-  if (call.number != null) {
+  const names = [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
+  // A forecast drops the goals Planning did not name, which renumbers the rest, so a number would name another goal on a second run.
+  if (call.number != null && !(ctx.kind === "forecast" && names.length)) {
     const number = typeof call.number === "number" || typeof call.number === "string" ? Number(call.number) : NaN;
     const found = Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
     return found ? { goal: found.goal, number: found.number } : null;
   }
-  const names = [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
   const found = goals.find((each) => [each.goal.title, each.goal.text].map(goalKey).some((key) => key && names.includes(key)));
   if (found) return { goal: found.goal, number: found.number };
   if (!names.length) {

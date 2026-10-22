@@ -504,8 +504,8 @@ The call file is one JSON object. A part it leaves out stays as it is.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `number` | integer | Names the goal by its number in the list. |
-| `title`, `text` | string | Name the goal when `number` is missing: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
+| `number` | integer | Names the goal by its number in the list. In a forecast it names a goal only when the call goal has no `title` or `text`. |
+| `title`, `text` | string | Name the goal when `number` is missing, and in a forecast whenever they are given: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
 | `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other value gets a note. |
 | `fromCall` | string | The goal's FROM CALL note. |
 
@@ -546,6 +546,10 @@ figure. Nothing else people typed is replaced.
   a note that gives the numbers the document has, and the goal is skipped. On a named goal, it sets `status` while the
   goal is blank or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text`
   never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`.
+  In a forecast the order is the other way round: a call goal with a `title` or `text` names a goal by them and its
+  `number` is ignored, and a `number` names a goal only when the call goal has no words. Removing the goals Planning did
+  not name (below) renumbers the rest, so a number would name another goal when the same file runs again. Name a forecast
+  goal by its words.
 - `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
   goal the call did not name that is still a suggestion with no FROM CALL note, and a note quotes it. A goal with an
   outcome or a FROM CALL note stays. A call that names no goal removes none.

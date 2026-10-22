@@ -377,6 +377,49 @@ describe("call, goals", () => {
     assert.deepEqual(report.forecast.changes, []);
     assert.equal(report.notes.length, 1);
   });
+
+  describe("in a forecast, which drops the goals Planning did not name", () => {
+    const suggestions = async () => {
+      const site = await sprintSite();
+      edit(site, FORECAST, (doc) => (doc.goals = ["A", "B", "C"].map((name) => ({ status: "suggested", title: name, text: `Suggested goal ${name}` }))));
+      return site;
+    };
+    const stored = (site) => forecast(site).goals.map((goal) => [goal.title, goal.fromCall]);
+
+    it("finds a goal by its words before its number, so a second run with the same file changes nothing", async () => {
+      const site = await suggestions();
+      const parts = { forecast: { goals: [{ number: 3, text: "Suggested goal C", fromCall: "About C." }, { number: 2, title: "B" }] } };
+      const first = await call(site, parts);
+      assert.deepEqual(stored(site), [["B", undefined], ["C", "About C."]]);
+      assert.deepEqual(first.forecast.changes, ["1 goal removed", "1 FROM CALL note"]);
+      const before = snapshot(site);
+      const second = await call(site, parts);
+      assert.deepEqual(snapshot(site), before);
+      assert.deepEqual(second.notes, []);
+      assert.equal(second.forecast.action, "keep");
+    });
+
+    it("does not let a number the first run renumbered write a note onto another goal", async () => {
+      const site = await suggestions();
+      const parts = { forecast: { goals: [{ number: 2, title: "B", fromCall: "About B." }, { number: 3, title: "C" }] } };
+      await call(site, parts);
+      await call(site, parts);
+      assert.deepEqual(stored(site), [["B", "About B."], ["C", undefined]]);
+    });
+
+    it("names a goal by its number only when the call gives it no words", async () => {
+      const site = await suggestions();
+      const report = await call(site, { forecast: { goals: [{ number: 2, fromCall: "About B." }] } });
+      assert.deepEqual(stored(site), [["B", "About B."]]);
+      assert.deepEqual(report.forecast.changes, ["2 goals removed", "1 FROM CALL note"]);
+    });
+
+    it("adds a goal whose words match none, whatever number it carries", async () => {
+      const site = await suggestions();
+      await call(site, { forecast: { goals: [{ number: 1, title: "D", text: "Suggested goal D" }, { title: "B" }] } });
+      assert.deepEqual(stored(site), [["B", undefined], ["D", undefined]]);
+    });
+  });
 });
 
 describe("call, backlog rows", () => {
