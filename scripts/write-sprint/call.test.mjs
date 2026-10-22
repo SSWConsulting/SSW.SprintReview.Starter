@@ -646,6 +646,27 @@ describe("call, Call notes blocks", () => {
     assert.deepEqual(report.review.changes, ["1 Call notes block"]);
   });
 
+  it("goes after the subsections that follow the section it is placed after, so it takes none of them with it", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      const at = headings(doc).indexOf("Sprint Backlog");
+      doc.sections.splice(at + 1, 0, { _template: "text", heading: "Carried over", subsection: true, body: "Two rows carried from Sprint 8.\n" }, { _template: "text", heading: "Also carried", subsection: true, body: "Another.\n" });
+    });
+    await call(site, { review: { callNotes: [{ heading: "Decisions", body: "We decided Example.Web#101 ships first.", top: true, placement: "after:sprint_backlog" }] } });
+    const found = headings(review(site));
+    const at = found.indexOf("Sprint Backlog");
+    assert.deepEqual(found.slice(at, at + 5), ["Sprint Backlog", "Carried over", "Also carried", "Decisions", "Demo Schedule"]);
+  });
+
+  it("goes below the figures a table_and_image section keeps under its table", async () => {
+    const site = makeSite(previousSprints);
+    await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "load-test", title: "Load test", type: "table_and_image", columns: ["Run", "p95"], placement: "after:sprint_backlog" })) });
+    await call(site, { review: { callNotes: [{ heading: "Decisions", body: "We decided to rerun the load test.", placement: "after:Load test" }] } });
+    const { sections } = review(site);
+    const at = headings(review(site)).indexOf("Load test");
+    assert.deepEqual(sections.slice(at, at + 3).map((section) => [section._template, section.heading ?? null, Boolean(section.subsection)]), [["table", "Load test", false], ["figures", null, true], ["callNotes", "Decisions", false]]);
+  });
+
   it("puts a block with no placement after the last section, and reads a placement of a section's heading or of the top", async () => {
     const site = await sprintSite();
     const report = await call(site, {

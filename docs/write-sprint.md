@@ -186,7 +186,7 @@ that has nothing to add leaves the file out.
 | `columns` | array of strings | The Table's column headings. Each entry is a string, or an object with `label`, `title` or `name`. None means no header row. |
 | `content_hint` | string | The placeholder of a Figures or Text section. A Table has none. |
 | `email` | `"review_retro"`, `"forecast"` or `"both"` | Which document gets it. `review_retro` when missing. |
-| `placement` | string | `after:<profile section id>`, such as `after:sprint_backlog`. `sprint_goals` and `sprint_details` put it first, `sprint_retrospective` and `references` last. An unknown id puts it last, with a note. |
+| `placement` | string | `after:<profile section id>`, such as `after:sprint_backlog`. The section goes after that one and the subsections that follow it. `sprint_goals` and `sprint_details` put it first, `sprint_retrospective` and `references` last. An unknown id puts it last, with a note. |
 
 `figures[]`, one per captured picture:
 
@@ -531,7 +531,7 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | `body` | string or `{ "markdown": string }` | Required. Plain text is escaped so it shows as typed. Use `{ "markdown": ... }` for formatting. |
 | `label` | string | The label on the block. The page shows FROM CALL when it is blank. |
 | `top` | boolean | `true` draws the block above Sprint Goals. |
-| `placement` | string | `after:<profile section id>`, read as `custom_sections[].placement` is. It also takes the heading of a section the document holds. |
+| `placement` | string | `after:<profile section id>`, read as `custom_sections[].placement` is, so the block goes after that section's subsections too. It also takes the heading of a section the document holds. |
 
 ### What a call writes
 

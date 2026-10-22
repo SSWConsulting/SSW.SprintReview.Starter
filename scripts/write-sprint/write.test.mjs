@@ -251,6 +251,18 @@ describe("figures and snapshot cards named by id", () => {
     assert.match(review.sections[at + 1].body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)/);
   });
 
+  it("places a custom section after the subsections of the section it follows, so the new section takes none of them", async () => {
+    const site = makeSite(previousSprints);
+    edit(site, "content/sprint-review/sprint-8.json", (doc) => {
+      const at = doc.sections.findIndex((section) => section.heading === "Sprint Backlog");
+      doc.sections.splice(at + 1, 0, { _template: "text", heading: "Carried over", subsection: true, body: "" }, { _template: "text", heading: "Also carried", subsection: true, body: "" });
+    });
+    await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" })) });
+    const { sections } = readSite(site, REVIEW);
+    const at = sections.findIndex((section) => section.heading === "Sprint Backlog");
+    assert.deepEqual(sections.slice(at, at + 5).map((section) => [section.heading, Boolean(section.subsection)]), [["Sprint Backlog", false], ["Carried over", true], ["Also carried", true], ["Funnel", false], [undefined, true]]);
+  });
+
   it("keeps a custom section of an unknown type as a Text section and says so, and a missing type quietly", async () => {
     const { review, notes } = await written((data) => {
       data.custom_sections.push({ id: "risks", title: "Risks", type: "chart", content_hint: "Add the risks" }, { id: "wins", title: "Wins" });

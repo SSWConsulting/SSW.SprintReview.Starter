@@ -216,9 +216,9 @@ export function customFigures(sections, custom) {
   return custom.type === "table_and_image" && below?._template === "figures" ? below : undefined;
 }
 
-// Where a section goes for a placement of `after:<id>`, as the index to insert it at: after the section whose profile id that is,
-// after the last section for the ids of the parts the page draws last, else at the end. `what` names the section in the note
-// for an id the document lacks. `byHeading` also lets a section with no id be named by its heading.
+// Where a section goes for a placement of `after:<id>`, as the index to insert it at: after the section whose profile id that is
+// and the subsections that follow it, after the last section for the ids of the parts the page draws last, else at the end. `what`
+// names the section in the note for an id the document lacks. `byHeading` also lets a section with no id be named by its heading.
 export function placementIndex(sections, placement, { what, kind, ids, byHeading = false }) {
   const after = /^after:(.+)$/.exec(placement ?? "")?.[1];
   if (/^(forecast_)?sprint_(goals|details)$/.test(after ?? "")) return 0;
@@ -230,7 +230,11 @@ export function placementIndex(sections, placement, { what, kind, ids, byHeading
     if (after) note(`${what} asked to go after "${after}", which this ${kind} does not have, so it went at the end.`);
     index = sections.length - 1;
   }
-  return index + 1;
+  // A subsection draws with the section above it (a top Call notes block never does), so a section put between them would take it.
+  const joinsAbove = (section) => section?.subsection && !(section._template === "callNotes" && section.top);
+  let next = index + 1;
+  while (joinsAbove(sections[next])) next += 1;
+  return next;
 }
 
 // Puts each custom section after the section named by its placement, else at the end of the sections.
