@@ -337,4 +337,8 @@ has its picture.
 3. Deploy with `npm run build` (Vercel works out of the box). Editors then sign in at `/admin` and
    their saves are committed to the repo.
 
+Copy for Email reads pictures from the TinaCloud media store through the site's own `/tina-media` path, because the
+store sends no CORS headers. A host that serves only static files has no such path, and those pictures stay links in
+the copied email.
+
 `npm run build-local` builds without TinaCloud. CI uses it to check pull requests.

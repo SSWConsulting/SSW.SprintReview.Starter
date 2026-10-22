@@ -241,8 +241,14 @@ built so the page and the email cannot drift apart:
   type it is fetched as: PNG, JPEG and GIF are embedded as they are, and anything else (WebP, AVIF, BMP) is
   redrawn as a PNG no wider than twice its displayed width and no bigger than its own pixels, since only
   those three are known to show in Outlook. A URL that is not an image, that answers with an error, or that
-  sends no CORS headers stays linked. assets.tina.io sent none on 22 Oct 2026, so on a deployed site the
-  TinaCloud media store's pictures stay linked, whatever their type.
+  sends no CORS headers stays linked. assets.tina.io sent none on 22 Oct 2026, so `readable()` in
+  `lib/copy-for-email.ts` fetches the TinaCloud media store's pictures through this site's own `/tina-media/`
+  (`app/tina-media/[...path]/route.ts`). That route serves from the site's origin, so it answers only for this
+  project's client id (`NEXT_PUBLIC_TINA_CLIENT_ID`, set wherever the site is hosted), only for a path inside that
+  project's folder (the media host decodes `%2F` and resolves dot segments, so a slash or a dot segment would leave
+  it), only for images, and with a CSP that stops an uploaded SVG or HTML from running there. `npm run test:media`
+  holds all four. A host that serves only static files has no route, and those pictures stay linked. Delete the
+  route and `readable()` once the media host sends CORS headers.
 
 ## Check the email after every change
 
@@ -316,7 +322,11 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
   URL with no extension (a server that sends CORS headers). In the copy each WebP is a `data:image/png`, the narrow
   one at its own size and the wide one at twice its displayed width, and the PNG, JPEG and GIF hash the same as their
   files. The logo, the title, the dates and an SVG figure are unchanged, and the parity check gives 0 diffs. A picture
-  from a host that sends no CORS headers stays linked.
+  from another host that sends no CORS headers stays linked. For assets.tina.io, run the server with
+  `NEXT_PUBLIC_TINA_CLIENT_ID` set to a project that has pictures there (a public site's id is in its image URLs) and put
+  a WebP whose name has spaces, a JPEG, a PNG and an SVG from it into the body at their assets.tina.io URLs. The copy has
+  each WebP and the SVG as a `data:image/png`, the JPEG and PNG hash the same as the files on the host, and a picture
+  under another client id stays linked.
 - Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
   `npm run migrate` moves both, and the copy of a document before and after it is the same
   (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
