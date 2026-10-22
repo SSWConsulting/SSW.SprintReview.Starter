@@ -85,6 +85,9 @@ export const attendeesFrom = (value) => (typeof value === "string" ? value : Arr
 // Whitespace and case folded away, so two spellings of one name or note compare equal.
 export const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
+// What can trail a web address: punctuation, and the marks that close an emphasis around it.
+const ADDRESS_TAIL = /[?!.,:;*_~`'")]+$/;
+
 // Markdown as the words it shows: escapes, link wrappers, list marks and emphasis marks gone. A field Tina has saved again
 // then still compares equal to the text it was written from. An escaped character is kept, as it is literal.
 export function plainText(markdown) {
@@ -96,9 +99,9 @@ export function plainText(markdown) {
     .replace(/!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, "$1")
     .replace(/<((?:https?:\/\/|mailto:)[^>\s]*)>/gi, "$1")
     .replace(/^[ \t]*(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, "")
-    // Tina escapes the marks inside a web address it links, so the address keeps its marks and loses only the ones that close an emphasis.
+    // Tina escapes the marks inside a web address it links, so the address keeps its marks. Its trailing run loses them and keeps its punctuation.
     .split(WEB_ADDRESS)
-    .map((part, index) => (index % 2 ? restore(part).replace(/[*_~`]+$/, "") : part.replace(/[*_~`]+/g, "")))
+    .map((part, index) => (index % 2 ? restore(part).replace(ADDRESS_TAIL, (tail) => tail.replace(/[*_~`]+/g, "")) : part.replace(/[*_~`]+/g, "")))
     .join("");
   return restore(text).replace(/\s+/g, " ").trim();
 }

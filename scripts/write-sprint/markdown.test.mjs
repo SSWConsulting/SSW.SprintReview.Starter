@@ -52,6 +52,28 @@ describe("markdown read as the words it shows", () => {
     }
   });
 
+  it("reads an address a person bolds or italicises as the words the call wrote, with the punctuation that follows it", () => {
+    const cases = [
+      ["See https://example.com/docs.", "See **https://example.com/docs**."],
+      ["See https://example.com/docs.", "See _https://example.com/docs_."],
+      ["See https://example.com/docs.", "**See https://example.com/docs.**"],
+      ["Is it https://example.com/docs?", "Is it *https://example.com/docs*?"],
+      ["Docs: https://example.com/docs, then", "Docs: **https://example.com/docs**, then"],
+      ["(see https://example.com/docs)", "(see **https://example.com/docs**)"],
+    ];
+    for (const [written, styled] of cases) {
+      assert.equal(plainText(styled), written, JSON.stringify(styled));
+      assert.equal(plainText(resave(styled)), written, JSON.stringify(styled));
+    }
+  });
+
+  it("reads an address with punctuation after it the same before and after Tina links it", () => {
+    for (const written of ["See https://example.com/docs.", "See https://example.com/docs", "Is it https://example.com/docs?", "(see https://example.com/docs)", "https://example.com/docs, then"]) {
+      assert.equal(plainText(resave(written)), plainText(written), JSON.stringify(written));
+      assert.equal(plainText(written), written);
+    }
+  });
+
   it("reads the names on an Attendees line, splitting on commas, semicolons, ampersands and the word and", () => {
     assert.deepEqual(attendeeNames("Sam Lee, Priya Nair & Jordan Blake and Mei Tanaka; Tom Reyes\n"), ["Sam Lee", "Priya Nair", "Jordan Blake", "Mei Tanaka", "Tom Reyes"]);
     assert.deepEqual(attendeeNames("Anderson, Sandra"), ["Anderson", "Sandra"]);

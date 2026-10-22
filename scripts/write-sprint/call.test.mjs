@@ -456,6 +456,45 @@ describe("call, goals", () => {
       await call(site, { forecast: { goals: [{ number: 1, title: "D", text: "Suggested goal D" }, { title: "B" }] } });
       assert.deepEqual(stored(site), [["B", undefined], ["D", undefined]]);
     });
+
+    it("says it added a goal because a forecast finds goals by their words, when the goal's number names one", async () => {
+      const site = await suggestions();
+      const named = ["A", "B", "C"].map((title) => ({ title }));
+      const report = await call(site, { forecast: { goals: [...named, { number: 2, title: "D", text: "Suggested goal D" }] } });
+      assert.deepEqual(stored(site).map(([title]) => title), ["A", "B", "C", "D"]);
+      assert.deepEqual(report.notes, ["forecast.goals[3] names goal 2, but a forecast finds goals by their words and none matches, so it was added as a new goal. To name goal 2, use the title or text it has."]);
+    });
+
+    it("adds a goal whose number names none with no note about the number", async () => {
+      const site = await suggestions();
+      const named = ["A", "B", "C"].map((title) => ({ title }));
+      const report = await call(site, { forecast: { goals: [...named, { number: 9, title: "D" }, { title: "E" }] } });
+      assert.deepEqual(stored(site).map(([title]) => title), ["A", "B", "C", "D", "E"]);
+      assert.deepEqual(report.notes, []);
+    });
+
+    it("tells the reader to name a goal by its words when the run's removals move a goal only its number names", async () => {
+      const site = await suggestions();
+      const report = await call(site, { forecast: { goals: [{ number: 1, fromCall: "About A." }, { number: 3 }] } });
+      assert.deepEqual(stored(site), [["A", "About A."], ["C", undefined]]);
+      assert.deepEqual(report.notes, [
+        'Forecast 10: removed the suggested goal "B - Suggested goal B", which the call did not name.',
+        "forecast.goals[1] names goal 3 by its number only, and this run's removals made it goal 2, so the same file run again would miss it. Name it by its title or text.",
+      ]);
+    });
+
+    it("prints no such note when the run removes nothing, or when the goal is named by its words as well", async () => {
+      const site = await suggestions();
+      edit(site, FORECAST, (doc) => {
+        doc.goals[1].fromCall = "Pinned.";
+        doc.goals[2].status = "partial";
+      });
+      const kept = await call(site, { forecast: { goals: [{ number: 1, fromCall: "About A." }] } });
+      assert.equal(forecast(site).goals.length, 3);
+      assert.deepEqual(kept.notes, []);
+      const words = await call(await suggestions(), { forecast: { goals: [{ number: 2, title: "B" }, { text: "Suggested goal C" }] } });
+      assert.deepEqual(words.notes, ['Forecast 10: removed the suggested goal "A - Suggested goal A", which the call did not name.']);
+    });
   });
 });
 

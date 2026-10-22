@@ -553,14 +553,16 @@ figure. Nothing else people typed is replaced.
   never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A
   goal the file names twice is added once, because the second call goal names the goal the first one added.
   In a forecast the order is the other way round: a call goal with a `title` or `text` names a goal by them and its
-  `number` is ignored, and a `number` names a goal only when the call goal has no words. Removing the goals Planning did
-  not name (below) renumbers the rest, so a number would name another goal when the same file runs again. Name a forecast
-  goal by its words.
+  `number` is ignored, and a `number` names a goal only when the call goal has no words. When the words match no goal,
+  the call goal is added, and a note says so when its `number` names a goal. Removing the goals Planning did not name
+  (below) renumbers the rest, so a number would name another goal when the same file runs again. Name a forecast goal by
+  its words.
 - `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
   goal the call did not name whose stored `status` is `suggested` (what `write` and `call` set) and that has no FROM CALL
   note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`, which is
   how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone. A call
-  that names no goal removes none.
+  that names no goal removes none. When the removal moves a goal the file names by its `number` alone, a note gives its
+  new number and says to name it by its title or text, because the same file run again would miss it.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
   item that matches no row or more than one, or that has a status nothing places, and a note says why. A row set to
   `done` or `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. When the rows are
@@ -590,7 +592,7 @@ The run as a whole:
 - It works out both documents before it writes either. When the file has a `review` and review N is not on the site,
   or a `forecast` and forecast N+1 is not, it stops with `ERROR:` and writes nothing. The message names the fix: write
   the Sprint first with `write-sprint --cache`.
-- A second run with the same file changes nothing, byte for byte.
+- A second run with the same file changes nothing, byte for byte, when the file names forecast goals by their words.
 - A field the writer does not read gets a `NOTE:` that names it, and the rest of the file is still written. A field of
   the wrong type stops the run, as in Input format above, except an entry of `goals`, `items`, `notes` or `callNotes`
   that is not an object, which is skipped with a note.

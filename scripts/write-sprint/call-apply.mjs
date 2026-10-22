@@ -48,15 +48,21 @@ function attendees(doc, given, ctx) {
   if (added.length && setDetail(doc, "attendees", line, ctx.label)) ctx.counts.attendees += added.length;
 }
 
-// The goal a call goal names: by number, else by title or text. Returns { goal } for one that exists, { add } for one to add, nothing to skip.
+// The goal a call's `number` names, if the document has one by it.
+function goalNumbered(goals, given) {
+  const number = Number(given);
+  return Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
+}
+
+// The goal a call goal names: by number, else by title or text. Returns { goal, number } for one that exists, with numberOnly when
+// the number alone named it, { add } for one to add, nothing to skip.
 function goalNamed(call, goals, at, ctx) {
   const names = [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
   // A forecast drops the goals Planning did not name, which renumbers the rest, so a number would name another goal on a second run.
   if (call.number != null && !(ctx.kind === "forecast" && names.length)) {
-    const number = Number(call.number);
-    const found = Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
+    const found = goalNumbered(goals, call.number);
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
-    return found ? { goal: found.goal, number: found.number } : null;
+    return found ? { goal: found.goal, number: found.number, numberOnly: true } : null;
   }
   const found = goals.find((each) => [each.goal.title, each.goal.text].map(goalKey).some((key) => key && names.includes(key)));
   if (found) return { goal: found.goal, number: found.number };
@@ -64,6 +70,8 @@ function goalNamed(call, goals, at, ctx) {
     note(`${at} names no goal and has no title or text, so it was skipped.`);
     return null;
   }
+  const numbered = goalNumbered(goals, call.number);
+  if (numbered) note(`${at} names goal ${numbered.number}, but a forecast finds goals by their words and none matches, so it was added as a new goal. To name goal ${numbered.number}, use the title or text it has.`);
   return { add: true };
 }
 
@@ -88,6 +96,7 @@ function goals(doc, given, ctx) {
   if (doc.goals != null && !Array.isArray(doc.goals)) return note(`${ctx.label} has "goals" that is not a list, so the call's goals were left out.`);
   const existing = numberedGoals(doc);
   const named = new Set();
+  const numberOnly = [];
   given.forEach((call, index) => {
     const at = `${ctx.part}.goals[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
@@ -97,6 +106,7 @@ function goals(doc, given, ctx) {
     const fromCall = textOf(call.fromCall);
     if (target.goal) {
       named.add(target.goal);
+      if (target.numberOnly) numberOnly.push({ at, goal: target.goal, number: target.number });
       if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
       if (fromCall && fromCallNote(target.goal.fromCall, fromCall, `goal ${target.number}`, ctx)) {
         setGoal(target.goal, "fromCall", fromCall);
@@ -123,6 +133,12 @@ function goals(doc, given, ctx) {
   doc.goals = doc.goals.filter((goal) => !dropped.includes(goal));
   for (const goal of dropped) note(`${ctx.label}: removed the suggested goal ${quoted(wordsOf(goal))}, which the call did not name.`);
   ctx.counts.goalsRemoved += dropped.length;
+  // A goal named by its number alone that the removal moved would be missed when the same file runs again.
+  const renumbered = numberedGoals(doc);
+  for (const each of numberOnly) {
+    const now = renumbered.find((entry) => entry.goal === each.goal).number;
+    if (now !== each.number) note(`${each.at} names goal ${each.number} by its number only, and this run's removals made it goal ${now}, so the same file run again would miss it. Name it by its title or text.`);
+  }
 }
 
 // The file's statusMap places a word first, as it does in write, then a site status id in any case, then the writer's own words.
