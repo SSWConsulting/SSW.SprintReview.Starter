@@ -122,8 +122,9 @@ function goals(doc, given, ctx) {
     ctx.counts.goalsAdded++;
   });
   if (ctx.kind !== "forecast" || !named.size) return;
-  // Planning decides the forecast's goals, so a suggestion it did not name goes. An outcome or a FROM CALL note is someone's.
-  const dropped = numberedGoals(doc).map((each) => each.goal).filter((goal) => !named.has(goal) && !hasOutcome(goal) && !asText(goal.fromCall).trim());
+  // Planning decides the forecast's goals, so a suggestion it did not name goes. Only the status the writer sets counts: a goal typed
+  // in Tina has none, and a goal with an outcome or a FROM CALL note is someone's.
+  const dropped = numberedGoals(doc).map((each) => each.goal).filter((goal) => goal.status === "suggested" && !named.has(goal) && !asText(goal.fromCall).trim());
   if (!dropped.length) return;
   doc.goals = doc.goals.filter((goal) => !dropped.includes(goal));
   for (const goal of dropped) note(`${ctx.label}: removed the suggested goal ${quoted(wordsOf(goal))}, which the call did not name.`);

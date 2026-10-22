@@ -551,8 +551,10 @@ figure. Nothing else people typed is replaced.
   not name (below) renumbers the rest, so a number would name another goal when the same file runs again. Name a forecast
   goal by its words.
 - `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
-  goal the call did not name that is still a suggestion with no FROM CALL note, and a note quotes it. A goal with an
-  outcome or a FROM CALL note stays. A call that names no goal removes none.
+  goal the call did not name whose stored `status` is `suggested` (what `write` and `call` set) and that has no FROM CALL
+  note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`, which is
+  how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone. A call
+  that names no goal removes none.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
   item that matches no row or more than one, or that has a status nothing places, and a note says why.
 - `notes` and `goals[].fromCall`: It writes a note where the section or goal has none. The same note again, ignoring

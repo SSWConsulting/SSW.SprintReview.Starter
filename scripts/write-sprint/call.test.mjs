@@ -347,7 +347,7 @@ describe("call, goals", () => {
     assert.equal(review(site).goals[0].status, "done");
   });
 
-  it("removes a forecast suggestion the call did not name, and keeps a goal with an outcome or a FROM CALL note", async () => {
+  it("removes a forecast suggestion the call did not name, and keeps a goal with an outcome, a FROM CALL note or no outcome set", async () => {
     const site = await sprintSite();
     edit(site, FORECAST, (doc) => {
       doc.goals = [
@@ -359,13 +359,22 @@ describe("call, goals", () => {
       ];
     });
     const report = await call(site, { forecast: { goals: [{ text: "Customers can invite a teammate (web#104)", fromCall: "Confirmed in planning." }, { title: "New goal", text: "Something new" }] } });
-    assert.deepEqual(forecast(site).goals.map((goal) => goal.title ?? goal.text), ["Customers can invite a teammate (web#104)", "Carried", "Pinned", "New goal"]);
+    assert.deepEqual(forecast(site).goals.map((goal) => goal.title ?? goal.text), ["Customers can invite a teammate (web#104)", "Old idea", "Carried", "Pinned", "New goal"]);
     assert.equal(forecast(site).goals[0].fromCall, "Confirmed in planning.");
-    assert.deepEqual(report.forecast.changes, ["1 goal added", "2 goals removed", "1 FROM CALL note"]);
-    assert.deepEqual(report.notes, [
-      'Forecast 10: removed the suggested goal "Audit log - Record who changed what", which the call did not name.',
-      'Forecast 10: removed the suggested goal "Old idea - Never discussed", which the call did not name.',
-    ]);
+    assert.deepEqual(report.forecast.changes, ["1 goal added", "1 goal removed", "1 FROM CALL note"]);
+    assert.deepEqual(report.notes, ['Forecast 10: removed the suggested goal "Audit log - Record who changed what", which the call did not name.']);
+  });
+
+  it("keeps a forecast goal a person added in Tina, which has no outcome, when the same file runs again", async () => {
+    const site = await sprintSite();
+    const parts = { forecast: { goals: [{ text: "Customers can invite a teammate (web#104)" }, { title: "Audit trail", text: "Record who changed a setting" }] } };
+    await call(site, parts);
+    edit(site, FORECAST, (doc) => doc.goals.push({ title: "Billing export", text: "Export invoices as CSV" }));
+    const before = snapshot(site);
+    const again = await call(site, parts);
+    assert.deepEqual(snapshot(site), before);
+    assert.equal(again.forecast.action, "keep");
+    assert.deepEqual(again.notes, []);
   });
 
   it("leaves the forecast's goals alone when the call names none that exist, and never removes a review goal", async () => {
