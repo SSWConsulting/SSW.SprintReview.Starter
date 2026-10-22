@@ -244,13 +244,13 @@ describe("call, attendees", () => {
     assert.equal(forecast(site).details.attendees, "**Sam Lee** and [Priya Nair](https://example.com/priya), Tom Reyes\n");
   });
 
-  it("notes a name that is not text and a line that is not markdown, and writes the rest", async () => {
+  it("notes a line that is not markdown, and writes the rest", async () => {
     const site = await sprintSite();
     edit(site, FORECAST, (doc) => (doc.details.attendees = ["Sam Lee"]));
-    const report = await call(site, { review: { attendees: [7, "Mei Tanaka"] }, forecast: { attendees: ["Tom Reyes"] } });
+    const report = await call(site, { review: { attendees: [null, "Mei Tanaka"] }, forecast: { attendees: ["Tom Reyes"] } });
     assert.equal(review(site).details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka");
     assert.deepEqual(forecast(site).details.attendees, ["Sam Lee"]);
-    assert.deepEqual(report.notes, ["review.attendees[0] is not text, so it was ignored.", "Forecast 10's Attendees is not a line of markdown, so the names were left out."]);
+    assert.deepEqual(report.notes, ["Forecast 10's Attendees is not a line of markdown, so the names were left out."]);
   });
 });
 
@@ -273,6 +273,13 @@ describe("call, goals", () => {
     const report = await call(site, { review: { goals: [{ number: 1, status: "done" }, { number: 2, status: "partial" }] } });
     assert.deepEqual(review(site).goals.map((goal) => goal.status), ["done", "partial", "done", "missed"]);
     assert.deepEqual(report.review.changes, ["2 goal outcomes"]);
+    assert.deepEqual(report.notes, []);
+  });
+
+  it("names a goal by a number given as text", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ number: "2", status: "partial" }] } });
+    assert.deepEqual(review(site).goals.map((goal) => goal.status), ["suggested", "partial", "done", "missed"]);
     assert.deepEqual(report.notes, []);
   });
 
@@ -780,12 +787,12 @@ describe("call, Call notes blocks", () => {
     assert.equal(review(site).sections.filter((section) => section._template === "callNotes").length, 2);
   });
 
-  it("keeps a { markdown } body as written, and notes a body that is missing or not text", async () => {
+  it("keeps a { markdown } body as written, and notes a body that is missing or blank", async () => {
     const site = await sprintSite();
-    const report = await call(site, { review: { callNotes: [{ heading: "Actions", body: { markdown: "- Sam: send the invoice\n- Priya: book the demo" } }, { heading: "Empty" }, { heading: "Wrong", body: 5 }] } });
+    const report = await call(site, { review: { callNotes: [{ heading: "Actions", body: { markdown: "- Sam: send the invoice\n- Priya: book the demo" } }, { heading: "Empty" }, { heading: "Blank", body: "  " }] } });
     assert.equal(review(site).sections.find((section) => section.heading === "Actions").body, "- Sam: send the invoice\n- Priya: book the demo\n");
-    assert.equal(review(site).sections.some((section) => ["Empty", "Wrong"].includes(section.heading)), false);
-    assert.deepEqual(report.notes, ['review.callNotes[1] has no body, so it was skipped.', 'review.callNotes[2].body takes text or { "markdown": "..." }, so it was left out.']);
+    assert.equal(review(site).sections.some((section) => ["Empty", "Blank"].includes(section.heading)), false);
+    assert.deepEqual(report.notes, ['review.callNotes[1] has no body, so it was skipped.', 'review.callNotes[2] has no body, so it was skipped.']);
   });
 });
 
@@ -883,16 +890,15 @@ describe("call, the retro", () => {
     assert.deepEqual(review(site).retro, { wentWell: "* Pairing worked\n" });
   });
 
-  it("notes a retro column that is not markdown, an entry that is not text, and a column it does not know", async () => {
+  it("notes a retro column that is not markdown and a column it does not know, and leaves out an entry that is null", async () => {
     const site = await sprintSite();
     edit(site, REVIEW, (doc) => (doc.retro = { wentWell: { type: "root", children: [{ type: "p", children: [{ type: "text", text: "Typed in an older Tina" }] }] } }));
-    const report = await call(site, { review: { retro: { wentWell: ["Pairing worked"], didntGoWell: [3, "Flaky CI"], surprises: ["x"] } } });
+    const report = await call(site, { review: { retro: { wentWell: ["Pairing worked"], didntGoWell: [null, "Flaky CI"], surprises: ["x"] } } });
     assert.equal(review(site).retro.wentWell.type, "root");
     assert.equal(review(site).retro.didntGoWell, "* Flaky CI\n");
     assert.deepEqual(report.notes, [
       'The call file\'s "review.retro.surprises" is not a field the writer reads, so it was ignored.',
       'Review 9\'s "What went well" is not a markdown string, so the call\'s entries for it were left out.',
-      'review.retro.didntGoWell[0] takes text or { "markdown": "..." }, so it was left out.',
     ]);
   });
 
@@ -921,9 +927,9 @@ describe("call, the snapshot", () => {
     assert.deepEqual(report.review.changes, ["1 snapshot card"]);
   });
 
-  it("skips a key that names no card, with the cards the document has, and a value that is not a number or text", async () => {
+  it("skips a key that names no card, with the cards the document has, and a value that is blank", async () => {
     const site = await sprintSite();
-    const report = await call(site, { review: { snapshot: { unknown_card: 3, open_items: { value: 1 }, committed: "", backlog_ready: null, avg_velocity: Infinity } } });
+    const report = await call(site, { review: { snapshot: { unknown_card: 3, open_items: "  ", committed: "", backlog_ready: null, avg_velocity: Infinity } } });
     assert.equal(report.review.action, "keep");
     assert.deepEqual(report.notes, [
       'Review 9 has no snapshot card "unknown_card", so its value was skipped. Its cards are: Open Items, Committed (S10), Avg Velocity, Backlog Ready. The starter\'s cards are open_items, committed, avg_velocity, backlog_ready.',
@@ -1138,6 +1144,59 @@ describe("call, a file it stops on", () => {
     assert.deepEqual(snapshot(site), before);
   });
 
+  it("refuses a text, number or true-or-false field of the wrong type inside an entry, naming the field and the type it needs", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const wrong = [
+      [
+        { review: { goals: [{ number: 1, fromCall: 5, status: true }], notes: [{ section: "sprint_details", text: 42 }], callNotes: [{ heading: "Decisions", body: "x", top: "yes" }], snapshot: { open_items: false } } },
+        /has "review\.goals\[0\]\.status" as true or false, and it must be a string\./,
+      ],
+      [{ review: { goals: [{ number: 1, fromCall: 5 }] } }, /has "review\.goals\[0\]\.fromCall" as a number, and it must be a string\./],
+      [{ forecast: { goals: [{ title: ["Audit"] }] } }, /has "forecast\.goals\[0\]\.title" as an array, and it must be a string\./],
+      [{ review: { goals: [{ number: true, status: "done" }] } }, /has "review\.goals\[0\]\.number" as true or false, and it must be a number or a string\./],
+      [{ review: { items: [{ item: true, status: "done" }] } }, /has "review\.items\[0\]\.item" as true or false, and it must be a number or a string\./],
+      [{ review: { items: [{ item: "Example.Web#103", status: 5 }] } }, /has "review\.items\[0\]\.status" as a number, and it must be a string\./],
+      [{ review: { notes: [{ section: "sprint_details", text: 42 }] } }, /has "review\.notes\[0\]\.text" as a number, and it must be a string\./],
+      [{ forecast: { notes: [{ section: {}, text: "Hi" }] } }, /has "forecast\.notes\[0\]\.section" as an object, and it must be a string\./],
+      [{ review: { callNotes: [{ heading: "Decisions", body: "x", top: "yes" }] } }, /has "review\.callNotes\[0\]\.top" as a string, and it must be true or false\./],
+      [{ review: { callNotes: [{ heading: "Decisions", body: 5 }] } }, /has "review\.callNotes\[0\]\.body" as a number, and it must be a string or \{ "markdown": "\.\.\." \}\./],
+      [{ review: { callNotes: [{ heading: 3, body: "x" }] } }, /has "review\.callNotes\[0\]\.heading" as a number, and it must be a string\./],
+      [{ forecast: { callNotes: [{ heading: "Capacity", body: "x", label: false }] } }, /has "forecast\.callNotes\[0\]\.label" as true or false, and it must be a string\./],
+      [{ review: { callNotes: [{ heading: "Decisions", body: "x", placement: 4 }] } }, /has "review\.callNotes\[0\]\.placement" as a number, and it must be a string\./],
+      [{ review: { attendees: [7, "Mei Tanaka"] } }, /has "review\.attendees\[0\]" as a number, and it must be a string\./],
+      [{ forecast: { attendees: ["Tom Reyes", {}] } }, /has "forecast\.attendees\[1\]" as an object, and it must be a string\./],
+      [{ review: { retro: { didntGoWell: [3, "Flaky CI"] } } }, /has "review\.retro\.didntGoWell\[0\]" as a number, and it must be a string or \{ "markdown": "\.\.\." \}\./],
+      [{ review: { retro: { wentWell: [{ markdown: 5 }] } } }, /has "review\.retro\.wentWell\[0\]" as an object, and it must be a string or \{ "markdown": "\.\.\." \}\./],
+      [{ review: { snapshot: { open_items: false } } }, /has "review\.snapshot\.open_items" as true or false, and it must be a number or a string\./],
+      [{ review: { snapshot: { committed: { value: 1 } } } }, /has "review\.snapshot\.committed" as an object, and it must be a number or a string\./],
+    ];
+    for (const [parts, message] of wrong) await assert.rejects(call(site, parts), message, JSON.stringify(parts));
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("refuses a field of the wrong type in a dry run too", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    await assert.rejects(call(site, { review: { callNotes: [{ heading: "Decisions", body: "x", top: "yes" }] } }, { dry: true }), /has "review\.callNotes\[0\]\.top" as a string, and it must be true or false\./);
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("reads null for a field inside an entry as left out", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      review: {
+        attendees: [null],
+        goals: [{ number: 1, title: null, text: null, status: "done", fromCall: null }],
+        callNotes: [{ heading: "Decisions", body: "x", label: null, top: null, placement: null }],
+        retro: { wentWell: [null, "Pairing worked"] },
+        snapshot: { open_items: null },
+      },
+    });
+    assert.deepEqual(report.notes, []);
+    assert.deepEqual(report.review.changes, ["1 goal outcome", "1 retro entry", "1 Call notes block"]);
+  });
+
   it("reads null as left out", async () => {
     const site = await sprintSite();
     const before = snapshot(site);
@@ -1228,6 +1287,7 @@ describe("call on the command line", () => {
     failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input has no "format" field/, { stdin: "{}" });
     failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input is not valid JSON/, { stdin: "{ nope" });
     failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input has "review\.attendees" as a string, and it must be an array\./, { stdin: JSON.stringify({ format: 1, review: { attendees: "x" } }) });
+    failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input has "review\.callNotes\[0\]\.top" as a string, and it must be true or false\./, { stdin: JSON.stringify({ format: 1, review: { callNotes: [{ heading: "A", body: "b", top: "yes" }] } }) });
     failed(["--file"], /^ERROR: --file needs a value\./);
     const missing = failed(["--file", "-"], /^ERROR: The call file has "review", but review 12 is not on the site/, { stdin: JSON.stringify({ format: 1, sprint: 12, review: {} }) });
     assert.equal(missing.stdout, "");

@@ -19,15 +19,8 @@ export function unknownFields(object, known, path) {
 }
 
 const quoted = (text) => `"${String(text).replace(/\s+/g, " ").trim()}"`;
-// A text field of the call file. Anything else is named in a note and read as left out.
-function textOf(value, at) {
-  if (value == null) return "";
-  if (typeof value !== "string") {
-    note(`${at} is not text, so it was ignored.`);
-    return "";
-  }
-  return value.trim();
-}
+// A text field of the call file, trimmed. One that is left out reads as blank.
+const textOf = (value) => (typeof value === "string" ? value.trim() : "");
 
 // Names the goals' fields in the order the form shows them, so a field added here lands where Tina would put it.
 const GOAL_ORDER = ["status", "title", "text", "fromCall"];
@@ -51,7 +44,6 @@ function fromCallNote(current, text, what, ctx) {
 function attendees(doc, given, ctx) {
   const held = isObject(doc.details) ? doc.details.attendees : undefined;
   if (held != null && typeof held !== "string") return note(`${ctx.label}'s Attendees is not a line of markdown, so the names were left out.`);
-  given.forEach((name, index) => typeof name !== "string" && note(`${ctx.part}.attendees[${index}] is not text, so it was ignored.`));
   const { line, added } = addAttendees(held, given);
   if (added.length && setDetail(doc, "attendees", line, ctx.label)) ctx.counts.attendees += added.length;
 }
@@ -61,7 +53,7 @@ function goalNamed(call, goals, at, ctx) {
   const names = [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
   // A forecast drops the goals Planning did not name, which renumbers the rest, so a number would name another goal on a second run.
   if (call.number != null && !(ctx.kind === "forecast" && names.length)) {
-    const number = typeof call.number === "number" || typeof call.number === "string" ? Number(call.number) : NaN;
+    const number = Number(call.number);
     const found = Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
     return found ? { goal: found.goal, number: found.number } : null;
@@ -77,7 +69,7 @@ function goalNamed(call, goals, at, ctx) {
 
 // A goal's outcome is set while it is still blank or suggested. One that already has an outcome keeps it.
 function outcome(goal, given, at, number, ctx) {
-  const wanted = typeof given === "string" ? given.trim().toLowerCase() : "";
+  const wanted = given.trim().toLowerCase();
   if (!Object.hasOwn(GOAL_LABELS, wanted)) {
     note(`${at}.status is ${JSON.stringify(given)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so it was ignored.`);
     return false;
@@ -102,7 +94,7 @@ function goals(doc, given, ctx) {
     unknownFields(call, ["number", "title", "text", "status", "fromCall"], at);
     const target = goalNamed(call, existing, at, ctx);
     if (!target) return;
-    const fromCall = textOf(call.fromCall, `${at}.fromCall`);
+    const fromCall = textOf(call.fromCall);
     if (target.goal) {
       named.add(target.goal);
       if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
@@ -112,8 +104,8 @@ function goals(doc, given, ctx) {
       }
       return;
     }
-    const title = textOf(call.title, `${at}.title`);
-    const text = textOf(call.text, `${at}.text`);
+    const title = textOf(call.title);
+    const text = textOf(call.text);
     const wanted = typeof call.status === "string" ? call.status.trim().toLowerCase() : null;
     if (call.status != null && !Object.hasOwn(GOAL_LABELS, wanted)) note(`${at}.status is ${JSON.stringify(call.status)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so the goal was added as suggested.`);
     const goal = { status: Object.hasOwn(GOAL_LABELS, wanted) ? wanted : "suggested", ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
@@ -199,8 +191,8 @@ function notes(doc, given, ctx) {
     const at = `${ctx.part}.notes[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
     unknownFields(call, ["section", "text"], at);
-    const section = textOf(call.section, `${at}.section`);
-    const text = textOf(call.text, `${at}.text`);
+    const section = textOf(call.section);
+    const text = textOf(call.text);
     if (!section || !text) return note(`${at} needs a "section" and some "text", so it was skipped.`);
     const entry = sectionNamed(entries, section, ctx.kind);
     if (!entry) return note(`${ctx.label} has no section "${section}", so its note was skipped. Its sections are: ${entries.map((each) => each.id ?? quoted(each.heading)).join(", ")}.`);
@@ -218,13 +210,9 @@ function callNotes(doc, given, ctx) {
     const at = `${ctx.part}.callNotes[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
     unknownFields(call, ["heading", "body", "label", "top", "placement"], at);
-    const heading = textOf(call.heading, `${at}.heading`);
+    const heading = textOf(call.heading);
     const body = markdownFrom(call.body, `${at}.body`);
-    if (!body) {
-      // A body of the wrong type is already named in a note by markdownFrom.
-      if (body !== undefined || call.body == null) note(`${at} has no body, so it was skipped.`);
-      return;
-    }
+    if (!body) return note(`${at} has no body, so it was skipped.`);
     const blocks = callNotesBlocks(doc);
     const found = heading ? blocks.find((block) => squash(block.heading) === squash(heading)) : blocks.find((block) => !blank(block.body) && bare(block.body) === bare(body));
     const name = heading ? `"${heading}"` : "with no heading";
@@ -238,8 +226,7 @@ function callNotes(doc, given, ctx) {
       }
       return;
     }
-    const label = textOf(call.label, `${at}.label`);
-    if (call.top != null && typeof call.top !== "boolean") note(`${at}.top must be true or false, so it was ignored.`);
+    const label = textOf(call.label);
     if (call.placement != null && !/^after:.+$/.test(String(call.placement))) note(`${at}.placement must look like "after:sprint_backlog", so the block went at the end.`);
     const block = { _template: "callNotes", ...(heading ? { heading } : {}), ...(label ? { label } : {}), body, ...(call.top === true ? { top: true } : {}) };
     doc.sections ??= [];

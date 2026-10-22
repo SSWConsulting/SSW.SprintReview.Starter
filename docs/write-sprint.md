@@ -85,6 +85,11 @@ in `inputFormats` of `inspect --json`.
   or a number is refused, and the message names the field: `... has "items" as an object, and it must be an array`. The
   call file's object fields (`review`, `forecast`, `statusMap`, `retro` and `snapshot`) are refused the same way when
   they hold anything but an object. `null` reads as left out.
+- A text, number or true-or-false field of the call file's entries is refused the same way when it holds another type,
+  and the message names the field and the type it must be: `... has "review.callNotes[0].top" as a string, and it must
+  be true or false`. That covers the fields of a goal, an item, a note and a Call notes block, each name in `attendees`,
+  each retro entry and each snapshot value, with the types the call file tables give. An entry of `goals`, `items`,
+  `notes` or `callNotes` that is not an object is skipped, with a note.
 - A file read from standard input (`-`) is named `Standard input` in these messages.
 - A new optional field does not change the format. Changing what a field means, or making a new field required,
   does. A writer that reads more than one format lists them all in `inputFormats`.
@@ -504,9 +509,9 @@ The call file is one JSON object. A part it leaves out stays as it is.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `number` | integer | Names the goal by its number in the list. In a forecast it names a goal only when the call goal has no `title` or `text`. |
+| `number` | integer, or text holding one | Names the goal by its number in the list. In a forecast it names a goal only when the call goal has no `title` or `text`. |
 | `title`, `text` | string | Name the goal when `number` is missing, and in a forecast whenever they are given: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
-| `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other value gets a note. |
+| `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other text gets a note. |
 | `fromCall` | string | The goal's FROM CALL note. |
 
 `items[]`:
@@ -587,7 +592,8 @@ The run as a whole:
   the Sprint first with `write-sprint --cache`.
 - A second run with the same file changes nothing, byte for byte.
 - A field the writer does not read gets a `NOTE:` that names it, and the rest of the file is still written. A field of
-  the wrong type stops the run, as in Input format above.
+  the wrong type stops the run, as in Input format above, except an entry of `goals`, `items`, `notes` or `callNotes`
+  that is not an object, which is skipped with a note.
 
 `write` refreshes backlog statuses from the board. In an existing review it does so until the review holds a sign of a
 finished meeting (a recording link, a retro entry or a goal outcome). In an existing forecast it does so whenever the

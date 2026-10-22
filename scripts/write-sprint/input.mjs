@@ -29,6 +29,7 @@ const EXTRAS_ARRAYS = ["references", "custom_sections", "figures"];
 const REVIEW_ARRAYS = ["goals", "committed", "velocity", "aiTools", "publicHolidays"];
 const FORECAST_ARRAYS = ["goals", "publicHolidays", "team", "addFromReady"];
 const KINDS = { object: "an object", string: "a string", number: "a number", boolean: "true or false" };
+const kindOf = (value) => (Array.isArray(value) ? "an array" : KINDS[typeof value]);
 
 // `where` is the path to `owner` from the top of the file, such as "review." or "items[2]."
 function checkArrays(owner, names, where, name) {
@@ -48,9 +49,35 @@ function checkObjects(owner, names, where, name) {
   if (!isObject(owner)) return;
   for (const field of names) {
     const value = owner[field];
-    if (value != null && !isObject(value)) {
-      fail(`${name} has "${where}${field}" as ${Array.isArray(value) ? "an array" : KINDS[typeof value]}, and it must be an object. docs/write-sprint.md lists the fields this writer reads.`);
-    }
+    if (value != null && !isObject(value)) fail(`${name} has "${where}${field}" as ${kindOf(value)}, and it must be an object. docs/write-sprint.md lists the fields this writer reads.`);
+  }
+}
+
+// Each entry field call-apply.mjs reads, by the type docs/write-sprint.md gives it, so a wrong type stops the run as an array does. A field
+// added there needs its type here. An entry that is not an object is skipped there, with a note.
+const STRING = { fits: (value) => typeof value === "string", says: "a string" };
+const NUMBER_OR_STRING = { fits: (value) => typeof value === "number" || typeof value === "string", says: "a number or a string" };
+const BOOLEAN = { fits: (value) => typeof value === "boolean", says: "true or false" };
+const MARKDOWN = { fits: (value) => typeof value === "string" || (isObject(value) && typeof value.markdown === "string"), says: 'a string or { "markdown": "..." }' };
+const ENTRY_FIELDS = {
+  goals: { number: NUMBER_OR_STRING, title: STRING, text: STRING, status: STRING, fromCall: STRING },
+  items: { item: NUMBER_OR_STRING, status: STRING },
+  notes: { section: STRING, text: STRING },
+  callNotes: { heading: STRING, body: MARKDOWN, label: STRING, top: BOOLEAN, placement: STRING },
+};
+
+// null reads as left out, as it does for an array or an object.
+function checkValue(value, type, path, name) {
+  if (value != null && !type.fits(value)) fail(`${name} has "${path}" as ${kindOf(value)}, and it must be ${type.says}. docs/write-sprint.md lists the fields this writer reads.`);
+}
+
+function checkEntries(document, part, name) {
+  if (!isObject(document)) return;
+  list(document.attendees).forEach((value, index) => checkValue(value, STRING, `${part}.attendees[${index}]`, name));
+  for (const [array, fields] of Object.entries(ENTRY_FIELDS)) {
+    list(document[array]).forEach((entry, index) => {
+      if (isObject(entry)) for (const [field, type] of Object.entries(fields)) checkValue(entry[field], type, `${part}.${array}[${index}].${field}`, name);
+    });
   }
 }
 
@@ -59,6 +86,10 @@ function checkCall(call, name) {
   for (const part of ["review", "forecast"]) checkArrays(call[part], CALL_ARRAYS, `${part}.`, name);
   checkObjects(call.review, ["retro", "snapshot"], "review.", name);
   checkArrays(call.review?.retro, RETRO_ARRAYS, "review.retro.", name);
+  for (const part of ["review", "forecast"]) checkEntries(call[part], part, name);
+  // Only a review reads a retro and a snapshot. A forecast's are named in a note and ignored.
+  for (const column of RETRO_ARRAYS) list(call.review?.retro?.[column]).forEach((value, index) => checkValue(value, MARKDOWN, `review.retro.${column}[${index}]`, name));
+  for (const [key, value] of Object.entries(call.review?.snapshot ?? {})) checkValue(value, NUMBER_OR_STRING, `review.snapshot.${key}`, name);
   return call;
 }
 
