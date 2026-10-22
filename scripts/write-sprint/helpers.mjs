@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, stat
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseMDX, serializeMDX } from "@tinacms/mdx";
 import { writeSprint } from "./write.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -104,3 +105,7 @@ export function snapshot(site) {
 }
 
 export const sectionOf = (doc, heading) => doc.sections.find((section) => section.heading === heading);
+
+// A rich-text column as Tina writes it back to the JSON file when a person opens and saves it without a change.
+const RICH_TEXT = { type: "rich-text", name: "body", parser: { type: "markdown" } };
+export const resave = (markdown) => serializeMDX(parseMDX(markdown, RICH_TEXT, (url) => url), RICH_TEXT, (url) => url);

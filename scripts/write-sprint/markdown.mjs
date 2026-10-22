@@ -94,7 +94,7 @@ export function plainText(markdown) {
     .replace(/\\([!-/:-@[-`{-~])/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
     .replace(/!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, "$1")
     .replace(/<((?:https?:\/\/|mailto:)[^>\s]*)>/gi, "$1")
-    .replace(/^ {0,3}(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, "")
+    .replace(/^[ \t]*(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, "")
     .replace(/[*_~`]+/g, "")
     .replace(/\u0000(\d+)\u0000/g, (_, index) => escaped[index])
     .replace(/\s+/g, " ")
@@ -127,7 +127,14 @@ export function addAttendees(line, names) {
 
 const MARKER = /^( {0,3})([-+*]|\d+[.)])(?: |$)/;
 
-// The blocks a rich-text column holds: each top-level list item with what continues it, and each paragraph.
+// The column an item's text starts at, as CommonMark has it. A line indented that far is inside the item.
+function textColumn(line) {
+  const [, lead, mark] = MARKER.exec(line);
+  const spaces = /^ */.exec(line.slice(lead.length + mark.length))[0].length;
+  return lead.length + mark.length + (spaces > 0 && spaces < 5 ? spaces : 1);
+}
+
+// The blocks a rich-text column holds: each top-level list item with what continues it, a nested list included, and each paragraph.
 export function markdownUnits(markdown) {
   const units = [];
   let current = null;
@@ -137,8 +144,9 @@ export function markdownUnits(markdown) {
       gap = true;
       continue;
     }
-    if (MARKER.test(line)) current = { list: true, lines: [line] };
-    else if (current && (current.list ? /^ {2,}/.test(line) || !gap : !gap)) {
+    const indent = /^ */.exec(line)[0].length;
+    if (MARKER.test(line) && !(current?.list && indent >= current.column)) current = { list: true, column: textColumn(line), lines: [line] };
+    else if (current && (current.list ? indent >= 2 || !gap : !gap)) {
       current.lines.push(line);
       gap = false;
       continue;

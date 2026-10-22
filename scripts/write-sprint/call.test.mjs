@@ -7,7 +7,7 @@ import { after, describe, it } from "node:test";
 import { parseMDX } from "@tinacms/mdx";
 import { listCall, writeCall } from "./call.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS } from "./call-view.mjs";
-import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
+import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, resave, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
 
 after(cleanUp);
 
@@ -157,6 +157,14 @@ describe("call, listed", () => {
     assert.ok(lines.includes("  Retro, What went well: 2 entries"));
     assert.ok(lines.includes("  Retro, What didn't go so well: 1 entry"));
     assert.equal(lines.some((line) => line.includes("Improvements for next Sprint")), false);
+  });
+
+  it("counts a retro entry once, however many nested items it holds", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.retro = { wentWell: "* Pairing worked:\n  * on billing\n  * on the queue\n* Fast reviews\n", improvements: "1. First:\n   * nested\n2. Second\n3. Third\n" }));
+    const { lines } = listed(site);
+    assert.ok(lines.includes("  Retro, What went well: 2 entries"), lines.join("\n"));
+    assert.ok(lines.includes("  Retro, Improvements for next Sprint: 3 entries"), lines.join("\n"));
   });
 
   it("says a document that is not on the site is not, and leaves out its other fields", async () => {
@@ -755,6 +763,23 @@ describe("call, the retro", () => {
     assert.equal(retro.wentWell, "* **Pairing**   worked\n* Fast [reviews](https://example.com)\n* New one\n");
     assert.equal(retro.didntGoWell, "Flaky CI\n\n* Another\n");
     assert.deepEqual(report.review.changes, ["2 retro entries"]);
+  });
+
+  it("adds a { markdown } entry with a nested list once, on a second run and after Tina saves the column again", async () => {
+    const site = await sprintSite();
+    const parts = { review: { retro: { improvements: [{ markdown: "Tighten the release checklist:\n- run the smoke test\n- tag the build" }] } } };
+    await call(site, parts);
+    assert.equal(review(site).retro.improvements, "* Tighten the release checklist:\n  - run the smoke test\n  - tag the build\n");
+    const first = snapshot(site);
+    const again = await call(site, parts);
+    assert.equal(again.review.action, "keep");
+    assert.deepEqual(snapshot(site), first);
+    edit(site, REVIEW, (doc) => (doc.retro.improvements = resave(doc.retro.improvements)));
+    assert.equal(review(site).retro.improvements, "* Tighten the release checklist:\n  * run the smoke test\n  * tag the build\n");
+    const saved = snapshot(site);
+    const afterSave = await call(site, parts);
+    assert.equal(afterSave.review.action, "keep");
+    assert.deepEqual(snapshot(site), saved);
   });
 
   it("changes nothing for entries it already holds, and leaves out a column the call does not name", async () => {

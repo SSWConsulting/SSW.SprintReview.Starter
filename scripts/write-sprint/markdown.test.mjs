@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseMDX } from "@tinacms/mdx";
+import { resave } from "./helpers.mjs";
 import { addAttendees, appendBullets, attendeeNames, markdownFrom, markdownUnits, plainText } from "./markdown.mjs";
 
 const FIELD = { type: "rich-text", name: "body", parser: { type: "markdown" } };
@@ -34,6 +35,13 @@ describe("markdown read as the words it shows", () => {
     assert.equal(plainText("Shipped\\\nthe fix"), "Shipped the fix");
     assert.equal(plainText("<https://example.com/x> and ![alt](/a.png)"), "https://example.com/x and alt");
     assert.equal(plainText("## Heading\n> quote\n1. one"), "Heading quote one");
+  });
+
+  it("reads a nested list as the same words after Tina saves it again, however deep it goes", () => {
+    for (const markdown of ["* A:\n  - b\n    - c\n* D\n", "1. First:\n   - nested\n2. Second\n", "- Parent\n\n  - Child after a blank\n- Sibling\n"]) {
+      assert.equal(plainText(resave(markdown)), plainText(markdown), JSON.stringify(markdown));
+    }
+    assert.equal(plainText("* A:\n  - b\n    - c\n* D\n"), "A: b c D");
   });
 
   it("reads the names on an Attendees line, splitting on commas, semicolons, ampersands and the word and", () => {
@@ -109,5 +117,24 @@ describe("bullets appended to a rich-text column", () => {
   it("splits a column into the list items and paragraphs it holds", () => {
     assert.deepEqual(markdownUnits("* a\n  more\n* b\n\nPara\ntwo\n"), ["* a\n  more", "* b", "Para\ntwo"]);
     assert.deepEqual(markdownUnits(""), []);
+  });
+
+  it("keeps a nested list in the item it belongs to at any depth, and starts a new item at a list line indented less than the item's text", () => {
+    assert.deepEqual(markdownUnits("* a\n  - b\n  - c\n* d\n"), ["* a\n  - b\n  - c", "* d"]);
+    assert.deepEqual(markdownUnits("* A:\n  - b\n    - c\n* D\n"), ["* A:\n  - b\n    - c", "* D"]);
+    assert.deepEqual(markdownUnits("1. First:\n   - nested\n2. Second\n"), ["1. First:\n   - nested", "2. Second"]);
+    assert.deepEqual(markdownUnits("- Parent\n\n  - Child after a blank\n- Sibling\n"), ["- Parent\n  - Child after a blank", "- Sibling"]);
+    assert.deepEqual(markdownUnits("  * a\n  * b\n"), ["  * a", "  * b"]);
+    assert.deepEqual(markdownUnits("1. a\n  - b\n"), ["1. a", "  - b"]);
+    assert.deepEqual(markdownUnits("* a\n * b\n- c\n"), ["* a", " * b", "- c"]);
+  });
+
+  it("does not add an entry again that holds a nested list, whichever marks Tina saves it with", () => {
+    for (const entry of ["Tighten the checklist:\n- run the smoke test\n- tag the build", "A:\n- b\n  - c", "First:\n  1. one\n  2. two"]) {
+      const { markdown } = appendBullets("", [entry]);
+      assert.equal(markdownUnits(markdown).length, 1, JSON.stringify(markdown));
+      assert.equal(appendBullets(markdown, [entry]).added, 0, JSON.stringify(markdown));
+      assert.equal(appendBullets(resave(markdown), [entry]).added, 0, JSON.stringify(resave(markdown)));
+    }
   });
 });
