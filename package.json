@@ -15,7 +15,8 @@
     "migrate": "node scripts/migrate.mjs",
     "write-sprint": "node scripts/write-sprint.mjs",
     "test:write": "node --test \"scripts/write-sprint/*.test.mjs\"",
-    "test:team": "node --test scripts/dev-team.test.mjs lib/team-uploads.test.mjs"
+    "test:team": "node --test scripts/dev-team.test.mjs lib/team-uploads.test.mjs",
+    "test:media": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"app/tina-media/**/*.test.mjs\""
   },
   "dependencies": {
     "next": "^15.5.27",

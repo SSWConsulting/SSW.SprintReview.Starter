@@ -15,4 +15,5 @@ jobs:
       - run: npm ci
       - run: npm run test:write
       - run: npm run test:team
+      - run: npm run test:media
       - run: npm run build-local
