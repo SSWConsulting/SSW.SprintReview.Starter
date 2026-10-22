@@ -12,11 +12,13 @@ const readAsDataUri = (blob: Blob) =>
   });
 
 // Outlook cannot render SVG, so the logos are redrawn as PNGs at twice their displayed size. A
-// background colour is painted in first, for an image that sits on a dark band.
-const rasterise = (image: HTMLImageElement, width: number, height: number, background?: string) => {
+// background colour is painted in first, for an image that sits on a dark band. With noUpscale, a
+// picture under twice its displayed size keeps its own, since enlarging it only makes the file larger.
+const rasterise = (image: HTMLImageElement, width: number, height: number, background?: string, noUpscale = false) => {
+  const ownSize = noUpscale && image.naturalWidth > 0 && image.naturalWidth < width * 2;
   const canvas = document.createElement("canvas");
-  canvas.width = width * 2;
-  canvas.height = height * 2;
+  canvas.width = ownSize ? image.naturalWidth : width * 2;
+  canvas.height = ownSize ? image.naturalHeight : height * 2;
   const context = canvas.getContext("2d");
   if (!context) return null;
   if (background) {
@@ -35,10 +37,13 @@ const loadImage = (src: string) =>
     image.src = src;
   });
 
+// Only these types are known to show in Outlook, so any other (WebP, say) is redrawn as a PNG.
+const OUTLOOK_TYPES = /^image\/(png|jpe?g|gif)(;|$)/i;
+
 const toDataUri = async (image: HTMLImageElement, width: number, height: number) => {
   const background = image.dataset.rasterBg;
-  const redraw = !!background || /\.svg(\?|$)/i.test(image.src);
-  if (redraw) {
+  const alwaysRedraw = !!background || /\.svg(\?|$)/i.test(image.src);
+  if (alwaysRedraw) {
     try {
       const png = rasterise(image, width, height, background);
       if (png) return png;
@@ -51,10 +56,12 @@ const toDataUri = async (image: HTMLImageElement, width: number, height: number)
   const blob = await response.blob();
   // An error page that allows CORS would otherwise be embedded as the picture.
   if (!response.ok || !blob.type.startsWith("image/")) throw new Error(`${image.src} is not an image`);
-  if (!redraw) return readAsDataUri(blob);
+  if (!alwaysRedraw && OUTLOOK_TYPES.test(blob.type)) return readAsDataUri(blob);
   const url = URL.createObjectURL(blob);
   try {
-    return rasterise(await loadImage(url), width, height, background) ?? (await readAsDataUri(blob));
+    // An SVG has no pixels of its own to keep.
+    const noUpscale = !alwaysRedraw && !blob.type.startsWith("image/svg");
+    return rasterise(await loadImage(url), width, height, background, noUpscale) ?? (await readAsDataUri(blob));
   } finally {
     URL.revokeObjectURL(url);
   }
