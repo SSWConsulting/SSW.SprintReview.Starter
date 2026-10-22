@@ -1,4 +1,4 @@
-// The files a caller hands the writer: the cache, the extras, the Settings patch and the board file. docs/write-sprint.md is their contract.
+// The files a caller hands the writer: the cache, the extras, the Settings patch, the board file and the call file. docs/write-sprint.md is their contract.
 
 import { existsSync } from "node:fs";
 import { fail, isObject, list, readJson } from "./common.mjs";
@@ -37,6 +37,29 @@ function checkArrays(owner, names, where, name) {
     const value = owner[field];
     if (value != null && !Array.isArray(value)) fail(`${name} has "${where}${field}" as ${KINDS[typeof value]}, and it must be an array. docs/write-sprint.md lists the fields this writer reads.`);
   }
+}
+
+// The call file's own arrays, per document, and the objects that hold more. A wrong type stops the run before the
+// migrations change the site, as it does for the other inputs.
+const CALL_ARRAYS = ["attendees", "goals", "items", "notes", "callNotes"];
+const RETRO_ARRAYS = ["wentWell", "didntGoWell", "improvements"];
+
+function checkObjects(owner, names, where, name) {
+  if (!isObject(owner)) return;
+  for (const field of names) {
+    const value = owner[field];
+    if (value != null && !isObject(value)) {
+      fail(`${name} has "${where}${field}" as ${Array.isArray(value) ? "an array" : KINDS[typeof value]}, and it must be an object. docs/write-sprint.md lists the fields this writer reads.`);
+    }
+  }
+}
+
+function checkCall(call, name) {
+  checkObjects(call, ["review", "forecast", "statusMap"], "", name);
+  for (const part of ["review", "forecast"]) checkArrays(call[part], CALL_ARRAYS, `${part}.`, name);
+  checkObjects(call.review, ["retro", "snapshot"], "review.", name);
+  checkArrays(call.review?.retro, RETRO_ARRAYS, "review.retro.", name);
+  return call;
 }
 
 function checkCache(cache, name) {
@@ -88,3 +111,4 @@ export const readCache = (path) => checkCache(readInput(path, "The cache"), path
 export const readExtras = (path) => checkExtras(readInput(path, "The extras file"), path);
 export const readPatch = (source) => readGiven(source, "The Settings patch");
 export const readBoard = (source) => readGiven(source, "The board file");
+export const readCall = async (source) => checkCall(await readGiven(source, "The call file"), source === "-" ? "Standard input" : source);

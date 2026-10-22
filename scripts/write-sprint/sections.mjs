@@ -216,6 +216,23 @@ export function customFigures(sections, custom) {
   return custom.type === "table_and_image" && below?._template === "figures" ? below : undefined;
 }
 
+// Where a section goes for a placement of `after:<id>`, as the index to insert it at: after the section whose profile id that is,
+// after the last section for the ids of the parts the page draws last, else at the end. `what` names the section in the note
+// for an id the document lacks. `byHeading` also lets a section with no id be named by its heading.
+export function placementIndex(sections, placement, { what, kind, ids, byHeading = false }) {
+  const after = /^after:(.+)$/.exec(placement ?? "")?.[1];
+  if (/^(forecast_)?sprint_(goals|details)$/.test(after ?? "")) return 0;
+  if (/sprint_retrospective$|references$/.test(after ?? "")) return sections.length;
+  const anchor = after ? ids[after] ?? ids[`forecast_${after}`] : null;
+  let index = anchor ? sections.findIndex((section) => section.heading === anchor) : -1;
+  if (index === -1 && after && byHeading) index = sections.findIndex((section) => String(section.heading ?? "").trim().toLowerCase() === after.trim().toLowerCase());
+  if (index === -1) {
+    if (after) note(`${what} asked to go after "${after}", which this ${kind} does not have, so it went at the end.`);
+    index = sections.length - 1;
+  }
+  return index + 1;
+}
+
 // Puts each custom section after the section named by its placement, else at the end of the sections.
 export function insertCustom(sections, customs, kind, ids) {
   for (const custom of customs ?? []) {
@@ -223,19 +240,7 @@ export function insertCustom(sections, customs, kind, ids) {
     if (!(email === "both" || (kind === "review" ? email === "review_retro" : email === "forecast"))) continue;
     const heading = custom.title || custom.id;
     if (sections.some((section) => section.heading === heading)) continue;
-    const after = /^after:(.+)$/.exec(custom.placement ?? "")?.[1];
-    let index;
-    if (/^(forecast_)?sprint_(goals|details)$/.test(after ?? "")) index = -1;
-    else if (/sprint_retrospective$|references$/.test(after ?? "")) index = sections.length - 1;
-    else {
-      const anchor = after ? ids[after] ?? ids[`forecast_${after}`] : null;
-      index = anchor ? sections.findIndex((section) => section.heading === anchor) : -1;
-      if (index === -1) {
-        if (after) note(`Custom section "${heading}" asked to go after "${after}", which this ${kind} does not have, so it went at the end.`);
-        index = sections.length - 1;
-      }
-    }
-    sections.splice(index + 1, 0, ...customSections(custom));
+    sections.splice(placementIndex(sections, custom.placement, { what: `Custom section "${heading}"`, kind, ids }), 0, ...customSections(custom));
   }
   return sections;
 }

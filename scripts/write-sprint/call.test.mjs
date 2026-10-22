@@ -1,0 +1,1110 @@
+// Tests of `write-sprint.mjs call`: what it lists, what it writes into review N and forecast N+1 after a call, and the Tina schema it follows.
+
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, describe, it } from "node:test";
+import { parseMDX } from "@tinacms/mdx";
+import { listCall, writeCall } from "./call.mjs";
+import { GOAL_LABELS, RETRO_COLUMNS } from "./call-view.mjs";
+import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
+
+after(cleanUp);
+
+const REVIEW = "content/sprint-review/sprint-9.json";
+const FORECAST = "content/sprint-forecast/sprint-10.json";
+
+// A site holding review 9 and forecast 10, as the writer leaves them.
+async function sprintSite() {
+  const site = makeSite(previousSprints);
+  await write(site);
+  return site;
+}
+// Changes a Sprint file the way a person's save in Tina would.
+const edit = (site, file, change) => {
+  const doc = readSite(site, file);
+  change(doc);
+  writeFileSync(join(site, file), `${JSON.stringify(doc, null, 2)}\n`);
+};
+const review = (site) => readSite(site, REVIEW);
+const forecast = (site) => readSite(site, FORECAST);
+const callFile = (parts, name = "call.json") => jsonFile({ format: 1, sprint: 9, ...parts }, name);
+const call = (site, parts, options) => writeCall(site, { file: callFile(parts), ...options });
+const ran = (site, args, options) => {
+  const result = run(site, ["call", ...args], options);
+  assert.equal(result.status, 0, result.stderr);
+  return result;
+};
+const listed = (site, sprint = 9) => JSON.parse(ran(site, ["--sprint", String(sprint), "--json"]).stdout);
+
+// What Tina shows for a retro column, read with the parser it uses for a rich-text field set to parser: markdown.
+const FIELD = { type: "rich-text", name: "body", parser: { type: "markdown" } };
+const blocksOf = (markdown) => parseMDX(markdown, FIELD, (url) => url).children;
+const wordsOf = (node) => (typeof node.text === "string" ? node.text : (node.children ?? []).map(wordsOf).join(""));
+const entriesOf = (markdown) => blocksOf(markdown).flatMap((block) => (block.type === "ul" || block.type === "ol" ? block.children.map(wordsOf) : []));
+
+// Every part of a call file at once, so a second run and a dry run have something of each kind to do.
+const FULL = {
+  statusMap: { UAT: "inReview" },
+  review: {
+    attendees: ["Mei Tanaka"],
+    goals: [
+      { number: 1, status: "done", fromCall: "Shipped on Tuesday." },
+      { title: "Billing queue", text: "Move billing to the new queue", status: "partial" },
+    ],
+    items: [
+      { item: "Example.Web#103", status: "done" },
+      { item: "Example.Api#106", status: "UAT" },
+    ],
+    notes: [
+      { section: "sprint_details", text: "Priya was out on Monday." },
+      { section: "heads up", text: "Check the rollout." },
+      { section: "sprint_retrospective", text: "The retro ran long." },
+    ],
+    callNotes: [{ heading: "Decisions", body: "We decided web#101 ships first.", label: "Review notes", top: true, placement: "after:sprint_backlog" }],
+    retro: { wentWell: ["Pairing worked", { markdown: "**Fast** reviews" }], didntGoWell: ["Flaky CI"], improvements: ["Raise vendor risk early"] },
+    snapshot: { open_items: 41, committed: "37" },
+  },
+  forecast: {
+    attendees: ["Tom Reyes"],
+    goals: [{ text: "Customers can invite a teammate (web#104)", fromCall: "Confirmed in planning." }, { title: "Audit trail", text: "Record who changed a setting" }],
+    items: [{ item: "Example.Web#120", status: "inProgress" }],
+    notes: [{ section: "sprint_details", text: "Planning ran twenty minutes over." }],
+    callNotes: [{ heading: "Capacity", body: "Sam is out on Friday." }],
+  },
+};
+
+describe("call, listed", () => {
+  it("gives each document's attendees, goals, backlog rows, sections, Call notes blocks, retro and snapshot", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const report = listed(site);
+    assert.deepEqual(Object.keys(report), ["sprint", "review", "forecast", "lines"]);
+    assert.equal(report.sprint, 9);
+    const [first, second] = [report.review, report.forecast];
+    assert.deepEqual(Object.keys(first), ["file", "exists", "attendees", "goals", "items", "sections", "callNotes", "retro", "snapshot"]);
+    assert.deepEqual(Object.keys(second), ["file", "exists", "attendees", "goals", "items", "sections", "callNotes"]);
+    assert.deepEqual([first.file, first.exists, second.file, second.exists], [REVIEW, true, FORECAST, true]);
+    assert.deepEqual(first.attendees, ["Sam Lee", "Priya Nair", "Jordan Blake"]);
+    assert.deepEqual(first.goals, [{ number: 1, title: "Password reset", text: "Customers can reset their own password (web#101)", status: "suggested", fromCall: "" }]);
+    assert.deepEqual(second.goals, [{ number: 1, title: "", text: "Customers can invite a teammate (web#104)", status: "suggested", fromCall: "" }]);
+    assert.equal(first.items.length, 13);
+    assert.deepEqual(first.items[0], { id: "Example.Web#101", title: "Add password reset", url: "https://github.com/ExampleOrg/Example.Web/issues/101", status: "done" });
+    assert.deepEqual(first.items[9], { id: null, title: "Draft: pricing page copy", url: null, status: "backlog" });
+    assert.equal(second.items.length, 10);
+    assert.deepEqual(first.sections.map((section) => section.id), ["sprint_details", "internal_hours", "sprint_backlog", null, null, null, "recent_velocity", "ai_tool_usage", "ai_stats", "project_snapshot", "sprint_retrospective"]);
+    assert.deepEqual(first.sections.map((section) => section.heading).slice(0, 6), ["Sprint Details", "Internal Hours", "Sprint Backlog", "Demo Schedule", "Footnotes", "Heads up"]);
+    assert.deepEqual(first.sections.map((section) => Object.keys(section)).flat().filter((key, index, keys) => keys.indexOf(key) === index), ["id", "heading", "fromCall"]);
+    assert.deepEqual(second.sections.map((section) => section.id), ["forecast_sprint_details", "forecast_the_team", "forecast_sprint_backlog", null, "forecast_ai_stats"]);
+    assert.deepEqual(first.callNotes, [{ heading: "Backlog Changes from Sprint 8 Planning", label: "PLANNING", top: true, body: "" }]);
+    assert.deepEqual(second.callNotes, [{ heading: "Planning Notes", label: "FROM CALL", top: false, body: "" }]);
+    assert.deepEqual(first.retro, { wentWell: "", didntGoWell: "", improvements: "" });
+    assert.deepEqual(first.snapshot, { open_items: "40", committed: "36", avg_velocity: "21.5", backlog_ready: "134" });
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("prints the same lines without --json", async () => {
+    const site = await sprintSite();
+    const result = ran(site, ["--sprint", "9"]);
+    assert.deepEqual(result.lines, listed(site).lines);
+    assert.deepEqual(result.lines.slice(0, 4), [
+      "Review 9 (content/sprint-review/sprint-9.json):",
+      "  Attendees: Sam Lee, Priya Nair, Jordan Blake",
+      "  Goal 1, Suggested: Password reset - Customers can reset their own password (web#101)",
+      "  Item Example.Web#101, Done: Add password reset",
+    ]);
+    assert.ok(result.lines.includes("  Item (no id), Backlog: Draft: pricing page copy"));
+    assert.ok(result.lines.includes("  Section sprint_details: Sprint Details"));
+    assert.ok(result.lines.includes("  Section: Demo Schedule"));
+    assert.ok(result.lines.includes("  Call notes: Backlog Changes from Sprint 8 Planning (above Sprint Goals)"));
+    assert.ok(result.lines.includes("  Snapshot open_items: 40"));
+    assert.ok(result.lines.includes("Forecast 10 (content/sprint-forecast/sprint-10.json):"));
+    assert.ok(result.lines.includes("  Section forecast_the_team: The Team"));
+    assert.ok(result.lines.includes("  Call notes: Planning Notes"));
+  });
+
+  it("numbers a goal by its place among the goals that say something, and shows an outcome, a note and a blank status", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      doc.goals = [{ status: "suggested" }, { title: "Second" }, { status: "done", text: "Third", fromCall: "Shipped." }, { status: "missed", title: "Fourth", text: "Was hard" }];
+    });
+    const { review: view, lines } = listed(site);
+    assert.deepEqual(view.goals, [
+      { number: 1, title: "Second", text: "", status: "suggested", fromCall: "" },
+      { number: 2, title: "", text: "Third", status: "done", fromCall: "Shipped." },
+      { number: 3, title: "Fourth", text: "Was hard", status: "missed", fromCall: "" },
+    ]);
+    assert.ok(lines.includes("  Goal 1, Suggested: Second"));
+    assert.ok(lines.includes("  Goal 2, Done: Third (FROM CALL note)"));
+    assert.ok(lines.includes("  Goal 3, Missed: Fourth - Was hard"));
+  });
+
+  it("names a backlog row by the id the page lists when the file stores none, and shows what a person has already typed", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      sectionOf(doc, "Sprint Backlog").items.push({ title: "Link only", url: "https://github.com/ExampleOrg/Example.Web/issues/130", status: "ready" });
+      sectionOf(doc, "Heads up").fromCall = "Mind the cache.";
+      doc.details.fromCall = "Priya joined late.";
+      doc.retro = { wentWell: "* Pairing worked\n* Fast reviews\n", didntGoWell: "Flaky CI\n", fromCall: "Short retro." };
+    });
+    const { review: view, lines } = listed(site);
+    assert.deepEqual(view.items.at(-1), { id: null, title: "Link only", url: "https://github.com/ExampleOrg/Example.Web/issues/130", status: "ready" });
+    assert.ok(lines.includes("  Item Example.Web#130, Ready: Link only"));
+    assert.ok(lines.includes("  Section: Heads up (FROM CALL note)"));
+    assert.ok(lines.includes("  Section sprint_details: Sprint Details (FROM CALL note)"));
+    assert.ok(lines.includes("  Section sprint_retrospective: Sprint Retrospective (FROM CALL note)"));
+    assert.deepEqual(view.retro, { wentWell: "* Pairing worked\n* Fast reviews\n", didntGoWell: "Flaky CI\n", improvements: "" });
+    assert.ok(lines.includes("  Retro, What went well: 2 entries"));
+    assert.ok(lines.includes("  Retro, What didn't go so well: 1 entry"));
+    assert.equal(lines.some((line) => line.includes("Improvements for next Sprint")), false);
+  });
+
+  it("says a document that is not on the site is not, and leaves out its other fields", async () => {
+    const site = await sprintSite();
+    rmSync(join(site, FORECAST));
+    const report = listed(site);
+    assert.deepEqual(report.forecast, { file: FORECAST, exists: false });
+    assert.ok(report.lines.includes("Forecast 10 is not on the site."));
+    assert.equal(report.review.exists, true);
+    rmSync(join(site, REVIEW));
+    const none = listed(site);
+    assert.deepEqual(none.review, { file: REVIEW, exists: false });
+    assert.deepEqual(none.lines, ["Review 9 is not on the site.", "Forecast 10 is not on the site."]);
+  });
+
+  it("lists review N and forecast N+1 for the Sprint it is given", async () => {
+    const site = await sprintSite();
+    const report = listed(site, 8);
+    assert.equal(report.sprint, 8);
+    assert.deepEqual([report.review.file, report.review.exists, report.forecast.file, report.forecast.exists], ["content/sprint-review/sprint-8.json", true, "content/sprint-forecast/sprint-9.json", false]);
+  });
+
+  it("reads a site that still has the older shape as the migrations would leave it, and writes nothing", () => {
+    const site = makeSite(oldShapeSprints);
+    const before = snapshot(site);
+    const report = listed(site, 8);
+    assert.deepEqual(report.review.attendees, ["Sam Lee", "Priya Nair", "Jordan Blake"]);
+    assert.equal(report.review.goals[0].status, "done");
+    assert.equal(report.forecast.exists, true);
+    assert.ok(report.lines.includes("Would bring 2 saved files up to the site's schema with scripts/migrate.mjs:"), "the migrations are named");
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("works from the module as it does from the command line", async () => {
+    const site = await sprintSite();
+    const report = await listCall(site, { sprint: 9 });
+    assert.deepEqual(report, listed(site));
+  });
+
+  it("needs --sprint, and refuses a folder that is not a site", async () => {
+    const site = await sprintSite();
+    const missing = run(site, ["call"]);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /^ERROR: --sprint is required\./);
+    const none = run(scratch(), ["call", "--sprint", "9"]);
+    assert.equal(none.status, 1);
+    assert.match(none.stderr, /is not a sprint review site/);
+    assert.match(run(site, ["call", "--sprint", "nine"]).stderr, /--sprint must be a whole number of 1 or more, not "nine"\./);
+  });
+});
+
+describe("call, attendees", () => {
+  it("adds a name the line does not hold to its end, skips one it holds in any case or spacing, and never removes", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { attendees: ["Mei Tanaka", "sam  LEE", "Mei Tanaka"] }, forecast: { attendees: ["priya nair", "Tom Reyes"] } });
+    assert.equal(review(site).details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka");
+    assert.equal(forecast(site).details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Tom Reyes");
+    assert.deepEqual([report.review.changes, report.forecast.changes], [["1 attendee"], ["1 attendee"]]);
+    assert.deepEqual(report.lines.slice(0, 2), ["Updated review 9: 1 attendee.", "Updated forecast 10: 1 attendee."]);
+  });
+
+  it("writes a name as the Attendees field does, and still finds it on the next run", async () => {
+    const site = await sprintSite();
+    await call(site, { review: { attendees: ["Pat_Jones *Jr*", "A & B"] } });
+    assert.equal(review(site).details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Pat\\_Jones \\*Jr\\*, A \\& B");
+    const again = await call(site, { review: { attendees: ["Pat_Jones *Jr*", "A & B"] } });
+    assert.equal(again.review.action, "keep");
+  });
+
+  it("starts the line when the file has none, and keeps the line as Tina saved it", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => delete doc.details.attendees);
+    edit(site, FORECAST, (doc) => (doc.details.attendees = "**Sam Lee** and [Priya Nair](https://example.com/priya)\n"));
+    await call(site, { review: { attendees: ["Mei Tanaka"] }, forecast: { attendees: ["priya nair", "Tom Reyes"] } });
+    assert.equal(review(site).details.attendees, "Mei Tanaka");
+    assert.equal(forecast(site).details.attendees, "**Sam Lee** and [Priya Nair](https://example.com/priya), Tom Reyes\n");
+  });
+
+  it("notes a name that is not text and a line that is not markdown, and writes the rest", async () => {
+    const site = await sprintSite();
+    edit(site, FORECAST, (doc) => (doc.details.attendees = ["Sam Lee"]));
+    const report = await call(site, { review: { attendees: [7, "Mei Tanaka"] }, forecast: { attendees: ["Tom Reyes"] } });
+    assert.equal(review(site).details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka");
+    assert.deepEqual(forecast(site).details.attendees, ["Sam Lee"]);
+    assert.deepEqual(report.notes, ["review.attendees[0] is not text, so it was ignored.", "Forecast 10's Attendees is not a line of markdown, so the names were left out."]);
+  });
+});
+
+describe("call, goals", () => {
+  const goalsSite = async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      doc.goals = [
+        { status: "suggested", title: "Password reset", text: "Customers can reset their own password (web#101)" },
+        { title: "Faster checkout", text: "Cut the checkout from five steps to three" },
+        { status: "done", title: "Dark mode", text: "Ship the dark theme" },
+        { status: "missed", text: "Retire the old API", fromCall: "Pushed to Sprint 11." },
+      ];
+    });
+    return site;
+  };
+
+  it("names a goal by its number, and sets an outcome over a blank or suggested status", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ number: 1, status: "done" }, { number: 2, status: "partial" }] } });
+    assert.deepEqual(review(site).goals.map((goal) => goal.status), ["done", "partial", "done", "missed"]);
+    assert.deepEqual(report.review.changes, ["2 goal outcomes"]);
+    assert.deepEqual(report.notes, []);
+  });
+
+  it("names a goal by its title or its text, ignoring case, spacing and trailing punctuation", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ title: "  password   RESET. " , status: "done" }, { text: "cut the checkout from five steps to three!", status: "missed" }] } });
+    assert.deepEqual(review(site).goals.map((goal) => goal.status), ["done", "missed", "done", "missed"]);
+    assert.deepEqual(report.review.changes, ["2 goal outcomes"]);
+    assert.equal(review(site).goals.length, 4);
+  });
+
+  it("keeps an outcome that is already set, and says what it did not write", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ number: 3, status: "missed" }, { number: 4, status: "done" }, { number: 3, status: "done" }] } });
+    assert.deepEqual(review(site).goals.map((goal) => goal.status), ["suggested", undefined, "done", "missed"]);
+    assert.deepEqual(report.notes, ["Review 9 goal 3 is already done, so the call's missed was not written.", "Review 9 goal 4 is already missed, so the call's done was not written."]);
+    assert.equal(report.review.action, "keep");
+  });
+
+  it("writes a FROM CALL note on a goal that has none, keeps a different one, and changes nothing for the same one", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ number: 2, fromCall: "Moved to next Sprint." }, { number: 4, fromCall: "Dropped for good." }, { number: 4, fromCall: "  pushed to  sprint 11. " }] } });
+    assert.equal(review(site).goals[1].fromCall, "Moved to next Sprint.");
+    assert.equal(review(site).goals[3].fromCall, "Pushed to Sprint 11.");
+    assert.deepEqual(report.notes, ["Review 9's goal 4 already has a FROM CALL note, so the call's was not written: \"Dropped for good.\""]);
+    assert.deepEqual(report.review.changes, ["1 FROM CALL note"]);
+  });
+
+  it("changes neither the title nor the text of a goal it names", async () => {
+    const site = await goalsSite();
+    await call(site, { review: { goals: [{ number: 1, title: "Another title", text: "Another text", status: "done" }, { title: "Faster checkout", text: "Reworded", status: "partial" }] } });
+    const goals = review(site).goals;
+    assert.deepEqual([goals[0].title, goals[0].text, goals[0].status], ["Password reset", "Customers can reset their own password (web#101)", "done"]);
+    assert.deepEqual([goals[1].title, goals[1].text, goals[1].status], ["Faster checkout", "Cut the checkout from five steps to three", "partial"]);
+  });
+
+  it("skips a number that names no goal, and says which numbers there are", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ number: 9, status: "done" }, { number: "two", status: "done" }] } });
+    assert.deepEqual(report.notes, [
+      'review.goals[0] names goal 9, which Review 9 does not have, so it was skipped. Its goals are numbered 1 to 4.',
+      'review.goals[1] names goal "two", which Review 9 does not have, so it was skipped. Its goals are numbered 1 to 4.',
+    ]);
+    assert.equal(report.review.action, "keep");
+    const empty = await sprintSite();
+    edit(empty, REVIEW, (doc) => (doc.goals = []));
+    assert.match((await call(empty, { review: { goals: [{ number: 1, status: "done" }] } })).notes[0], /It has no goals\.$/);
+    const single = await sprintSite();
+    assert.match((await call(single, { review: { goals: [{ number: 2, status: "done" }] } })).notes[0], /Its only goal is number 1\.$/);
+  });
+
+  it("adds a goal that names none at the end, with its title, text, outcome and note in the order the form shows them", async () => {
+    const site = await goalsSite();
+    const report = await call(site, {
+      review: { goals: [{ title: "Billing queue", text: "Move billing to the new queue", status: "partial", fromCall: "Agreed on the call." }, { text: "Only some words" }] },
+    });
+    const goals = review(site).goals;
+    assert.equal(goals.length, 6);
+    assert.deepEqual(goals[4], { status: "partial", title: "Billing queue", text: "Move billing to the new queue", fromCall: "Agreed on the call." });
+    assert.deepEqual(Object.keys(goals[4]), ["status", "title", "text", "fromCall"]);
+    assert.deepEqual(goals[5], { status: "suggested", text: "Only some words" });
+    assert.deepEqual(report.review.changes, ["2 goals added"]);
+  });
+
+  it("notes an outcome that is not one of the four, and a goal with nothing to name it by", async () => {
+    const site = await goalsSite();
+    const report = await call(site, { review: { goals: [{ number: 1, status: "finished" }, { title: "New goal", status: "nearly" }, {}, "text"] } });
+    assert.equal(review(site).goals[0].status, "suggested");
+    assert.equal(review(site).goals[4].status, "suggested");
+    assert.deepEqual(report.notes, [
+      'review.goals[0].status is "finished", which is not one of suggested, done, partial, missed, so it was ignored.',
+      'review.goals[1].status is "nearly", which is not one of suggested, done, partial, missed, so the goal was added as suggested.',
+      "review.goals[2] names no goal and has no title or text, so it was skipped.",
+      "review.goals[3] is not an object, so it was skipped.",
+    ]);
+  });
+
+  it("reads an outcome in any case", async () => {
+    const site = await goalsSite();
+    await call(site, { review: { goals: [{ number: 1, status: " DONE " }] } });
+    assert.equal(review(site).goals[0].status, "done");
+  });
+
+  it("removes a forecast suggestion the call did not name, and keeps a goal with an outcome or a FROM CALL note", async () => {
+    const site = await sprintSite();
+    edit(site, FORECAST, (doc) => {
+      doc.goals = [
+        { status: "suggested", text: "Customers can invite a teammate (web#104)" },
+        { status: "suggested", title: "Audit log", text: "Record who changed what" },
+        { title: "Old idea", text: "Never discussed" },
+        { status: "partial", title: "Carried", text: "Started last Sprint" },
+        { status: "suggested", title: "Pinned", text: "Someone's own goal", fromCall: "Keep this one." },
+      ];
+    });
+    const report = await call(site, { forecast: { goals: [{ text: "Customers can invite a teammate (web#104)", fromCall: "Confirmed in planning." }, { title: "New goal", text: "Something new" }] } });
+    assert.deepEqual(forecast(site).goals.map((goal) => goal.title ?? goal.text), ["Customers can invite a teammate (web#104)", "Carried", "Pinned", "New goal"]);
+    assert.equal(forecast(site).goals[0].fromCall, "Confirmed in planning.");
+    assert.deepEqual(report.forecast.changes, ["1 goal added", "2 goals removed", "1 FROM CALL note"]);
+    assert.deepEqual(report.notes, [
+      'Forecast 10: removed the suggested goal "Audit log - Record who changed what", which the call did not name.',
+      'Forecast 10: removed the suggested goal "Old idea - Never discussed", which the call did not name.',
+    ]);
+  });
+
+  it("leaves the forecast's goals alone when the call names none that exist, and never removes a review goal", async () => {
+    const site = await goalsSite();
+    edit(site, FORECAST, (doc) => doc.goals.push({ status: "suggested", title: "Second", text: "Another idea" }));
+    const report = await call(site, { review: { goals: [{ number: 1, status: "done" }] }, forecast: { goals: [{ number: 9 }] } });
+    assert.equal(forecast(site).goals.length, 2);
+    assert.equal(review(site).goals.length, 4);
+    assert.deepEqual(report.forecast.changes, []);
+    assert.equal(report.notes.length, 1);
+  });
+});
+
+describe("call, backlog rows", () => {
+  const rowOf = (doc, id) => sectionOf(doc, "Sprint Backlog").items.find((row) => row.id === id);
+
+  it("names a row by its link, by its id, and by a bare number that matches one row", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      review: {
+        items: [
+          { item: "https://github.com/ExampleOrg/Example.Web/issues/103", status: "done" },
+          { item: "Example.Api#105", status: "blocked" },
+          { item: "107", status: "inProgress" },
+          { item: "#110", status: "backlog" },
+        ],
+      },
+    });
+    const doc = review(site);
+    assert.deepEqual(["Example.Web#103", "Example.Api#105", "Example.Api#107", "Example.Web#110"].map((id) => rowOf(doc, id).status), ["done", "blocked", "inProgress", "backlog"]);
+    assert.deepEqual(report.review.changes, ["4 item statuses"]);
+    assert.deepEqual(report.notes, []);
+  });
+
+  it("names a row that has no stored id by the id the page lists for its link", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => sectionOf(doc, "Sprint Backlog").items.push({ title: "Link only", url: "https://github.com/ExampleOrg/Example.Web/issues/130", status: "ready" }));
+    await call(site, { review: { items: [{ item: "Example.Web#130", status: "done" }] } });
+    assert.equal(sectionOf(review(site), "Sprint Backlog").items.at(-1).status, "done");
+  });
+
+  it("reads a status as a site status id, a board word from the file's statusMap, or one of the writer's own words", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      statusMap: { UAT: "inReview", "Ready for QA": "pendingRelease" },
+      review: { items: [{ item: "Example.Api#106", status: "UAT" }, { item: "Example.Web#108", status: "ready for qa" }, { item: "Example.Api#107", status: "In Progress" }, { item: "Example.Web#110", status: "WONTDO" }] },
+      forecast: { items: [{ item: "Example.Web#120", status: "Blocked" }] },
+    });
+    const doc = review(site);
+    assert.deepEqual(["Example.Api#106", "Example.Web#108", "Example.Api#107", "Example.Web#110"].map((id) => rowOf(doc, id).status), ["inReview", "pendingRelease", "inProgress", "wontDo"]);
+    assert.equal(sectionOf(forecast(site), "Sprint Backlog").items.find((row) => row.id === "Example.Web#120").status, "blocked");
+    assert.deepEqual(report.review.changes, ["4 item statuses"]);
+    assert.deepEqual(report.forecast.changes, ["1 item status"]);
+  });
+
+  it("replaces a row's status even when a person set it, and changes nothing for the status it already has", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { items: [{ item: "Example.Web#101", status: "done" }, { item: "Example.Web#102", status: "wontDo" }] } });
+    assert.deepEqual([rowOf(review(site), "Example.Web#101").status, rowOf(review(site), "Example.Web#102").status], ["done", "wontDo"]);
+    assert.deepEqual(report.review.changes, ["1 item status"]);
+  });
+
+  it("skips an item that matches no row or more than one, naming the fix, and one with a status nothing places", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => Object.assign(rowOf(doc, "Example.Api#112"), { id: "Example.Api#101", url: "https://github.com/ExampleOrg/Example.Api/issues/101" }));
+    const before = review(site);
+    const report = await call(site, {
+      review: {
+        items: [{ item: "nope#1", status: "done" }, { item: "101", status: "done" }, { item: "Example.Web#102", status: "Shipped" }, { item: "Example.Web#103" }, { item: "", status: "done" }, { status: "done" }, "Example.Web#104"],
+      },
+    });
+    assert.deepEqual(review(site), before);
+    assert.equal(report.review.action, "keep");
+    assert.deepEqual(report.notes.slice(0, 2), [
+      'Review 9: item "nope#1" matched 0 backlog rows, so its status was not changed.',
+      'Review 9: item "101" matched 2 backlog rows, so its status was not changed. Name the row by its link.',
+    ]);
+    assert.match(report.notes[2], /^Review 9: item "Example\.Web#102" has status "Shipped", which no site status takes, so it was skipped\. Add the board status to "statusMap", or use one of: done, pendingRelease, /);
+    assert.match(report.notes[3], /^Review 9: item "Example\.Web#103" has no status, so it was skipped\./);
+    assert.equal(report.notes[4], 'review.items[4] has no "item", so it was skipped.');
+    assert.equal(report.notes[5], 'review.items[5] has no "item", so it was skipped.');
+    assert.equal(report.notes[6], "review.items[6] is not an object, so it was skipped.");
+  });
+
+  it("names a statusMap value that is not a site status, and does not use it", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { statusMap: { UAT: "testing" }, review: { items: [{ item: "Example.Api#106", status: "UAT" }] } });
+    assert.match(report.notes[0], /^The call file's statusMap sends "UAT" to "testing", which is not a site status, so it was ignored\. The site statuses are: done, pendingRelease, inReview, /);
+    assert.equal(rowOf(review(site), "Example.Api#106").status, "blocked");
+  });
+});
+
+describe("call, FROM CALL notes", () => {
+  it("fills a blank note under Sprint Details, a section by its id or its heading, and the Retrospective", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      review: {
+        notes: [
+          { section: "sprint_details", text: "Priya was out on Monday." },
+          { section: "sprint_backlog", text: "Two rows moved." },
+          { section: "HEADS  up", text: "Check the rollout." },
+          { section: "Demo Schedule", text: "The demo moved to Friday." },
+          { section: "sprint_retrospective", text: "The retro ran long." },
+        ],
+      },
+    });
+    const doc = review(site);
+    assert.equal(doc.details.fromCall, "Priya was out on Monday.");
+    assert.equal(sectionOf(doc, "Sprint Backlog").fromCall, "Two rows moved.");
+    assert.equal(sectionOf(doc, "Heads up").fromCall, "Check the rollout.");
+    assert.equal(sectionOf(doc, "Demo Schedule").fromCall, "The demo moved to Friday.");
+    assert.deepEqual(doc.retro, { fromCall: "The retro ran long." });
+    assert.deepEqual(report.review.changes, ["5 FROM CALL notes"]);
+  });
+
+  it("reads a forecast section by its id with or without the forecast_ prefix", async () => {
+    const site = await sprintSite();
+    await call(site, { forecast: { notes: [{ section: "sprint_details", text: "Planning ran over." }, { section: "the_team", text: "Jordan is on leave." }, { section: "forecast_sprint_backlog", text: "Ten rows." }] } });
+    const doc = forecast(site);
+    assert.equal(doc.details.fromCall, "Planning ran over.");
+    assert.equal(sectionOf(doc, "The Team").fromCall, "Jordan is on leave.");
+    assert.equal(sectionOf(doc, "Sprint Backlog").fromCall, "Ten rows.");
+  });
+
+  it("changes nothing for the same note under Sprint Details, a section or the Retrospective, in any case or spacing", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      doc.details.fromCall = "Priya was out on Monday.";
+      doc.retro = { fromCall: "The retro ran long." };
+      sectionOf(doc, "Heads up").fromCall = "Check the rollout.";
+    });
+    const before = snapshot(site);
+    const report = await call(site, {
+      review: {
+        notes: [
+          { section: "sprint_details", text: "  priya was out   on MONDAY. " },
+          { section: "sprint_retrospective", text: "the retro ran long." },
+          { section: "heads up", text: "CHECK the  rollout." },
+        ],
+      },
+    });
+    assert.equal(report.review.action, "keep");
+    assert.deepEqual(report.notes, []);
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("keeps a different note, writing the call's text in a note instead, and fills a note of only spaces", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      doc.details.fromCall = "Priya was out on Monday.";
+      doc.retro = { fromCall: "The retro ran long." };
+      sectionOf(doc, "Heads up").fromCall = "Check the rollout.";
+      sectionOf(doc, "Sprint Backlog").fromCall = "   ";
+    });
+    const report = await call(site, {
+      review: {
+        notes: [
+          { section: "sprint_details", text: "Priya was out all week." },
+          { section: "sprint_retrospective", text: "The retro was short." },
+          { section: "Heads up", text: "Something else entirely." },
+          { section: "sprint_backlog", text: "Two rows moved." },
+        ],
+      },
+    });
+    const doc = review(site);
+    assert.equal(doc.details.fromCall, "Priya was out on Monday.");
+    assert.equal(doc.retro.fromCall, "The retro ran long.");
+    assert.equal(sectionOf(doc, "Heads up").fromCall, "Check the rollout.");
+    assert.equal(sectionOf(doc, "Sprint Backlog").fromCall, "Two rows moved.");
+    assert.deepEqual(report.review.changes, ["1 FROM CALL note"]);
+    assert.deepEqual(report.notes, [
+      'Review 9\'s sprint_details already has a FROM CALL note, so the call\'s was not written: "Priya was out all week."',
+      'Review 9\'s sprint_retrospective already has a FROM CALL note, so the call\'s was not written: "The retro was short."',
+      'Review 9\'s "Heads up" already has a FROM CALL note, so the call\'s was not written: "Something else entirely."',
+    ]);
+  });
+
+  it("skips a section the document lacks, listing the sections it has, and a note with no section or no text", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { notes: [{ section: "rnd", text: "Nothing to say." }, { section: "Sprint Backlog" }, { text: "Where?" }, { section: "Planning Notes", text: "Not a section" }] } });
+    assert.equal(report.review.action, "keep");
+    assert.match(report.notes[0], /^Review 9 has no section "rnd", so its note was skipped\. Its sections are: sprint_details, internal_hours, sprint_backlog, "Demo Schedule", "Footnotes", "Heads up", recent_velocity, ai_tool_usage, ai_stats, project_snapshot, sprint_retrospective\.$/);
+    assert.equal(report.notes[1], 'review.notes[1] needs a "section" and some "text", so it was skipped.');
+    assert.equal(report.notes[2], 'review.notes[2] needs a "section" and some "text", so it was skipped.');
+    assert.match(report.notes[3], /^Review 9 has no section "Planning Notes"/);
+  });
+
+  it("does not offer the Retrospective on a forecast, and says so", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { forecast: { notes: [{ section: "sprint_retrospective", text: "Not here." }] } });
+    assert.match(report.notes[0], /^Forecast 10 has no section "sprint_retrospective", so its note was skipped\. Its sections are: forecast_sprint_details, forecast_the_team, forecast_sprint_backlog, "Demo Schedule", forecast_ai_stats\.$/);
+  });
+});
+
+describe("call, Call notes blocks", () => {
+  const headings = (doc) => doc.sections.map((section) => section.heading);
+
+  it("adds a block after the section it names, with its label, position and plain text escaped like a caption", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { callNotes: [{ heading: "Decisions", body: "We decided web#101 ships first, and *only* then web#102.", label: "Review notes", top: true, placement: "after:sprint_backlog" }] } });
+    const doc = review(site);
+    const at = headings(doc).indexOf("Sprint Backlog");
+    assert.equal(doc.sections[at + 1].heading, "Decisions");
+    assert.deepEqual(doc.sections[at + 1], { _template: "callNotes", heading: "Decisions", label: "Review notes", body: "We decided web#101 ships first, and \\*only\\* then web#102.\n", top: true });
+    assert.deepEqual(Object.keys(doc.sections[at + 1]), ["_template", "heading", "label", "body", "top"]);
+    assert.deepEqual(report.review.changes, ["1 Call notes block"]);
+  });
+
+  it("puts a block with no placement after the last section, and reads a placement of a section's heading or of the top", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      review: {
+        callNotes: [
+          { heading: "Last", body: "At the end." },
+          { heading: "After the schedule", body: "Next to the demos.", placement: "after:Demo Schedule" },
+          { heading: "First", body: "At the top.", placement: "after:sprint_details" },
+          { heading: "After the retro", body: "Past the sections.", placement: "after:sprint_retrospective" },
+        ],
+      },
+    });
+    const found = headings(review(site));
+    assert.equal(found[0], "First");
+    assert.equal(found[found.indexOf("Demo Schedule") + 1], "After the schedule");
+    assert.deepEqual(found.slice(-2), ["Last", "After the retro"]);
+    assert.deepEqual(report.review.changes, ["4 Call notes blocks"]);
+    assert.deepEqual(report.notes, []);
+  });
+
+  it("goes at the end, with a note, when the placement names a section the document lacks", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { forecast: { callNotes: [{ heading: "Capacity", body: "Sam is out.", placement: "after:rnd" }, { heading: "Odd", body: "Odd placement.", placement: "before:x" }] } });
+    assert.deepEqual(headings(forecast(site)).slice(-2), ["Capacity", "Odd"]);
+    assert.deepEqual(report.notes, [
+      'Call notes block "Capacity" asked to go after "rnd", which this forecast does not have, so it went at the end.',
+      'forecast.callNotes[1].placement must look like "after:sprint_backlog", so the block went at the end.',
+    ]);
+  });
+
+  it("gives a block that is already there a blank body, changes nothing for the same body, and keeps a different one", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      review: { callNotes: [{ heading: "backlog changes from Sprint 8 planning", body: "Moved three rows." }] },
+      forecast: { callNotes: [{ heading: "Planning Notes", body: "We planned 27 points." }] },
+    });
+    const carried = review(site).sections.find((section) => section.heading === "Backlog Changes from Sprint 8 Planning");
+    assert.deepEqual([carried.label, carried.top, carried.body], ["PLANNING", true, "Moved three rows.\n"]);
+    assert.equal(review(site).sections.filter((section) => section._template === "callNotes").length, 1);
+    assert.deepEqual([report.review.changes, report.forecast.changes], [["1 Call notes block"], ["1 Call notes block"]]);
+    const again = await call(site, {
+      review: { callNotes: [{ heading: "Backlog Changes from Sprint 8 Planning", body: "  moved three   rows. " }] },
+      forecast: { callNotes: [{ heading: "Planning Notes", body: "We planned 30 points." }] },
+    });
+    assert.equal(again.review.action, "keep");
+    assert.equal(again.forecast.action, "keep");
+    assert.deepEqual(again.notes, ['Forecast 10\'s Call notes block "Planning Notes" already has notes, so the call\'s were not written: "We planned 30 points."']);
+    assert.equal(forecast(site).sections.find((section) => section.heading === "Planning Notes").body, "We planned 27 points.\n");
+  });
+
+  it("knows a block with no heading by its body", async () => {
+    const site = await sprintSite();
+    await call(site, { review: { callNotes: [{ body: "Notes with no heading." }] } });
+    const added = review(site).sections.at(-1);
+    assert.deepEqual(added, { _template: "callNotes", body: "Notes with no heading.\n" });
+    const again = await call(site, { review: { callNotes: [{ body: "notes   with no heading." }] } });
+    assert.equal(again.review.action, "keep");
+    assert.equal(review(site).sections.filter((section) => section._template === "callNotes").length, 2);
+  });
+
+  it("keeps a { markdown } body as written, and notes a body that is missing or not text", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { callNotes: [{ heading: "Actions", body: { markdown: "- Sam: send the invoice\n- Priya: book the demo" } }, { heading: "Empty" }, { heading: "Wrong", body: 5 }] } });
+    assert.equal(review(site).sections.find((section) => section.heading === "Actions").body, "- Sam: send the invoice\n- Priya: book the demo\n");
+    assert.equal(review(site).sections.some((section) => ["Empty", "Wrong"].includes(section.heading)), false);
+    assert.deepEqual(report.notes, ['review.callNotes[1] has no body, so it was skipped.', 'review.callNotes[2].body takes text or { "markdown": "..." }, so it was left out.']);
+  });
+});
+
+describe("call, the retro", () => {
+  it("adds each entry as a bullet, escaping plain text and keeping { markdown } as written, and Tina reads them back as one list", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      review: {
+        retro: {
+          wentWell: ["Pairing on billing", { markdown: "**Fast** reviews, see [the PR](https://example.com/pr/1)" }],
+          didntGoWell: ["Flaky <CI> & slow *builds*"],
+          improvements: ["Raise vendor risk early"],
+        },
+      },
+    });
+    const { retro } = review(site);
+    assert.deepEqual(Object.keys(retro), ["wentWell", "didntGoWell", "improvements"]);
+    assert.equal(retro.wentWell, "* Pairing on billing\n* **Fast** reviews, see [the PR](https://example.com/pr/1)\n");
+    assert.equal(retro.didntGoWell, "* Flaky \\<CI> \\& slow \\*builds\\*\n");
+    assert.deepEqual(blocksOf(retro.wentWell).map((block) => block.type), ["ul"]);
+    assert.deepEqual(entriesOf(retro.wentWell), ["Pairing on billing", "Fast reviews, see the PR"]);
+    assert.deepEqual(entriesOf(retro.didntGoWell), ["Flaky <CI> & slow *builds*"]);
+    assert.deepEqual(report.review.changes, ["4 retro entries"]);
+  });
+
+  it("adds to what a column holds: under a list in its own mark, numbering on, and after a blank line when it holds a paragraph", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => {
+      doc.retro = { wentWell: "We shipped the billing queue.\n", didntGoWell: "- Slow reviews\n- Flaky CI\n", improvements: "1. Write the plan first\n2. Pair more\n", fromCall: "Short retro." };
+    });
+    await call(site, { review: { retro: { wentWell: ["Pairing worked"], didntGoWell: ["Late handovers"], improvements: ["Share the board earlier"] } } });
+    const { retro } = review(site);
+    assert.equal(retro.wentWell, "We shipped the billing queue.\n\n* Pairing worked\n");
+    assert.equal(retro.didntGoWell, "- Slow reviews\n- Flaky CI\n- Late handovers\n");
+    assert.equal(retro.improvements, "1. Write the plan first\n2. Pair more\n3. Share the board earlier\n");
+    assert.equal(retro.fromCall, "Short retro.");
+    assert.deepEqual(blocksOf(retro.wentWell).map((block) => block.type), ["p", "ul"]);
+    assert.deepEqual(blocksOf(retro.didntGoWell).map((block) => block.type), ["ul"]);
+    assert.deepEqual(entriesOf(retro.didntGoWell), ["Slow reviews", "Flaky CI", "Late handovers"]);
+    assert.deepEqual(blocksOf(retro.improvements).map((block) => block.type), ["ol"]);
+    assert.deepEqual(entriesOf(retro.improvements), ["Write the plan first", "Pair more", "Share the board earlier"]);
+  });
+
+  it("skips an entry the column holds, ignoring case, spacing and markdown marks, and an entry given twice", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.retro = { wentWell: "* **Pairing**   worked\n* Fast [reviews](https://example.com)\n", didntGoWell: "Flaky CI\n" }));
+    const report = await call(site, { review: { retro: { wentWell: ["pairing worked", "FAST REVIEWS", "New one", "new one"], didntGoWell: ["flaky ci", "Another"] } } });
+    const { retro } = review(site);
+    assert.equal(retro.wentWell, "* **Pairing**   worked\n* Fast [reviews](https://example.com)\n* New one\n");
+    assert.equal(retro.didntGoWell, "Flaky CI\n\n* Another\n");
+    assert.deepEqual(report.review.changes, ["2 retro entries"]);
+  });
+
+  it("changes nothing for entries it already holds, and leaves out a column the call does not name", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.retro = { wentWell: "* Pairing worked\n" }));
+    const before = snapshot(site);
+    const report = await call(site, { review: { retro: { wentWell: ["Pairing worked"], improvements: [], didntGoWell: null } } });
+    assert.equal(report.review.action, "keep");
+    assert.deepEqual(snapshot(site), before);
+    assert.deepEqual(review(site).retro, { wentWell: "* Pairing worked\n" });
+  });
+
+  it("notes a retro column that is not markdown, an entry that is not text, and a column it does not know", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.retro = { wentWell: { type: "root", children: [{ type: "p", children: [{ type: "text", text: "Typed in an older Tina" }] }] } }));
+    const report = await call(site, { review: { retro: { wentWell: ["Pairing worked"], didntGoWell: [3, "Flaky CI"], surprises: ["x"] } } });
+    assert.equal(review(site).retro.wentWell.type, "root");
+    assert.equal(review(site).retro.didntGoWell, "* Flaky CI\n");
+    assert.deepEqual(report.notes, [
+      'The call file\'s "review.retro.surprises" is not a field the writer reads, so it was ignored.',
+      'Review 9\'s "What went well" is not a markdown string, so the call\'s entries for it were left out.',
+      'review.retro.didntGoWell[0] takes text or { "markdown": "..." }, so it was left out.',
+    ]);
+  });
+
+  it("writes no retro for a forecast, and says the field is not one it reads", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { forecast: { retro: { wentWell: ["x"] }, snapshot: { open_items: 1 } } });
+    assert.equal("retro" in forecast(site), false);
+    assert.deepEqual(report.notes, ['The call file\'s "forecast.retro" is not a field the writer reads, so it was ignored.', 'The call file\'s "forecast.snapshot" is not a field the writer reads, so it was ignored.']);
+  });
+});
+
+describe("call, the snapshot", () => {
+  const cards = (doc) => Object.fromEntries(sectionOf(doc, "Overall Project Snapshot").items.map((card) => [card.label, card.value]));
+
+  it("replaces a card's value, formatting a number as the writer does, and keeps the label", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { snapshot: { open_items: 41, committed: "37", avg_velocity: 22.54, backlog_ready: 150 } } });
+    assert.deepEqual(cards(review(site)), { "Open Items": "41", "Committed (S10)": "37", "Avg Velocity": "22.5", "Backlog Ready": "150" });
+    assert.deepEqual(report.review.changes, ["4 snapshot cards"]);
+  });
+
+  it("reads a key spelled as the card's label, and changes nothing for a value the card holds", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { snapshot: { "Open Items": 40, "Committed (next Sprint)": 38, "Backlog Ready": "134" } } });
+    assert.deepEqual(cards(review(site)), { "Open Items": "40", "Committed (S10)": "38", "Avg Velocity": "21.5", "Backlog Ready": "134" });
+    assert.deepEqual(report.review.changes, ["1 snapshot card"]);
+  });
+
+  it("skips a key that names no card, with the cards the document has, and a value that is not a number or text", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { snapshot: { unknown_card: 3, open_items: { value: 1 }, committed: "", backlog_ready: null, avg_velocity: Infinity } } });
+    assert.equal(report.review.action, "keep");
+    assert.deepEqual(report.notes, [
+      'Review 9 has no snapshot card "unknown_card", so its value was skipped. Its cards are: Open Items, Committed (S10), Avg Velocity, Backlog Ready. The starter\'s cards are open_items, committed, avg_velocity, backlog_ready.',
+      'review.snapshot["open_items"] must be a number or text, so it was skipped.',
+    ]);
+  });
+
+  it("says a review with no cards has none", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.sections = doc.sections.filter((section) => section._template !== "cards")));
+    const report = await call(site, { review: { snapshot: { open_items: 1 } } });
+    assert.match(report.notes[0], /^Review 9 has no snapshot card "open_items", so its value was skipped\. It has no snapshot cards\. The starter's cards are /);
+  });
+});
+
+describe("call, a second run, a dry run and the migrations", () => {
+  it("writes everything the file names, and a second run with the same file changes nothing", async () => {
+    const site = await sprintSite();
+    const first = await call(site, FULL);
+    assert.deepEqual(Object.keys(first), ["dry", "sprint", "migrations", "review", "forecast", "notes", "lines"]);
+    assert.deepEqual(first.review, {
+      action: "update",
+      number: 9,
+      changes: ["1 attendee", "1 goal outcome", "1 goal added", "2 item statuses", "4 retro entries", "2 snapshot cards", "4 FROM CALL notes", "1 Call notes block"],
+    });
+    assert.deepEqual(first.forecast, { action: "update", number: 10, changes: ["1 attendee", "1 goal added", "1 item status", "2 FROM CALL notes", "1 Call notes block"] });
+    assert.deepEqual(first.notes, []);
+    assert.deepEqual(first.lines, [
+      "Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block.",
+      "Updated forecast 10: 1 attendee, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
+    ]);
+    const written = snapshot(site);
+    const second = await call(site, FULL);
+    assert.deepEqual(snapshot(site), written);
+    assert.deepEqual(second.review, { action: "keep", number: 9, changes: [] });
+    assert.deepEqual(second.forecast, { action: "keep", number: 10, changes: [] });
+    assert.deepEqual(second.notes, []);
+    assert.deepEqual(second.lines, ["Kept review 9 as it is: the call file changes nothing in it.", "Kept forecast 10 as it is: the call file changes nothing in it."]);
+  });
+
+  it("saves a file with two-space indent and a closing newline, and fields in the order the form shows them", async () => {
+    const site = await sprintSite();
+    await call(site, FULL);
+    for (const file of [REVIEW, FORECAST]) {
+      const text = readFileSync(join(site, file), "utf8");
+      assert.equal(text, `${JSON.stringify(readSite(site, file), null, 2)}\n`);
+    }
+    assert.deepEqual(Object.keys(review(site).details), ["startDate", "endDate", "workingDays", "publicHolidays", "productOwner", "attendees", "recordingUrl", "fromCall"]);
+    assert.deepEqual(Object.keys(review(site).goals[0]), ["status", "title", "text", "fromCall"]);
+    assert.deepEqual(Object.keys(review(site).retro), ["wentWell", "didntGoWell", "improvements", "fromCall"]);
+  });
+
+  it("does not touch a document the file does not name, and says so", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const report = await call(site, { forecast: { attendees: ["Tom Reyes"] } });
+    const after = snapshot(site);
+    assert.equal(after[REVIEW], before[REVIEW]);
+    assert.notEqual(after[FORECAST], before[FORECAST]);
+    assert.deepEqual(report.lines, ['Left review 9 alone: the call file has no "review".', "Updated forecast 10: 1 attendee."]);
+    assert.deepEqual(report.review, { action: "skip", number: 9, changes: [] });
+  });
+
+  it("changes only the files under content/ for review N and forecast N+1", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    await call(site, FULL);
+    const changed = Object.keys(snapshot(site)).filter((path) => snapshot(site)[path] !== before[path]);
+    assert.deepEqual(changed.sort(), [FORECAST, REVIEW]);
+  });
+
+  it("previews with --dry-run on the same words, and writes nothing", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const report = await call(site, FULL, { dry: true });
+    assert.equal(report.dry, true);
+    assert.deepEqual(report.lines.slice(0, 3), [
+      "Dry run: nothing is written.",
+      "Would update review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block.",
+      "Would update forecast 10: 1 attendee, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
+    ]);
+    assert.deepEqual(snapshot(site), before);
+    assert.equal(report.review.action, "update");
+    assert.deepEqual((await call(site, FULL)).review.changes, report.review.changes);
+  });
+
+  it("brings an older site up to date first, then writes the call, and a dry run on it writes neither", async () => {
+    const site = makeSite(oldShapeSprints);
+    const before = snapshot(site);
+    const parts = { sprint: 8, review: { attendees: ["Mei Tanaka"], goals: [{ number: 1, fromCall: "Held up." }] } };
+    const dry = await writeCall(site, { file: jsonFile({ format: 1, ...parts }), dry: true });
+    assert.deepEqual(snapshot(site), before);
+    assert.equal(dry.lines[0], "Dry run: nothing is written.");
+    assert.deepEqual(dry.lines.slice(1, 3), ["Would update review 8: 1 attendee, 1 FROM CALL note.", 'Left forecast 9 alone: the call file has no "forecast".']);
+    assert.ok(dry.migrations.changed.includes("content/sprint-review/sprint-8.json"));
+    const real = await writeCall(site, { file: jsonFile({ format: 1, ...parts }) });
+    assert.deepEqual(real.lines.slice(0, 2), ["Updated review 8: 1 attendee, 1 FROM CALL note.", 'Left forecast 9 alone: the call file has no "forecast".']);
+    assert.ok(real.lines.length > 2, "the migrations are named after the documents");
+    const doc = readSite(site, "content/sprint-review/sprint-8.json");
+    assert.equal(doc.details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka");
+    assert.equal(doc.goals[0].fromCall, "Held up.");
+    assert.equal("attendees" in doc, false);
+    assert.equal(readSite(site, "content/sprint-forecast/sprint-9.json").details.attendees, "Sam Lee, Priya Nair");
+    const again = await writeCall(site, { file: jsonFile({ format: 1, ...parts }) });
+    assert.deepEqual(again.lines, ["Kept review 8 as it is: the call file changes nothing in it.", 'Left forecast 9 alone: the call file has no "forecast".']);
+  });
+});
+
+describe("call, and a write that follows it", () => {
+  const row = (site) => sectionOf(review(site), "Sprint Backlog").items[0];
+  const backlogLine = (report) => report.lines.find((line) => /review 9/i.test(line));
+
+  it("lets write refresh a row status the call set, while the review holds no sign of a finished meeting", async () => {
+    const site = await sprintSite();
+    await call(site, { review: { items: [{ item: "Example.Web#101", status: "blocked" }] } });
+    assert.equal(row(site).status, "blocked");
+    assert.match(backlogLine(await write(site)), /^Refreshed review 9: .*status blocked -> done/);
+    assert.equal(row(site).status, "done");
+  });
+
+  it("lets write keep the review once the call wrote a goal outcome or a retro entry", async () => {
+    for (const parts of [{ goals: [{ number: 1, status: "done" }] }, { retro: { wentWell: ["Pairing worked"] } }]) {
+      const site = await sprintSite();
+      await call(site, { review: { items: [{ item: "Example.Web#101", status: "blocked" }], ...parts } });
+      assert.match(backlogLine(await write(site)), /^Kept review 9 as it is: it already holds (goal outcomes|retro entries), so its meeting looks done\./);
+      assert.equal(row(site).status, "blocked");
+    }
+  });
+
+  it("lets write refresh a forecast row status the call set, once the board holds items for the next Sprint", async () => {
+    const cache = variant("cache.json", (data) => (data.next_sprint_items = data.items.filter((item) => item.type !== "pull_request" && item.status !== "Done").slice(0, 4)));
+    const site = makeSite(previousSprints);
+    await write(site, { cache });
+    const first = () => sectionOf(forecast(site), "Sprint Backlog").items[0];
+    const planned = first().status;
+    await call(site, { forecast: { items: [{ item: first().id, status: planned === "blocked" ? "done" : "blocked" }], goals: [{ title: "New one", text: "Another goal" }] } });
+    assert.notEqual(first().status, planned);
+    assert.match((await write(site, { cache })).lines.find((line) => /forecast 10/i.test(line)), /^Refreshed forecast 10 against the board: .*status/);
+    assert.equal(first().status, planned);
+    assert.equal(forecast(site).goals.at(-1).title, "New one", "the goal the call added stays");
+  });
+});
+
+describe("call, a file it stops on", () => {
+  const stops = async (site, parts, message, options) => {
+    const before = snapshot(site);
+    await assert.rejects(call(site, parts, options), message);
+    assert.deepEqual(snapshot(site), before, "nothing is written");
+  };
+
+  it("stops when the file names a review that is not on the site, names the fix, and writes nothing", async () => {
+    const site = makeSite();
+    await stops(site, { review: { attendees: ["Mei Tanaka"] } }, /The call file has "review", but review 9 is not on the site \(content\/sprint-review\/sprint-9\.json\)\. Write the Sprint first with write-sprint --cache, then run call again\. Nothing was changed\./);
+  });
+
+  it("stops when the file names a forecast that is not on the site, before it changes the review", async () => {
+    const site = await sprintSite();
+    rmSync(join(site, FORECAST));
+    await stops(site, { review: { attendees: ["Mei Tanaka"] }, forecast: { attendees: ["Tom Reyes"] } }, /The call file has "forecast", but forecast 10 is not on the site \(content\/sprint-forecast\/sprint-10\.json\)\. Write the Sprint first with write-sprint --cache/);
+  });
+
+  it("names both when both are missing", async () => {
+    await stops(makeSite(), { review: {}, forecast: {} }, /The call file has "review", but review 9 is not on the site .* The call file has "forecast", but forecast 10 is not on the site /);
+  });
+
+  it("does not need a document the file does not name", async () => {
+    const site = await sprintSite();
+    rmSync(join(site, FORECAST));
+    const report = await call(site, { review: { attendees: ["Mei Tanaka"] } });
+    assert.deepEqual(report.lines, ["Updated review 9: 1 attendee.", 'Left forecast 10 alone: the call file has no "forecast".']);
+  });
+
+  it("stops on a Sprint file that is not JSON, and names it", async () => {
+    const site = await sprintSite();
+    writeFileSync(join(site, REVIEW), "{ not json");
+    await stops(site, { review: { attendees: ["Mei Tanaka"] } }, /content\/sprint-review\/sprint-9\.json is not valid JSON/);
+    writeFileSync(join(site, REVIEW), "[1]");
+    await stops(site, { review: { attendees: ["Mei Tanaka"] } }, /content\/sprint-review\/sprint-9\.json must hold one JSON object\./);
+  });
+
+  it("checks the format the way the cache and the extras do", async () => {
+    const site = await sprintSite();
+    const file = (data) => jsonFile(data, "call.json");
+    await assert.rejects(writeCall(site, { sprint: 9, file: file({ review: {} }) }), /call\.json has no "format" field\. Add "format": 1\./);
+    await assert.rejects(writeCall(site, { sprint: 9, file: file({ format: 2, review: {} }) }), /call\.json is input format 2, and this writer reads format 1\. Merge the starter's latest changes into the site/);
+    await assert.rejects(writeCall(site, { sprint: 9, file: file({ format: "1", review: {} }) }), /"format": "1", which is not a whole number of 1 or more/);
+    await assert.rejects(writeCall(site, { sprint: 9, file: file([1]) }), /call\.json must hold one JSON object\./);
+    await assert.rejects(writeCall(site, { sprint: 9, file: join(scratch(), "none.json") }), /The call file .*none\.json not found\./);
+    const broken = join(scratch(), "broken.json");
+    writeFileSync(broken, "{ nope");
+    await assert.rejects(writeCall(site, { sprint: 9, file: broken }), /broken\.json is not valid JSON/);
+  });
+
+  it("refuses a field of the wrong type before it changes anything, naming the field", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const wrong = [
+      [{ review: { attendees: "Sam" } }, /has "review\.attendees" as a string, and it must be an array\./],
+      [{ review: { goals: { number: 1 } } }, /has "review\.goals" as an object, and it must be an array\./],
+      [{ review: { items: 3 } }, /has "review\.items" as a number, and it must be an array\./],
+      [{ forecast: { notes: true } }, /has "forecast\.notes" as true or false, and it must be an array\./],
+      [{ forecast: { callNotes: "x" } }, /has "forecast\.callNotes" as a string, and it must be an array\./],
+      [{ review: { retro: { wentWell: "Pairing" } } }, /has "review\.retro\.wentWell" as a string, and it must be an array\./],
+      [{ review: { retro: { improvements: {} } } }, /has "review\.retro\.improvements" as an object, and it must be an array\./],
+      [{ review: [] }, /has "review" as an array, and it must be an object\./],
+      [{ forecast: "x" }, /has "forecast" as a string, and it must be an object\./],
+      [{ statusMap: ["UAT"] }, /has "statusMap" as an array, and it must be an object\./],
+      [{ review: { retro: ["a"] } }, /has "review\.retro" as an array, and it must be an object\./],
+      [{ review: { snapshot: 3 } }, /has "review\.snapshot" as a number, and it must be an object\./],
+    ];
+    for (const [parts, message] of wrong) await assert.rejects(call(site, parts), message, JSON.stringify(parts));
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("reads null as left out", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const report = await call(site, { review: { attendees: null, goals: null, items: null, notes: null, callNotes: null, retro: null, snapshot: null }, forecast: null, statusMap: null });
+    assert.deepEqual(report.lines, ["Kept review 9 as it is: the call file changes nothing in it.", 'Left forecast 10 alone: the call file has no "forecast".']);
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("needs a Sprint from --sprint or from the file, and the two must agree", async () => {
+    const site = await sprintSite();
+    const parts = { review: { attendees: ["Mei Tanaka"] } };
+    const without = jsonFile({ format: 1, ...parts });
+    await assert.rejects(writeCall(site, { file: without }), /--sprint is required, or "sprint" in the call file\./);
+    assert.equal((await writeCall(site, { sprint: 9, file: without })).sprint, 9);
+    assert.equal((await writeCall(site, { file: callFile(parts) })).sprint, 9);
+    assert.equal((await writeCall(site, { sprint: 9, file: callFile(parts) })).sprint, 9);
+    await stops(site, parts, /The call file holds Sprint 9, not Sprint 10\. Pass a call file for Sprint 10, or leave out --sprint to use Sprint 9\./, { sprint: 10 });
+    await assert.rejects(writeCall(site, { file: callFile({ ...parts, sprint: "nine" }) }), /"sprint" in the call file must be a whole number of 1 or more, not "nine"\./);
+  });
+
+  it("names a field the writer does not read, and writes the rest", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      bogus: 1,
+      review: { attendees: ["Mei Tanaka"], bogus: 1, goals: [{ number: 1, status: "done", colour: "red" }], items: [{ item: "Example.Web#103", status: "done", why: "x" }], notes: [{ section: "heads up", text: "Hi", extra: 1 }], callNotes: [{ heading: "A", body: "b", id: 1 }] },
+      forecast: { attendees: ["Tom Reyes"], bogus: 2 },
+    });
+    assert.deepEqual(report.notes, [
+      'The call file\'s "bogus" is not a field the writer reads, so it was ignored.',
+      'The call file\'s "review.bogus" is not a field the writer reads, so it was ignored.',
+      'The call file\'s "review.goals[0].colour" is not a field the writer reads, so it was ignored.',
+      'The call file\'s "review.items[0].why" is not a field the writer reads, so it was ignored.',
+      'The call file\'s "review.notes[0].extra" is not a field the writer reads, so it was ignored.',
+      'The call file\'s "review.callNotes[0].id" is not a field the writer reads, so it was ignored.',
+      'The call file\'s "forecast.bogus" is not a field the writer reads, so it was ignored.',
+    ]);
+    assert.equal(review(site).details.attendees.endsWith("Mei Tanaka"), true);
+    assert.equal(report.lines.at(-1), 'NOTE: The call file\'s "forecast.bogus" is not a field the writer reads, so it was ignored.');
+  });
+});
+
+describe("call on the command line", () => {
+  it("writes from a file path, prints a line for each document, then the notes, and exits 0", async () => {
+    const site = await sprintSite();
+    const file = callFile({ review: { attendees: ["Mei Tanaka"], bogus: 1 }, forecast: { attendees: ["Tom Reyes"] } });
+    const result = ran(site, ["--file", file]);
+    assert.deepEqual(result.lines, ["Updated review 9: 1 attendee.", "Updated forecast 10: 1 attendee.", 'NOTE: The call file\'s "review.bogus" is not a field the writer reads, so it was ignored.']);
+    assert.equal(review(site).details.attendees, "Sam Lee, Priya Nair, Jordan Blake, Mei Tanaka");
+  });
+
+  it("reads the call file from standard input when the value is -, and takes the Sprint from it", async () => {
+    const site = await sprintSite();
+    const stdin = JSON.stringify({ format: 1, sprint: 9, forecast: { attendees: ["Tom Reyes"] } });
+    const result = ran(site, ["--file", "-"], { stdin });
+    assert.deepEqual(result.lines, ['Left review 9 alone: the call file has no "review".', "Updated forecast 10: 1 attendee."]);
+    const flagged = ran(site, ["--sprint", "9", "--file", "-", "--json"], { stdin: JSON.stringify({ format: 1, forecast: { attendees: ["Ann Lee"] } }) });
+    assert.equal(JSON.parse(flagged.stdout).forecast.changes[0], "1 attendee");
+  });
+
+  it("prints the report as JSON with --json, the same lines included, and with --dry-run writes nothing", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const file = callFile(FULL);
+    const report = JSON.parse(ran(site, ["--file", file, "--dry-run", "--json"]).stdout);
+    assert.deepEqual(Object.keys(report), ["dry", "sprint", "migrations", "review", "forecast", "notes", "lines"]);
+    assert.equal(report.dry, true);
+    assert.equal(report.sprint, 9);
+    assert.deepEqual(report.review.action, "update");
+    assert.deepEqual(report.migrations.changed, []);
+    assert.equal(report.lines[0], "Dry run: nothing is written.");
+    assert.deepEqual(snapshot(site), before);
+    assert.deepEqual(ran(site, ["--file", file, "--dry-run"]).lines, report.lines);
+  });
+
+  it("fails with ERROR on stderr and exit 1 for --dry-run without --file, a missing Sprint, a mismatch and a missing document", async () => {
+    const site = await sprintSite();
+    const before = snapshot(site);
+    const file = callFile({ review: { attendees: ["Mei Tanaka"] } });
+    const failed = (args, message, options) => {
+      const result = run(site, ["call", ...args], options);
+      assert.equal(result.status, 1, args.join(" "));
+      assert.match(result.stderr, message);
+      return result;
+    };
+    failed(["--sprint", "9", "--dry-run"], /^ERROR: --dry-run needs --file, because listing what a call can write to writes nothing\./);
+    failed(["--file", "-"], /^ERROR: --sprint is required, or "sprint" in the call file\./, { stdin: JSON.stringify({ format: 1 }) });
+    failed(["--sprint", "10", "--file", file], /^ERROR: The call file holds Sprint 9, not Sprint 10\./);
+    failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input has no "format" field/, { stdin: "{}" });
+    failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input is not valid JSON/, { stdin: "{ nope" });
+    failed(["--sprint", "9", "--file", "-"], /^ERROR: Standard input has "review\.attendees" as a string, and it must be an array\./, { stdin: JSON.stringify({ format: 1, review: { attendees: "x" } }) });
+    failed(["--file"], /^ERROR: --file needs a value\./);
+    const missing = failed(["--file", "-"], /^ERROR: The call file has "review", but review 12 is not on the site/, { stdin: JSON.stringify({ format: 1, sprint: 12, review: {} }) });
+    assert.equal(missing.stdout, "");
+    assert.deepEqual(snapshot(site), before);
+  });
+
+  it("is one of inspect's commands, and takes only its own flags", async () => {
+    const site = await sprintSite();
+    assert.ok(JSON.parse(run(site, ["inspect", "--json"]).stdout).commands.includes("call"));
+    const result = run(site, ["call", "--sprint", "9", "--board", "x"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^ERROR: call does not take --board\. It takes: --sprint, --file, --dry-run, --json\./);
+    assert.match(run(site, ["call", "--not-a-flag"]).stderr, /^ERROR: call does not take --not-a-flag\./);
+  });
+});
+
+describe("call and the Tina schema", () => {
+  const fieldsOf = (collection, name) => tinaCollection(collection).fields.find((field) => field.name === name).fields;
+  const sectionFields = (collection, template) => sectionTemplates(collection).find((each) => each.name === template).fields;
+
+  it("names the four goal outcomes the form offers, with the labels the list prints", () => {
+    for (const collection of ["sprintReview", "sprintForecast"]) {
+      const status = fieldsOf(collection, "goals").find((field) => field.name === "status");
+      assert.deepEqual(Object.fromEntries(status.options.map(({ value, label }) => [value, label])), GOAL_LABELS, collection);
+      assert.deepEqual(["status", "title", "text", "fromCall"], fieldsOf(collection, "goals").map((field) => field.name), collection);
+    }
+  });
+
+  it("names the three retro columns, in the order the form shows them, as rich text", () => {
+    const columns = fieldsOf("sprintReview", "retro");
+    assert.deepEqual(columns.filter((field) => field.type === "rich-text").map((field) => field.name), Object.keys(RETRO_COLUMNS));
+    for (const [name, label] of Object.entries(RETRO_COLUMNS)) assert.ok(columns.find((field) => field.name === name).label.endsWith(label), name);
+    assert.equal(columns.find((field) => field.name === "fromCall").type, "string");
+  });
+
+  it("gives a FROM CALL note to Sprint Details, the retro and every section but a Call notes block", () => {
+    for (const collection of ["sprintReview", "sprintForecast"]) {
+      assert.equal(fieldsOf(collection, "details").find((field) => field.name === "fromCall").type, "string");
+      assert.equal(fieldsOf(collection, "details").find((field) => field.name === "attendees").type, "rich-text");
+      for (const template of sectionTemplates(collection)) {
+        const note = template.fields.find((field) => field.name === "fromCall");
+        assert.equal(Boolean(note), template.name !== "callNotes", `${collection} ${template.name}`);
+        if (note) assert.equal(note.type, "string");
+      }
+    }
+  });
+
+  it("knows a Call notes block by the fields the form has: heading, label, body and Show above Sprint Goals", () => {
+    for (const collection of ["sprintReview", "sprintForecast"]) {
+      const fields = Object.fromEntries(sectionFields(collection, "callNotes").map((field) => [field.name, field]));
+      assert.deepEqual([fields.heading.type, fields.label.type, fields.body.type, fields.top.type], ["string", "string", "rich-text", "boolean"]);
+      assert.equal(fields.top.label, "Show above Sprint Goals");
+    }
+  });
+
+  it("reads the snapshot cards by the label and value the cards template has", () => {
+    const fields = sectionFields("sprintReview", "cards").find((field) => field.name === "items").fields;
+    assert.deepEqual(fields.map((field) => field.name).sort(), ["label", "value"]);
+  });
+});

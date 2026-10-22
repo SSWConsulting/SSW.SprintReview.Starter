@@ -81,3 +81,98 @@ export function attendeesLine(names) {
 
 // Last Sprint's attendees line as it is. A list there is the older shape and is made into a line.
 export const attendeesFrom = (value) => (typeof value === "string" ? value : Array.isArray(value) ? attendeesLine(value) : "");
+
+// Whitespace and case folded away, so two spellings of one name or note compare equal.
+export const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+// Markdown as the words it shows: escapes, link wrappers, list marks and emphasis marks gone. A field Tina has saved again
+// then still compares equal to the text it was written from. An escaped character is kept, as it is literal.
+export function plainText(markdown) {
+  const escaped = [];
+  return String(markdown ?? "")
+    .replace(/\\\r?\n/g, " ")
+    .replace(/\\([!-/:-@[-`{-~])/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
+    .replace(/!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, "$1")
+    .replace(/<((?:https?:\/\/|mailto:)[^>\s]*)>/gi, "$1")
+    .replace(/^ {0,3}(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, "")
+    .replace(/[*_~`]+/g, "")
+    .replace(/\u0000(\d+)\u0000/g, (_, index) => escaped[index])
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export const bare = (markdown) => plainText(markdown).toLowerCase();
+
+// The names on an Attendees line, as people read them.
+export const attendeeNames = (line) => plainText(line).split(/\s*(?:[,;&]|\band\b)\s*/i).filter(Boolean);
+
+// Adds the names the line does not hold to its end, as attendeesLine() writes them. The line it holds is kept as it is, so a
+// name a person wrote or Tina saved is never rewritten. A name is held when each name it reads back as is, so one with an
+// ampersand or a comma in it is found again on the next run.
+export function addAttendees(line, names) {
+  const held = new Set(attendeeNames(line).map(squash));
+  const added = [];
+  for (const name of names) {
+    const given = typeof name === "string" ? name.replace(/\s+/g, " ").trim() : "";
+    const parts = attendeeNames(attendeesLine([given])).map(squash);
+    if (!parts.length || parts.every((part) => held.has(part))) continue;
+    for (const part of parts) held.add(part);
+    added.push(given);
+  }
+  if (!added.length) return { line, added };
+  const text = typeof line === "string" ? line : "";
+  const kept = text.trimEnd();
+  return { line: `${kept ? `${kept}, ` : ""}${attendeesLine(added)}${text.endsWith("\n") ? "\n" : ""}`, added };
+}
+
+const MARKER = /^( {0,3})([-+*]|\d+[.)])(?: |$)/;
+
+// The blocks a rich-text column holds: each top-level list item with what continues it, and each paragraph.
+export function markdownUnits(markdown) {
+  const units = [];
+  let current = null;
+  let gap = false;
+  for (const line of String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n")) {
+    if (!line.trim()) {
+      gap = true;
+      continue;
+    }
+    if (MARKER.test(line)) current = { list: true, lines: [line] };
+    else if (current && (current.list ? /^ {2,}/.test(line) || !gap : !gap)) {
+      current.lines.push(line);
+      gap = false;
+      continue;
+    } else current = { list: false, lines: [line] };
+    units.push(current);
+    gap = false;
+  }
+  return units.map((unit) => unit.lines.join("\n"));
+}
+
+// Entries as bullets after what a column holds. A column that ends in a list takes them straight under its last item, in
+// that list's own mark, and one that ends in anything else starts a list after a blank line. Nothing already there is
+// rewritten, and an entry the column holds is not added again. `added` is how many were new.
+export function appendBullets(column, entries) {
+  const held = typeof column === "string" ? column.replace(/\r\n?/g, "\n") : "";
+  const known = new Set(markdownUnits(held).map(bare));
+  const fresh = [];
+  for (const entry of entries) {
+    const text = String(entry).trim();
+    if (!text || known.has(bare(text))) continue;
+    known.add(bare(text));
+    fresh.push(text);
+  }
+  if (!fresh.length) return { markdown: column, added: 0 };
+  const body = held.trimEnd();
+  const chunk = body.split(/\n[ \t]*\n/).pop().split("\n");
+  const marks = chunk.map((line) => MARKER.exec(line)).filter(Boolean);
+  const top = marks.length ? marks.filter((mark) => mark[1].length === Math.min(...marks.map((each) => each[1].length))).pop() : null;
+  const ordered = top ? /^(\d+)([.)])$/.exec(top[2]) : null;
+  const mark = (index) => (ordered ? `${Number(ordered[1]) + index + 1}${ordered[2]}` : top ? top[2] : "*");
+  const bullets = fresh.map((text, index) => {
+    const lead = mark(index);
+    return text.split("\n").map((line, at) => (at === 0 ? `${lead} ${line}` : line.trim() ? `${" ".repeat(lead.length + 1)}${line}` : line)).join("\n");
+  });
+  const gap = !body ? "" : top ? "\n" : "\n\n";
+  return { markdown: `${body}${gap}${bullets.join("\n")}\n`, added: fresh.length };
+}

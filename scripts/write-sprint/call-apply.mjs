@@ -1,0 +1,322 @@
+// Applies one document's part of a call file to a Sprint file. It fills blanks and appends. The only values it replaces are a
+// backlog row's status and a snapshot card, so anything people typed stays.
+
+import { blank, isObject, list, note } from "./common.mjs";
+import { hasOutcome, setDetail } from "./details.mjs";
+import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
+import { STATUSES } from "./rows.mjs";
+import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey } from "./sections.mjs";
+import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, numberedGoals, rowsNamed, sectionEntries, snapshotSection } from "./call-view.mjs";
+
+// The fields each document of the call file may carry. Anything else is named in a note and ignored.
+const DOCUMENT_FIELDS = ["attendees", "goals", "items", "notes", "callNotes"];
+const CALL_FIELDS = { review: [...DOCUMENT_FIELDS, "retro", "snapshot"], forecast: DOCUMENT_FIELDS };
+
+export function unknownFields(object, known, path) {
+  for (const key of Object.keys(object)) {
+    if (!known.includes(key)) note(`The call file's "${path ? `${path}.` : ""}${key}" is not a field the writer reads, so it was ignored.`);
+  }
+}
+
+const quoted = (text) => `"${String(text).replace(/\s+/g, " ").trim()}"`;
+// A text field of the call file. Anything else is named in a note and read as left out.
+function textOf(value, at) {
+  if (value == null) return "";
+  if (typeof value !== "string") {
+    note(`${at} is not text, so it was ignored.`);
+    return "";
+  }
+  return value.trim();
+}
+
+// Names the goals' fields in the order the form shows them, so a field added here lands where Tina would put it.
+const GOAL_ORDER = ["status", "title", "text", "fromCall"];
+function setGoal(goal, key, value) {
+  const next = { ...goal, [key]: value };
+  const keys = [...GOAL_ORDER.filter((each) => each in next), ...Object.keys(next).filter((each) => !GOAL_ORDER.includes(each))];
+  for (const each of Object.keys(goal)) delete goal[each];
+  for (const each of keys) goal[each] = next[each];
+}
+
+const goalKey = (text) => squash(text).replace(/[\s.,;:!?]+$/u, "");
+const wordsOf = (goal) => [goal.title, goal.text].filter((each) => typeof each === "string" && each.trim()).join(" - ");
+
+// A FROM CALL note goes where there is none. The same note again changes nothing, and a different one stays, with the call's in a note.
+function fromCallNote(current, text, what, ctx) {
+  if (!asText(current).trim()) return true;
+  if (squash(current) !== squash(text)) note(`${ctx.label}'s ${what} already has a FROM CALL note, so the call's was not written: ${quoted(text)}`);
+  return false;
+}
+
+function attendees(doc, given, ctx) {
+  const held = isObject(doc.details) ? doc.details.attendees : undefined;
+  if (held != null && typeof held !== "string") return note(`${ctx.label}'s Attendees is not a line of markdown, so the names were left out.`);
+  given.forEach((name, index) => typeof name !== "string" && note(`${ctx.part}.attendees[${index}] is not text, so it was ignored.`));
+  const { line, added } = addAttendees(held, given);
+  if (added.length && setDetail(doc, "attendees", line, ctx.label)) ctx.counts.attendees += added.length;
+}
+
+// The goal a call goal names: by number, else by title or text. Returns { goal } for one that exists, { add } for one to add, nothing to skip.
+function goalNamed(call, goals, at, ctx) {
+  if (call.number != null) {
+    const number = typeof call.number === "number" || typeof call.number === "string" ? Number(call.number) : NaN;
+    const found = Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
+    if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
+    return found ? { goal: found.goal, number: found.number } : null;
+  }
+  const names = [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
+  const found = goals.find((each) => [each.goal.title, each.goal.text].map(goalKey).some((key) => key && names.includes(key)));
+  if (found) return { goal: found.goal, number: found.number };
+  if (!names.length) {
+    note(`${at} names no goal and has no title or text, so it was skipped.`);
+    return null;
+  }
+  return { add: true };
+}
+
+// A goal's outcome is set while it is still blank or suggested. One that already has an outcome keeps it.
+function outcome(goal, given, at, number, ctx) {
+  const wanted = typeof given === "string" ? given.trim().toLowerCase() : "";
+  if (!Object.hasOwn(GOAL_LABELS, wanted)) {
+    note(`${at}.status is ${JSON.stringify(given)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so it was ignored.`);
+    return false;
+  }
+  if ((goal.status || "suggested") === wanted) return false;
+  if (hasOutcome(goal)) {
+    note(`${ctx.label} goal ${number} is already ${goal.status}, so the call's ${wanted} was not written.`);
+    return false;
+  }
+  setGoal(goal, "status", wanted);
+  return true;
+}
+
+function goals(doc, given, ctx) {
+  if (!given.length) return;
+  if (doc.goals != null && !Array.isArray(doc.goals)) return note(`${ctx.label} has "goals" that is not a list, so the call's goals were left out.`);
+  const existing = numberedGoals(doc);
+  const named = new Set();
+  given.forEach((call, index) => {
+    const at = `${ctx.part}.goals[${index}]`;
+    if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
+    unknownFields(call, ["number", "title", "text", "status", "fromCall"], at);
+    const target = goalNamed(call, existing, at, ctx);
+    if (!target) return;
+    const fromCall = textOf(call.fromCall, `${at}.fromCall`);
+    if (target.goal) {
+      named.add(target.goal);
+      if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
+      if (fromCall && fromCallNote(target.goal.fromCall, fromCall, `goal ${target.number}`, ctx)) {
+        setGoal(target.goal, "fromCall", fromCall);
+        ctx.counts.notes++;
+      }
+      return;
+    }
+    const title = textOf(call.title, `${at}.title`);
+    const text = textOf(call.text, `${at}.text`);
+    const wanted = typeof call.status === "string" ? call.status.trim().toLowerCase() : null;
+    if (call.status != null && !Object.hasOwn(GOAL_LABELS, wanted)) note(`${at}.status is ${JSON.stringify(call.status)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so the goal was added as suggested.`);
+    const goal = { status: Object.hasOwn(GOAL_LABELS, wanted) ? wanted : "suggested", ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
+    doc.goals = [...list(doc.goals), goal];
+    named.add(goal);
+    ctx.counts.goalsAdded++;
+  });
+  if (ctx.kind !== "forecast" || !named.size) return;
+  // Planning decides the forecast's goals, so a suggestion it did not name goes. An outcome or a FROM CALL note is someone's.
+  const dropped = numberedGoals(doc).map((each) => each.goal).filter((goal) => !named.has(goal) && !hasOutcome(goal) && !asText(goal.fromCall).trim());
+  if (!dropped.length) return;
+  doc.goals = doc.goals.filter((goal) => !dropped.includes(goal));
+  for (const goal of dropped) note(`${ctx.label}: removed the suggested goal ${quoted(wordsOf(goal))}, which the call did not name.`);
+  ctx.counts.goalsRemoved += dropped.length;
+}
+
+// A site status id in any case, else the board word placed as write places it.
+const siteStatus = (raw, place) => (typeof raw === "string" && raw.trim() ? STATUSES.find((id) => id.toLowerCase() === raw.trim().toLowerCase()) ?? place(raw).status : null);
+
+function items(doc, given, ctx) {
+  const rows = backlogRows(doc);
+  given.forEach((call, index) => {
+    const at = `${ctx.part}.items[${index}]`;
+    if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
+    unknownFields(call, ["item", "status"], at);
+    const ref = typeof call.item === "string" || typeof call.item === "number" ? String(call.item).trim() : "";
+    if (!ref) return note(`${at} has no "item", so it was skipped.`);
+    const matches = rowsNamed(rows, ref);
+    if (matches.length !== 1) {
+      return note(`${ctx.label}: item "${ref}" matched ${matches.length} backlog rows, so its status was not changed${matches.length ? ". Name the row by its link" : ""}.`);
+    }
+    const status = siteStatus(call.status, ctx.place);
+    if (!status) {
+      const why = call.status == null ? "has no status" : `has status ${JSON.stringify(call.status)}, which no site status takes`;
+      return note(`${ctx.label}: item "${ref}" ${why}, so it was skipped. Add the board status to "statusMap", or use one of: ${STATUSES.join(", ")}.`);
+    }
+    if (matches[0].status !== status) {
+      matches[0].status = status;
+      ctx.counts.statuses++;
+    }
+  });
+}
+
+// The section a call note names: its id from the list, which a forecast also takes without its forecast_ prefix, else its heading.
+function sectionNamed(entries, given, kind) {
+  const want = squash(given);
+  const byId = (id) => entries.find((entry) => entry.id && squash(entry.id) === id);
+  return byId(want) ?? (kind === "forecast" ? byId(`forecast_${want}`) : undefined) ?? entries.find((entry) => squash(entry.heading) === want);
+}
+
+function writeFromCall(doc, entry, text, ctx) {
+  if (!fromCallNote(entry.fromCall, text, entry.id ?? quoted(entry.heading), ctx)) return false;
+  if (entry.where === "details") return setDetail(doc, "fromCall", text, ctx.label);
+  if (entry.where === "retro") {
+    if (doc.retro != null && !isObject(doc.retro)) {
+      note(`${ctx.label} has a "retro" that is not a group, so its note was left out.`);
+      return false;
+    }
+    doc.retro = { ...doc.retro, fromCall: text };
+    return true;
+  }
+  entry.section.fromCall = text;
+  return true;
+}
+
+function notes(doc, given, ctx) {
+  const entries = sectionEntries(doc, ctx.kind);
+  given.forEach((call, index) => {
+    const at = `${ctx.part}.notes[${index}]`;
+    if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
+    unknownFields(call, ["section", "text"], at);
+    const section = textOf(call.section, `${at}.section`);
+    const text = textOf(call.text, `${at}.text`);
+    if (!section || !text) return note(`${at} needs a "section" and some "text", so it was skipped.`);
+    const entry = sectionNamed(entries, section, ctx.kind);
+    if (!entry) return note(`${ctx.label} has no section "${section}", so its note was skipped. Its sections are: ${entries.map((each) => each.id ?? quoted(each.heading)).join(", ")}.`);
+    if (writeFromCall(doc, entry, text, ctx)) {
+      entry.fromCall = text;
+      ctx.counts.notes++;
+    }
+  });
+}
+
+function callNotes(doc, given, ctx) {
+  if (!given.length) return;
+  if (doc.sections != null && !Array.isArray(doc.sections)) return note(`${ctx.label} has "sections" that is not a list, so the Call notes were left out.`);
+  given.forEach((call, index) => {
+    const at = `${ctx.part}.callNotes[${index}]`;
+    if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
+    unknownFields(call, ["heading", "body", "label", "top", "placement"], at);
+    const heading = textOf(call.heading, `${at}.heading`);
+    const body = markdownFrom(call.body, `${at}.body`);
+    if (!body) {
+      // A body of the wrong type is already named in a note by markdownFrom.
+      if (body !== undefined || call.body == null) note(`${at} has no body, so it was skipped.`);
+      return;
+    }
+    const blocks = callNotesBlocks(doc);
+    const found = heading ? blocks.find((block) => squash(block.heading) === squash(heading)) : blocks.find((block) => !blank(block.body) && bare(block.body) === bare(body));
+    const name = heading ? `"${heading}"` : "with no heading";
+    if (found) {
+      if (!heading) return;
+      if (blank(found.body)) {
+        found.body = body;
+        ctx.counts.blocks++;
+      } else if (bare(found.body) !== bare(body)) {
+        note(`${ctx.label}'s Call notes block ${name} already has notes, so the call's were not written: ${quoted(body)}`);
+      }
+      return;
+    }
+    const label = textOf(call.label, `${at}.label`);
+    if (call.top != null && typeof call.top !== "boolean") note(`${at}.top must be true or false, so it was ignored.`);
+    if (call.placement != null && !/^after:.+$/.test(String(call.placement))) note(`${at}.placement must look like "after:sprint_backlog", so the block went at the end.`);
+    const block = { _template: "callNotes", ...(heading ? { heading } : {}), ...(label ? { label } : {}), body, ...(call.top === true ? { top: true } : {}) };
+    doc.sections ??= [];
+    const ids = ctx.kind === "review" ? REVIEW_IDS : FORECAST_IDS;
+    doc.sections.splice(placementIndex(doc.sections, call.placement, { what: `Call notes block ${name}`, kind: ctx.kind, ids, byHeading: true }), 0, block);
+    ctx.counts.blocks++;
+  });
+}
+
+// Entries are appended to the column's list, so a retro a person has started grows and nothing in it is rewritten.
+function retro(doc, given, ctx) {
+  unknownFields(given, Object.keys(RETRO_COLUMNS), `${ctx.part}.retro`);
+  if (!Object.keys(RETRO_COLUMNS).some((column) => list(given[column]).length)) return;
+  if (doc.retro != null && !isObject(doc.retro)) return note(`${ctx.label} has a "retro" that is not a group, so the retro entries were left out.`);
+  const stored = isObject(doc.retro) ? doc.retro : {};
+  const next = { ...stored };
+  let added = 0;
+  for (const column of Object.keys(RETRO_COLUMNS)) {
+    const entries = list(given[column])
+      .map((entry, index) => markdownFrom(entry, `${ctx.part}.retro.${column}[${index}]`))
+      .filter(Boolean);
+    if (!entries.length) continue;
+    const held = stored[column];
+    if (held != null && typeof held !== "string" && !blank(held)) {
+      note(`${ctx.label}'s "${RETRO_COLUMNS[column]}" is not a markdown string, so the call's entries for it were left out.`);
+      continue;
+    }
+    const result = appendBullets(typeof held === "string" ? held : "", entries);
+    if (!result.added) continue;
+    next[column] = result.markdown;
+    added += result.added;
+  }
+  if (!added) return;
+  const columns = Object.keys(RETRO_COLUMNS);
+  doc.retro = Object.fromEntries([...columns.filter((key) => key in next), ...Object.keys(next).filter((key) => !columns.includes(key))].map((key) => [key, next[key]]));
+  ctx.counts.retro += added;
+}
+
+// A card's value is replaced, because the call's figure is the later one.
+function snapshot(doc, given, ctx) {
+  const section = snapshotSection(doc);
+  const cards = list(section?.items).filter(isObject);
+  for (const [name, value] of Object.entries(given)) {
+    if (value == null || value === "") continue;
+    const card = cards.find((each) => cardKey(each.label) === snapshotKey(name));
+    if (!card) {
+      note(`${ctx.label} has no snapshot card "${name}", so its value was skipped. ${cards.length ? `Its cards are: ${cards.map((each) => each.label).join(", ")}.` : "It has no snapshot cards."} The starter's cards are ${Object.keys(CARD_IDS).join(", ")}.`);
+      continue;
+    }
+    const fits = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && value.trim());
+    if (!fits) {
+      note(`${ctx.part}.snapshot["${name}"] must be a number or text, so it was skipped.`);
+      continue;
+    }
+    const shown = cardValue(typeof value === "string" ? value.trim() : value);
+    if (String(card.value ?? "") === shown) continue;
+    card.value = shown;
+    ctx.counts.snapshot++;
+  }
+}
+
+// The short phrases a report lists for what a call changed in one document, in the order the parts run.
+export function changesOf(counts) {
+  const phrase = (count, one, many) => (count ? [`${count} ${count === 1 ? one : many}`] : []);
+  return [
+    ...phrase(counts.attendees, "attendee", "attendees"),
+    ...phrase(counts.outcomes, "goal outcome", "goal outcomes"),
+    ...phrase(counts.goalsAdded, "goal added", "goals added"),
+    ...phrase(counts.goalsRemoved, "goal removed", "goals removed"),
+    ...phrase(counts.statuses, "item status", "item statuses"),
+    ...phrase(counts.retro, "retro entry", "retro entries"),
+    ...phrase(counts.snapshot, "snapshot card", "snapshot cards"),
+    ...phrase(counts.notes, "FROM CALL note", "FROM CALL notes"),
+    ...phrase(counts.blocks, "Call notes block", "Call notes blocks"),
+  ];
+}
+
+// Applies `given`, one document's part of the call file, to a copy of `doc`. `place` is placeStatus(statusMap). Returns the copy,
+// what changed in it, and whether anything did. Nothing is written.
+export function applyCall(doc, given, { kind, number, place }) {
+  const next = structuredClone(doc);
+  const counts = { attendees: 0, outcomes: 0, goalsAdded: 0, goalsRemoved: 0, statuses: 0, retro: 0, snapshot: 0, notes: 0, blocks: 0 };
+  const ctx = { kind, part: kind, number, place, counts, label: `${kind === "review" ? "Review" : "Forecast"} ${number}` };
+  unknownFields(given, CALL_FIELDS[kind], kind);
+  attendees(next, list(given.attendees), ctx);
+  goals(next, list(given.goals), ctx);
+  items(next, list(given.items), ctx);
+  notes(next, list(given.notes), ctx);
+  callNotes(next, list(given.callNotes), ctx);
+  if (kind === "review") {
+    retro(next, given.retro ?? {}, ctx);
+    snapshot(next, given.snapshot ?? {}, ctx);
+  }
+  return { doc: next, changes: changesOf(counts), changed: JSON.stringify(next) !== JSON.stringify(doc) };
+}
