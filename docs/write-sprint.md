@@ -10,6 +10,10 @@ are the interface between the caller and the starter, and this page is their con
 The writer also owns the Settings fields and the list of statuses. A caller learns them from the `settings` and
 `statuses` commands (below) and holds no field names or status names of its own.
 
+After the meeting, the `process-sprint-transcript` skill (ssw-scrum plugin, SSW.AISkills) runs `call`. It lists what
+review N and forecast N+1 hold, then writes what the Review, Retro or Planning call decided into them: attendees, goal
+outcomes, backlog statuses, retro entries and FROM CALL notes.
+
 ```bash
 npm run write-sprint -- --cache .sprint-data-cache.json --extras .tina-extras.json --sprint 131
 npm run write-sprint -- --cache .sprint-data-cache.json --dry-run
@@ -18,11 +22,14 @@ npm run write-sprint -- settings --json
 npm run write-sprint -- settings --set .settings-patch.json
 npm run write-sprint -- logo --file ./logo.svg
 npm run write-sprint -- statuses --board .board.json --json
+npm run write-sprint -- call --sprint 131 --json
+npm run write-sprint -- call --sprint 131 --file .call.json --dry-run
 ```
 
 Run it from the site root, the folder that holds `content/settings/settings.json`. It needs Node 22. A script that
 parses `--json` runs `node scripts/write-sprint.mjs` or `npm run --silent write-sprint --`, because a plain `npm run`
-prints its own two lines before the JSON.
+prints its own two lines before the JSON. A first argument that is a flag runs the `write` command, so the first two
+lines above are `write`.
 
 | Flag | Meaning |
 | ---- | ------- |
@@ -48,8 +55,9 @@ A command the writer does not know prints this help and an `ERROR: Unknown comma
 5. Prints `NOTE:` lines for every assumption it made.
 
 The writer never replaces anything people typed. On an existing file the extras only fill blank slots: an empty
-list, an empty Figures body, a blank card or caption, a missing detail. A FROM CALL note, a recording link and a
-retro are never written. A second run with the same inputs changes nothing.
+list, an empty Figures body, a blank card or caption, a missing detail. This command never writes a FROM CALL note, a
+recording link or a retro. The `call` command (below) writes the notes and the retro after the meeting, and a person
+adds the recording link in Tina. A second run with the same inputs changes nothing.
 
 Output, on stdout: one line per document (`Wrote review 9: ...`, `Refreshed review 9: ...`, `Checked review 9: ...`,
 `Kept review 9 as it is: ...`, and the same for the forecast), the migration lines when any file was brought
@@ -66,22 +74,23 @@ above). Its `today` option pins the day the date notes use. A failed run rejects
 ## Input format
 
 Every file a caller hands the writer carries `"format": 1`: the cache, the extras, the Settings patch of `settings
---set` and the board file of `statuses --board`. The writer reads the formats listed in `inputFormats` of `inspect
---json`.
+--set`, the board file of `statuses --board` and the call file of `call --file`. The writer reads the formats listed
+in `inputFormats` of `inspect --json`.
 
 - A file with no `format`, or one that is not a whole number, is refused.
 - A file with a format newer than the writer reads is refused, and the message names it: `... is input format 2,
   and this writer reads format 1`. The fix is to merge the starter's latest changes into the site (`git merge
   starter/main`, then `npm ci`) and run again.
-- A field of the cache or the extras typed as an array in the tables below that holds an object, a string or a number is
-  refused, and the message names the field: `... has "items" as an object, and it must be an array`. `null` reads as left
-  out.
+- A field of the cache, the extras or the call file typed as an array in the tables below that holds an object, a string
+  or a number is refused, and the message names the field: `... has "items" as an object, and it must be an array`. The
+  call file's object fields (`review`, `forecast`, `statusMap`, `retro` and `snapshot`) are refused the same way when
+  they hold anything but an object. `null` reads as left out.
 - A file read from standard input (`-`) is named `Standard input` in these messages.
 - A new optional field does not change the format. Changing what a field means, or making a new field required,
   does. A writer that reads more than one format lists them all in `inputFormats`.
 
 A caller that builds the files checks `inputFormats` first, and tells the person to update the site when its format is
-not there. It stamps the same format on all four files.
+not there. It stamps the same format on all five files.
 
 ## The cache
 
@@ -402,11 +411,243 @@ writer's own words.`, `"UAT" is inReview (In Review), from the statusMap.` or `"
 answer in extras.statusMap.` A board file with no statuses adds `The board file lists no statuses.` A status with no
 site status shows as Backlog in a write, with a note.
 
+## `call`
+
+`npm run write-sprint -- call` writes what a Review, Retro or Planning call decided into review N and forecast N+1.
+The `process-sprint-transcript` skill (ssw-scrum plugin, SSW.AISkills) runs it after the meeting, from a call file it
+builds out of the transcript. `write` only suggests goals and never writes a FROM CALL note or a retro, so `call` is
+how a script adds them.
+
+With `--sprint` alone the command lists what the two documents hold that a call can write to, and writes nothing. A
+caller lists first and names goals, backlog rows and sections the way the site holds them. With `--file` it writes the
+call file.
+
+| Flag | Meaning |
+| ---- | ------- |
+| `--sprint <n>` | The review's Sprint. The forecast is Sprint n+1. Required to list. To write, it defaults to `sprint` in the call file, and when both are given they must match. |
+| `--file <file>` | The call file (below). `-` reads standard input. Without it the command lists. |
+| `--dry-run` | With `--file`: print what would be written. Nothing is written. Without `--file` it stops with `ERROR:`, because a list writes nothing. |
+| `--json` | Print one JSON object that carries the same data and `lines`. |
+
+### The list
+
+The list reads review N and forecast N+1 as the migrations would leave them, so a site in an older shape lists the same
+fields. A document that is not on the site has `exists: false` and none of the other fields.
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `sprint` | integer | The review's Sprint. |
+| `review`, `forecast` | object | One document each (below). |
+| `lines` | array of strings | Exactly what the command prints without `--json`. |
+
+A document:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `file` | string | The path from the site root. |
+| `exists` | boolean | `false` when the site has no such file. |
+| `attendees` | array of strings | The names on the Attendees line. |
+| `goals` | array | One entry for each goal with a title or text: `number`, `title`, `text`, `status` and `fromCall`. `number` counts those goals from 1, as the page does, and a call file names a goal by it. `status` is `suggested`, `done`, `partial` or `missed`, and reads `suggested` when the file holds none. `fromCall` is the goal's FROM CALL note, or an empty string. |
+| `items` | array | One entry for each row of the first Sprint Backlog section: `id`, `title`, `url` and `status`. `id`, `url` and `status` are `null` when the row has none. |
+| `sections` | array | The places a FROM CALL note can go, in page order: `id`, `heading` and `fromCall`. Sprint Details comes first, then each section except a Call notes block, and a review ends with the Sprint Retrospective. `id` is the profile id (`sprint_details`, `sprint_backlog`, `forecast_the_team`) and `null` for a section a person added. `fromCall` is the note, or an empty string. |
+| `callNotes` | array | One entry for each Call notes block: `heading`, `label`, `top` and `body`, the stored markdown. |
+| `retro` | object | Review only. `wentWell`, `didntGoWell` and `improvements`, the stored markdown of each column. |
+| `snapshot` | object | Review only. The Overall Project Snapshot's values as stored text, by card id (`open_items`, `committed`, `avg_velocity`, `backlog_ready`), for the cards the review has. |
+
+Without `--json` the lines are a heading for each document, then an indented line for the attendees and for each goal,
+item, section, Call notes block, retro column and snapshot card, then the migration lines and the `NOTE:` lines:
+
+```text
+Review 9 (content/sprint-review/sprint-9.json):
+  Attendees: Sam Lee, Priya Nair, Jordan Blake
+  Goal 1, Suggested: Password reset - Customers can reset their own password (web#101)
+  Item Example.Web#101, Done: Add password reset
+  Section sprint_details: Sprint Details
+  Section: Demo Schedule
+  Call notes: Backlog Changes from Sprint 8 Planning (above Sprint Goals)
+  Retro, What went well: 2 entries
+  Snapshot open_items: 40
+```
+
+A document that is not on the site prints one line, `Review 9 is not on the site.`
+
+### The call file
+
+The call file is one JSON object. A part it leaves out stays as it is.
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `format` | `1` | Required. |
+| `sprint` | integer | The review's Sprint. Required unless `--sprint` is given. |
+| `statusMap` | object | Board status word to one of the nine site statuses, as in `extras.statusMap`. It places the `status` of an item. A value that is not one of the nine ids is ignored, with a note naming it. |
+| `review` | object | What to write into review N. |
+| `forecast` | object | What to write into forecast N+1. |
+
+`review` and `forecast` both take:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `attendees` | array of strings | Names to add to the Attendees line. |
+| `goals` | array | Outcomes and notes for existing goals, and new goals (below). |
+| `items` | array | New statuses for backlog rows (below). |
+| `notes` | array | FROM CALL notes (below). |
+| `callNotes` | array | Call notes blocks to add (below). |
+
+`review` also takes:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `retro` | object | `wentWell`, `didntGoWell` and `improvements`. Each is an array of the entries to add to that column, as strings or `{ "markdown": string }`. |
+| `snapshot` | object | Values for the Overall Project Snapshot cards, keyed by card id: `open_items`, `committed`, `avg_velocity`, `backlog_ready`. Each is a number or text. |
+
+`goals[]`:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `number` | integer | Names the goal by its number in the list. |
+| `title`, `text` | string | Name the goal when `number` is missing: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
+| `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other value gets a note. |
+| `fromCall` | string | The goal's FROM CALL note. |
+
+`items[]`:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `item` | string or number | Required. The row's link or ID, as stored or as the list shows it. A bare number such as `101` or `#101` names a row when exactly one row's ID or link ends in it. |
+| `status` | string | Required. A site status id, or a board status word. `statusMap` places the word first, then the writer's own list of the usual words. |
+
+`notes[]`:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `section` | string | Required. A section `id` from the list, or the section's heading, ignoring case. A forecast also takes an id without its `forecast_` prefix, such as `the_team`. |
+| `text` | string | Required. The note, as plain text. |
+
+`callNotes[]`:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `heading` | string | The block's heading. A block with this heading, ignoring case, is the same block. |
+| `body` | string or `{ "markdown": string }` | Required. Plain text is escaped so it shows as typed. Use `{ "markdown": ... }` for formatting. |
+| `label` | string | The label on the block. The page shows FROM CALL when it is blank. |
+| `top` | boolean | `true` draws the block above Sprint Goals. |
+| `placement` | string | `after:<profile section id>`, read as `custom_sections[].placement` is. It also takes the heading of a section the document holds. |
+
+### What a call writes
+
+It writes only what the file names, only under `content/`, and only review N and forecast N+1. It fills blanks and
+appends. The call replaces two values, a backlog row's status and a snapshot card's value, because it holds the later
+figure. Nothing else people typed is replaced.
+
+- `attendees`: It adds a name to the end of the Attendees line, written the way the Attendees field writes names
+  (joined by commas, markdown escaped). It skips a name the line already holds, ignoring case and spacing, and never
+  removes one.
+- `goals`: A call goal names an existing goal by `number`, else by `title` or `text`. A `number` that names no goal gets
+  a note that gives the numbers the document has, and the goal is skipped. On a named goal, it sets `status` while the
+  goal is blank or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text`
+  never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`.
+- `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
+  goal the call did not name that is still a suggestion with no FROM CALL note, and a note quotes it. A goal with an
+  outcome or a FROM CALL note stays. A call that names no goal removes none.
+- `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
+  item that matches no row or more than one, or that has a status nothing places, and a note says why.
+- `notes` and `goals[].fromCall`: It writes a note where the section or goal has none. The same note again, ignoring
+  case and spacing, changes nothing. A different note stays, and a `NOTE:` line quotes the call's. It skips a section
+  the document does not have, with a note that lists the ones it has.
+- `callNotes`: A block with the same heading is the same block. The call fills its body when it is blank, changes
+  nothing for the same body and keeps a different one, with a note that quotes the call's. A block with no heading is
+  known by its body. `label`, `top` and `placement` apply to a new block, and an existing block keeps its own. A new
+  block with no `placement`, or with one the document lacks (which gets a note), goes after the last section. It skips a
+  block with no body, with a note.
+- `retro`: It adds each entry as a bullet after what the column holds. A column that ends in a list takes the entries
+  straight under its last item, in that list's own mark, and numbers carry on. Any other column starts a list after a
+  blank line. It skips an entry the column already holds, ignoring case, spacing and markup, and escapes plain text so
+  it shows as typed.
+- `snapshot`: The value replaces the card's and is written as `write` writes a card, so a number rounds to one decimal.
+  The cards are those of the Overall Project Snapshot, or of the first Cards section when the review has none by that
+  name. It skips a key that names no card, with a note that lists the cards.
+
+The run as a whole:
+
+- It runs the starter's migrations first, as `write` does, so every Sprint file is in the shape this writer expects.
+  `--dry-run` migrates a throwaway copy and writes nothing.
+- It works out both documents before it writes either. When the file has a `review` and review N is not on the site,
+  or a `forecast` and forecast N+1 is not, it stops with `ERROR:` and writes nothing. The message names the fix: write
+  the Sprint first with `write-sprint --cache`.
+- A second run with the same file changes nothing, byte for byte.
+- A field the writer does not read gets a `NOTE:` that names it, and the rest of the file is still written. A field of
+  the wrong type stops the run, as in Input format above.
+
+`write` refreshes backlog statuses from the board. In an existing review it does so until the review holds a sign of a
+finished meeting (a recording link, a retro entry or a goal outcome). In an existing forecast it does so whenever the
+board holds Sprint N+1 items. A status a call set survives a later `write` only where `write` leaves the rows alone, so
+run `write` before the call. A call that also writes a goal outcome or a retro entry gives the review its sign.
+
+### Output
+
+One line for each document, then the migration lines when any file was brought up to date, then the `NOTE:` lines:
+
+```text
+Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 2 FROM CALL notes, 1 Call notes block.
+Updated forecast 10: 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.
+```
+
+A line names only the counts that changed, in this order: attendees, goal outcomes, goals added, goals removed, item
+statuses, retro entries, snapshot cards, FROM CALL notes, Call notes blocks. A document the call changes nothing in
+prints `Kept review 9 as it is: the call file changes nothing in it.` A document the file does not name prints `Left
+review 9 alone: the call file has no "review".` `--dry-run` starts with `Dry run: nothing is written.` and says `Would
+update`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout lines of the steps it finished.
+
+| JSON field with `--file` | Type | Meaning |
+| ------------------------ | ---- | ------- |
+| `dry` | boolean | Whether it was a dry run. |
+| `sprint` | integer | The review's Sprint. |
+| `migrations` | object | The migration report, the same as in a `write` report. |
+| `review`, `forecast` | object | `action`, `number` and `changes`. `action` is `update`, `keep` (the call file changes nothing in the document) or `skip` (the file has no such part). `changes` lists the counts the line names, such as `["1 attendee", "2 FROM CALL notes"]`. |
+| `notes` | array of strings | The messages behind the `NOTE:` lines. |
+| `lines` | array of strings | Exactly what the command prints without `--json`. |
+
+`listCall(root, { sprint })` and `writeCall(root, { sprint, file, dry })` in `scripts/write-sprint/call.mjs` run the same
+steps in process and return the list and this report. A failed `writeCall` rejects with the error, and the error's
+`lines` are those of the steps it finished.
+
+An example:
+
+```json
+{
+  "format": 1,
+  "sprint": 9,
+  "statusMap": { "UAT": "inReview" },
+  "review": {
+    "attendees": ["Mei Tanaka"],
+    "goals": [
+      { "number": 1, "status": "done", "fromCall": "Shipped on Tuesday." },
+      { "title": "Billing queue", "text": "Move billing to the new queue", "status": "partial" }
+    ],
+    "items": [
+      { "item": "https://github.com/ExampleOrg/Example.Web/issues/103", "status": "done" },
+      { "item": "Example.Api#106", "status": "UAT" }
+    ],
+    "notes": [{ "section": "sprint_details", "text": "Priya was out on Monday." }],
+    "callNotes": [{ "heading": "Decisions", "body": "We decided Example.Web#101 ships first.", "top": true, "placement": "after:sprint_backlog" }],
+    "retro": { "wentWell": ["Pairing worked", { "markdown": "**Fast** reviews" }], "didntGoWell": ["Flaky CI"], "improvements": ["Raise vendor risk early"] },
+    "snapshot": { "open_items": 41, "committed": "37" }
+  },
+  "forecast": {
+    "goals": [{ "text": "Customers can invite a teammate (web#104)", "fromCall": "Confirmed in planning." }, { "title": "Audit trail", "text": "Record who changed a setting" }],
+    "items": [{ "item": "Example.Web#120", "status": "inProgress" }],
+    "notes": [{ "section": "sprint_details", "text": "Planning ran twenty minutes over." }],
+    "callNotes": [{ "heading": "Capacity", "body": "Sam is out on Friday." }]
+  }
+}
+```
+
 ## Changing this contract
 
 A change to what a Sprint file stores updates `scripts/write-sprint.mjs` and `scripts/write-sprint/`, its fixtures and
-tests, and this page, in the same PR as the schema and the migration. A change to a field of the cache or the extras
-updates this page and, when it changes what a field means, the format number. `npm run test:write` runs the tests.
+tests, and this page, in the same PR as the schema and the migration. A change to a field of the cache, the extras or
+the call file updates this page and, when it changes what a field means, the format number. `npm run test:write` runs
+the tests.
 
 A new, renamed or retyped Settings field updates `SETTINGS_FIELDS` in `scripts/write-sprint/settings.mjs` and this page
 in the same PR as the schema change. A new, renamed or relabelled status updates `STATUSES` in
@@ -415,3 +656,9 @@ way. `settings.test.mjs` and `statuses.test.mjs` read the schema from `tina/tina
 and a schema change commits, and fail when it and the writer disagree. A new section template needs a case in
 `carrySections` in `scripts/write-sprint/sections.mjs`, or `sections.test.mjs` fails. A new command goes in `FLAGS` in
 `scripts/write-sprint/commands.mjs`, which also lists it in `inspect`'s `commands`.
+
+A new, renamed or relabelled goal outcome or retro column updates `GOAL_LABELS` or `RETRO_COLUMNS` in
+`scripts/write-sprint/call-view.mjs` and the `call` tables above. `call.test.mjs` reads the schema from
+`tina/tina-lock.json` and fails when those, the `fromCall` fields, the Call notes fields or the snapshot card fields no
+longer match it. `listedId` in the same file copies `itemId` in `lib/refs.tsx`, which draws the ID column, so a change
+to one changes both.

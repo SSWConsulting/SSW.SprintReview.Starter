@@ -206,6 +206,7 @@ npm run write-sprint -- settings --json
 npm run write-sprint -- settings --set .settings-patch.json
 npm run write-sprint -- logo --file ./logo.svg --width 96
 npm run write-sprint -- statuses --board .board.json --json
+npm run write-sprint -- call --sprint 131 --file .call.json
 ```
 
 Run it from the site root. It runs the starter's migrations over `content/` first. It then writes review N and
@@ -223,8 +224,12 @@ and sets `logo` and `logoWidth`. `statuses` lists the nine statuses with what ea
 shows which one each of a board's own statuses gets. A caller learns the fields and statuses from these commands
 and holds no names of its own.
 
-The cache, the extras, the Settings patch and the board file each carry `"format": 1`, and the writer refuses a newer
-format with a message naming it.
+After the meeting, the `process-sprint-transcript` skill runs `call`, which writes what the Review, Retro or Planning
+call decided into review N and forecast N+1: attendees, goal outcomes, backlog statuses, retro entries and FROM CALL
+notes. `call --sprint <n>` lists what a call can write to, and `--dry-run` previews a write.
+
+The cache, the extras, the Settings patch, the board file and the call file each carry `"format": 1`, and the writer
+refuses a newer format with a message naming it.
 [docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.
 `npm run test:write` runs the writer's tests.
 
