@@ -545,7 +545,8 @@ figure. Nothing else people typed is replaced.
 - `goals`: A call goal names an existing goal by `number`, else by `title` or `text`. A `number` that names no goal gets
   a note that gives the numbers the document has, and the goal is skipped. On a named goal, it sets `status` while the
   goal is blank or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text`
-  never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`.
+  never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A
+  goal the file names twice is added once, because the second call goal names the goal the first one added.
   In a forecast the order is the other way round: a call goal with a `title` or `text` names a goal by them and its
   `number` is ignored, and a `number` names a goal only when the call goal has no words. Removing the goals Planning did
   not name (below) renumbers the rest, so a number would name another goal when the same file runs again. Name a forecast

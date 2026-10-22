@@ -328,6 +328,18 @@ describe("call, goals", () => {
     assert.deepEqual(report.review.changes, ["2 goals added"]);
   });
 
+  it("adds a goal the file names twice once, and applies the second entry to it", async () => {
+    const site = await sprintSite();
+    const parts = { review: { goals: [{ title: "Billing queue", text: "Move billing to the new queue", status: "partial" }, { title: "billing queue", status: "done", fromCall: "Agreed on the call." }] } };
+    const report = await call(site, parts);
+    assert.deepEqual(review(site).goals.slice(1), [{ status: "partial", title: "Billing queue", text: "Move billing to the new queue", fromCall: "Agreed on the call." }]);
+    assert.deepEqual(report.review.changes, ["1 goal added", "1 FROM CALL note"]);
+    assert.deepEqual(report.notes, ["Review 9 goal 2 is already partial, so the call's done was not written."]);
+    const before = snapshot(site);
+    assert.equal((await call(site, parts)).review.action, "keep");
+    assert.deepEqual(snapshot(site), before);
+  });
+
   it("notes an outcome that is not one of the four, and a goal with nothing to name it by", async () => {
     const site = await goalsSite();
     const report = await call(site, { review: { goals: [{ number: 1, status: "finished" }, { title: "New goal", status: "nearly" }, {}, "text"] } });

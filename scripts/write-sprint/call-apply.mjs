@@ -119,6 +119,8 @@ function goals(doc, given, ctx) {
     const goal = { status: Object.hasOwn(GOAL_LABELS, wanted) ? wanted : "suggested", ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
     doc.goals = [...list(doc.goals), goal];
     named.add(goal);
+    // Later entries find the goals this run added, so a goal named twice in one file is added once.
+    existing.push({ goal, number: existing.length + 1 });
     ctx.counts.goalsAdded++;
   });
   if (ctx.kind !== "forecast" || !named.size) return;
