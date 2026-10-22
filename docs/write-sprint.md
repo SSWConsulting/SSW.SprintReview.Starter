@@ -479,7 +479,7 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | ----- | ---- | ------- |
 | `format` | `1` | Required. |
 | `sprint` | integer | The review's Sprint. Required unless `--sprint` is given. |
-| `statusMap` | object | Board status word to one of the nine site statuses, as in `extras.statusMap`. It places the `status` of an item. A value that is not one of the nine ids is ignored, with a note naming it. |
+| `statusMap` | object | Board status word to one of the nine site statuses, as in `extras.statusMap`. It places the `status` of an item, ahead of the site status ids and the writer's own words. A value that is not one of the nine ids is ignored, with a note naming it. |
 | `review` | object | What to write into review N. |
 | `forecast` | object | What to write into forecast N+1. |
 
@@ -514,7 +514,7 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `item` | string or number | Required. The row's link or ID, as stored or as the list shows it. A bare number such as `101` or `#101` names a row when exactly one row's ID or link ends in it. |
-| `status` | string | Required. A site status id, or a board status word. `statusMap` places the word first, then the writer's own list of the usual words. |
+| `status` | string | Required. A board status word or a site status id, in any case. `statusMap` is read first, as in `write`, so an entry there wins even for a word that is also a site status id. Then comes a site status id, then the writer's own list of the usual words. |
 
 `notes[]`:
 

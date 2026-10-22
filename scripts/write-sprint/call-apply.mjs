@@ -133,8 +133,13 @@ function goals(doc, given, ctx) {
   ctx.counts.goalsRemoved += dropped.length;
 }
 
-// A site status id in any case, else the board word placed as write places it.
-const siteStatus = (raw, place) => (typeof raw === "string" && raw.trim() ? STATUSES.find((id) => id.toLowerCase() === raw.trim().toLowerCase()) ?? place(raw).status : null);
+// The file's statusMap places a word first, as it does in write, then a site status id in any case, then the writer's own words.
+function siteStatus(raw, place) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const placed = place(raw);
+  if (placed.from === "statusMap") return placed.status;
+  return STATUSES.find((id) => id.toLowerCase() === raw.trim().toLowerCase()) ?? placed.status;
+}
 
 function items(doc, given, ctx) {
   const rows = backlogRows(doc);

@@ -493,6 +493,17 @@ describe("call, backlog rows", () => {
     assert.deepEqual(report.forecast.changes, ["1 item status"]);
   });
 
+  it("reads the file's statusMap before a site status id, as write does", async () => {
+    const site = await sprintSite();
+    const report = await call(site, {
+      statusMap: { Ready: "pendingRelease", Blocked: "inProgress" },
+      review: { items: [{ item: "Example.Web#104", status: "Ready" }, { item: "Example.Web#111", status: "BLOCKED" }, { item: "Example.Api#106", status: "done" }] },
+    });
+    const doc = review(site);
+    assert.deepEqual(["Example.Web#104", "Example.Web#111", "Example.Api#106"].map((id) => rowOf(doc, id).status), ["pendingRelease", "inProgress", "done"]);
+    assert.deepEqual(report.review.changes, ["3 item statuses"]);
+  });
+
   it("replaces a row's status even when a person set it, and changes nothing for the status it already has", async () => {
     const site = await sprintSite();
     const report = await call(site, { review: { items: [{ item: "Example.Web#101", status: "done" }, { item: "Example.Web#102", status: "wontDo" }] } });
