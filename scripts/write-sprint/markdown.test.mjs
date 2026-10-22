@@ -44,6 +44,14 @@ describe("markdown read as the words it shows", () => {
     assert.equal(plainText("* A:\n  - b\n    - c\n* D\n"), "A: b c D");
   });
 
+  it("leaves a web address as typed, so it reads the same before and after Tina links it", () => {
+    assert.equal(plainText("see https://example.com/a_b_c now"), "see https://example.com/a_b_c now");
+    const addresses = ["see https://dev.azure.com/acme/web/_workitems/edit/412 now", "www.example.com/~sam/*x*", "<https://example.com/a_b>", "**https://example.com/a_b** done", "_https://example.com/x_ done"];
+    for (const markdown of addresses) {
+      assert.equal(plainText(resave(markdown)), plainText(markdown), JSON.stringify(markdown));
+    }
+  });
+
   it("reads the names on an Attendees line, splitting on commas, semicolons, ampersands and the word and", () => {
     assert.deepEqual(attendeeNames("Sam Lee, Priya Nair & Jordan Blake and Mei Tanaka; Tom Reyes\n"), ["Sam Lee", "Priya Nair", "Jordan Blake", "Mei Tanaka", "Tom Reyes"]);
     assert.deepEqual(attendeeNames("Anderson, Sandra"), ["Anderson", "Sandra"]);

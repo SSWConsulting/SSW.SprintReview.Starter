@@ -89,16 +89,18 @@ export const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim().t
 // then still compares equal to the text it was written from. An escaped character is kept, as it is literal.
 export function plainText(markdown) {
   const escaped = [];
-  return String(markdown ?? "")
+  const restore = (text) => text.replace(/\u0000(\d+)\u0000/g, (_, index) => escaped[index]);
+  const text = String(markdown ?? "")
     .replace(/\\\r?\n/g, " ")
     .replace(/\\([!-/:-@[-`{-~])/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
     .replace(/!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, "$1")
     .replace(/<((?:https?:\/\/|mailto:)[^>\s]*)>/gi, "$1")
     .replace(/^[ \t]*(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, "")
-    .replace(/[*_~`]+/g, "")
-    .replace(/\u0000(\d+)\u0000/g, (_, index) => escaped[index])
-    .replace(/\s+/g, " ")
-    .trim();
+    // Tina escapes the marks inside a web address it links, so the address keeps its marks and loses only the ones that close an emphasis.
+    .split(WEB_ADDRESS)
+    .map((part, index) => (index % 2 ? restore(part).replace(/[*_~`]+$/, "") : part.replace(/[*_~`]+/g, "")))
+    .join("");
+  return restore(text).replace(/\s+/g, " ").trim();
 }
 
 export const bare = (markdown) => plainText(markdown).toLowerCase();

@@ -782,6 +782,23 @@ describe("call, the retro", () => {
     assert.deepEqual(snapshot(site), saved);
   });
 
+  it("recognises an entry and a Call notes body that hold a web address with underscores after Tina links it", async () => {
+    const site = await sprintSite();
+    const url = "https://dev.azure.com/acme/web/_workitems/edit/412";
+    const parts = { review: { retro: { wentWell: [`Fixed the login bug ${url}`] }, callNotes: [{ heading: "Decisions", body: `Track it in ${url}` }] } };
+    await call(site, parts);
+    edit(site, REVIEW, (doc) => {
+      doc.retro.wentWell = resave(doc.retro.wentWell);
+      sectionOf(doc, "Decisions").body = resave(sectionOf(doc, "Decisions").body);
+    });
+    assert.match(review(site).retro.wentWell, /^\* Fixed the login bug \[https:\/\/dev\.azure\.com\/acme\/web\/\\_workitems\/edit\/412\]\(/);
+    const saved = snapshot(site);
+    const again = await call(site, parts);
+    assert.equal(again.review.action, "keep");
+    assert.deepEqual(again.notes, []);
+    assert.deepEqual(snapshot(site), saved);
+  });
+
   it("changes nothing for entries it already holds, and leaves out a column the call does not name", async () => {
     const site = await sprintSite();
     edit(site, REVIEW, (doc) => (doc.retro = { wentWell: "* Pairing worked\n" }));
