@@ -8,6 +8,7 @@ import { parseMDX } from "@tinacms/mdx";
 import { listCall, writeCall } from "./call.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS } from "./call-view.mjs";
 import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, resave, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
+import { keyOf, sortRows } from "./rows.mjs";
 
 after(cleanUp);
 
@@ -504,6 +505,47 @@ describe("call, backlog rows", () => {
     assert.deepEqual(report.review.changes, ["3 item statuses"]);
   });
 
+  it("puts the backlog back in the order write sorts it in when a status changes, and leaves rows a person arranged where they are", async () => {
+    const site = await sprintSite();
+    await call(site, { review: { items: [{ item: "Example.Api#105", status: "done" }] } });
+    const rows = sectionOf(review(site), "Sprint Backlog").items;
+    assert.deepEqual(rows.map(keyOf), sortRows(rows).map(keyOf));
+    assert.ok(rows.findIndex((row) => row.id === "Example.Api#105") < rows.findIndex((row) => row.id === "Example.Web#103"));
+
+    const arranged = await sprintSite();
+    edit(arranged, REVIEW, (doc) => sectionOf(doc, "Sprint Backlog").items.reverse());
+    const order = sectionOf(review(arranged), "Sprint Backlog").items.map((row) => row.id);
+    await call(arranged, { review: { items: [{ item: "Example.Api#105", status: "done" }] } });
+    assert.deepEqual(sectionOf(review(arranged), "Sprint Backlog").items.map((row) => row.id), order);
+  });
+
+  it("leaves the backlog in script order, so a later write still sorts it", async () => {
+    const site = await sprintSite();
+    await call(site, { review: { items: [{ item: "Example.Api#105", status: "done" }] } });
+    const cache = variant("cache.json", (data) => {
+      data.items.find((item) => String(item.id) === "105").status = "Done";
+      data.items.push({ ...data.items.find((item) => item.status === "Done" && item.type !== "pull_request"), id: 999, title: "Late addition, done", url: "https://github.com/ExampleOrg/Example.Web/issues/999", status: "Done" });
+    });
+    await write(site, { cache });
+    const rows = sectionOf(review(site), "Sprint Backlog").items;
+    assert.ok(rows.some((row) => row.id === "Example.Web#999"));
+    assert.deepEqual(rows.map(keyOf), sortRows(rows).map(keyOf));
+  });
+
+  it("clears the Sprint a row moved to when the call finishes it, and keeps it for a status that is not finished", async () => {
+    const cache = variant("cache.json", (data) => (data.next_sprint_items = data.items.filter((item) => item.type !== "pull_request" && item.status !== "Done").slice(0, 4)));
+    const site = makeSite(previousSprints);
+    await write(site, { cache });
+    const ids = ["Example.Web#103", "Example.Web#104", "Example.Api#105"];
+    assert.deepEqual(ids.map((id) => rowOf(review(site), id).movedTo), [10, 10, 10]);
+    const report = await call(site, { review: { items: [{ item: ids[0], status: "done" }, { item: ids[1], status: "wontDo" }, { item: ids[2], status: "blocked" }] } });
+    const doc = review(site);
+    assert.deepEqual(ids.map((id) => rowOf(doc, id).status), ["done", "wontDo", "blocked"]);
+    assert.deepEqual(ids.map((id) => "movedTo" in rowOf(doc, id)), [false, false, true]);
+    assert.equal(rowOf(doc, ids[2]).movedTo, 10);
+    assert.deepEqual(report.review.changes, ["3 item statuses"]);
+  });
+
   it("replaces a row's status even when a person set it, and changes nothing for the status it already has", async () => {
     const site = await sprintSite();
     const report = await call(site, { review: { items: [{ item: "Example.Web#101", status: "done" }, { item: "Example.Web#102", status: "wontDo" }] } });
@@ -991,7 +1033,7 @@ describe("call, a second run, a dry run and the migrations", () => {
 });
 
 describe("call, and a write that follows it", () => {
-  const row = (site) => sectionOf(review(site), "Sprint Backlog").items[0];
+  const row = (site) => sectionOf(review(site), "Sprint Backlog").items.find((each) => each.id === "Example.Web#101");
   const backlogLine = (report) => report.lines.find((line) => /review 9/i.test(line));
 
   it("lets write refresh a row status the call set, while the review holds no sign of a finished meeting", async () => {
@@ -1015,12 +1057,12 @@ describe("call, and a write that follows it", () => {
     const cache = variant("cache.json", (data) => (data.next_sprint_items = data.items.filter((item) => item.type !== "pull_request" && item.status !== "Done").slice(0, 4)));
     const site = makeSite(previousSprints);
     await write(site, { cache });
-    const first = () => sectionOf(forecast(site), "Sprint Backlog").items[0];
-    const planned = first().status;
-    await call(site, { forecast: { items: [{ item: first().id, status: planned === "blocked" ? "done" : "blocked" }], goals: [{ title: "New one", text: "Another goal" }] } });
-    assert.notEqual(first().status, planned);
+    const { id, status: planned } = sectionOf(forecast(site), "Sprint Backlog").items[0];
+    const planRow = () => sectionOf(forecast(site), "Sprint Backlog").items.find((each) => each.id === id);
+    await call(site, { forecast: { items: [{ item: id, status: planned === "blocked" ? "done" : "blocked" }], goals: [{ title: "New one", text: "Another goal" }] } });
+    assert.notEqual(planRow().status, planned);
     assert.match((await write(site, { cache })).lines.find((line) => /forecast 10/i.test(line)), /^Refreshed forecast 10 against the board: .*status/);
-    assert.equal(first().status, planned);
+    assert.equal(planRow().status, planned);
     assert.equal(forecast(site).goals.at(-1).title, "New one", "the goal the call added stays");
   });
 });

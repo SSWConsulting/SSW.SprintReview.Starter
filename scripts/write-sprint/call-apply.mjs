@@ -4,7 +4,7 @@
 import { blank, isObject, list, note } from "./common.mjs";
 import { hasOutcome, setDetail } from "./details.mjs";
 import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
-import { STATUSES } from "./rows.mjs";
+import { STATUSES, UNFINISHED, firstBacklog, inScriptOrder, sortRows } from "./rows.mjs";
 import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey } from "./sections.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, numberedGoals, rowsNamed, sectionEntries, snapshotSection } from "./call-view.mjs";
 
@@ -143,6 +143,8 @@ function siteStatus(raw, place) {
 
 function items(doc, given, ctx) {
   const rows = backlogRows(doc);
+  const scripted = inScriptOrder(rows);
+  const counted = ctx.counts.statuses;
   given.forEach((call, index) => {
     const at = `${ctx.part}.items[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
@@ -160,9 +162,13 @@ function items(doc, given, ctx) {
     }
     if (matches[0].status !== status) {
       matches[0].status = status;
+      // A finished row has not moved to the next Sprint, and the page would count it as both.
+      if (!UNFINISHED.has(status)) delete matches[0].movedTo;
       ctx.counts.statuses++;
     }
   });
+  // A new status can move a row to another band, so rows in script order are sorted again, as a refresh sorts them.
+  if (scripted && ctx.counts.statuses > counted) firstBacklog(doc).items = sortRows(rows);
 }
 
 // The section a call note names: its id from the list, which a forecast also takes without its forecast_ prefix, else its heading.

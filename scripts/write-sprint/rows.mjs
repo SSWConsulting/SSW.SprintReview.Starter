@@ -117,6 +117,9 @@ export function sortRows(rows) {
   );
 }
 
+// Rows still in the order sortRows gives them. Rows a person arranged by hand are not, and a refresh or a call leaves their order alone.
+export const inScriptOrder = (rows) => JSON.stringify(sortRows(rows).map(keyOf)) === JSON.stringify(rows.map(keyOf));
+
 export const points = (rows, status) => rows.filter((row) => !status || row.status === status).reduce((sum, row) => sum + (row.estimate ?? 0), 0);
 export const firstBacklog = (doc) => (doc?.sections ?? []).find((section) => section?._template === "backlog");
 

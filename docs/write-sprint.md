@@ -557,7 +557,10 @@ figure. Nothing else people typed is replaced.
   how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone. A call
   that names no goal removes none.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
-  item that matches no row or more than one, or that has a status nothing places, and a note says why.
+  item that matches no row or more than one, or that has a status nothing places, and a note says why. A row set to
+  `done` or `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. When the rows are
+  in the order `write` sorts them in, a status change sorts them again, so a later `write` still sorts them. Rows a person
+  arranged by hand stay where they are.
 - `notes` and `goals[].fromCall`: It writes a note where the section or goal has none. The same note again, ignoring
   case and spacing, changes nothing. A different note stays, and a `NOTE:` line quotes the call's. It skips a section
   the document does not have, with a note that lists the ones it has.
