@@ -212,7 +212,8 @@ Run it from the site root. It runs the starter's migrations over `content/` firs
 forecast N+1 with last Sprint's layout carried forward, refreshes an existing review from the board until its
 meeting has happened, and never replaces what people typed. A second run with the same files changes nothing.
 `--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, which sample
-files are still in place, the saved files in an older shape and whether the newest review's meeting looks done.
+files are still in place, the saved files in an older shape, whether the newest review's meeting looks done and which
+extras fields this writer reads.
 
 Three more commands keep the caller free of the site's own names. `settings` lists the Settings fields (name, type,
 whether it is required, what it means and what it holds now), and `settings --set <file or ->` merges a JSON patch

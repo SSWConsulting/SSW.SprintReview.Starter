@@ -23,6 +23,19 @@
       "in": "both"
     }
   ],
+  "tables": [
+    {
+      "section": "demo-schedule",
+      "columns": ["Client", "Date", "Owner"],
+      "rows": [
+        ["Acme", "Mon 12 Jan", "Priya (web#101)"],
+        ["Globex", "Thu 15 Jan", "[Jordan](https://example.com/people/jordan)"]
+      ],
+      "caption": "Two demos booked, one still to confirm",
+      "sourceLabel": "Demo tracker",
+      "sourceUrl": "https://example.com/demos"
+    }
+  ],
   "review": {
     "goals": [{ "title": "Password reset", "text": "Customers can reset their own password (web#101)" }],
     "committed": [

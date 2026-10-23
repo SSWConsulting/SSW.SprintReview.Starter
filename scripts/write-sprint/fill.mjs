@@ -1,11 +1,12 @@
 // Writes a run's extras (the judgement and the captures) into the sections they belong to, found by heading.
 
-import { blank, list, mean, note, toNumber } from "./common.mjs";
+import { blank, isObject, list, mean, note, toNumber } from "./common.mjs";
 import { aiRowsFrom, teamFrom, velocityRowsFrom } from "./extras.mjs";
 import { placeFigure } from "./figures.mjs";
 import { markdownFrom } from "./markdown.mjs";
 import { firstBacklog } from "./rows.mjs";
-import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue, customFigures, knownSectionIds, profileId, snapshotKey } from "./sections.mjs";
+import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, TABLE_TYPES, cardKey, cardLabels, cardValue, customFigures, customTable, knownSectionIds, profileId, snapshotKey } from "./sections.mjs";
+import { placeTable, tableFrom, tableId } from "./tables.mjs";
 
 // The current Sprint's row, with the blanks filled from the board. Rows Claude sent keep their numbers.
 function velocityRows(part, computed, sprint) {
@@ -64,6 +65,37 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
     const section = customFigures(sections, custom);
     if (!section && !switchedOff(id)) missing(what, custom.title || id);
     return section ? { section, name: custom.title || id } : null;
+  };
+  // The Table section a table capture's `section` names: the id of an editable_table or table_and_image custom section, else the
+  // heading of a Table the document holds, whatever its case.
+  const tableSection = (capture) => {
+    const id = tableId(capture);
+    if (!id) {
+      note('A tables[] entry has no "section", so it was not placed. Name its section by id or heading (docs/write-sprint.md).');
+      return null;
+    }
+    const what = `the ${id} table`;
+    const custom = list(extras.custom_sections).find((each) => each?.id === id);
+    if (custom) {
+      if (!TABLE_TYPES.includes(custom.type)) {
+        note(`Custom section "${id}" holds no table (its type is ${custom.type || "not set"}), so ${what} was not placed. Use type ${TABLE_TYPES.join(" or ")}.`);
+        return null;
+      }
+      const section = customTable(sections, custom);
+      if (!section && !switchedOff(id)) missing(what, custom.title || id);
+      return section ? { section, name: custom.title || id } : null;
+    }
+    if (Object.hasOwn(kind === "review" ? FORECAST_IDS : REVIEW_IDS, id)) {
+      note(`tables[].section "${id}" names a section of the ${kind === "review" ? "forecast" : "review"}, so ${what} was not placed in this ${kind}.`);
+      return null;
+    }
+    const section = sections.find((each) => each._template === "table" && String(each.heading ?? "").trim().toLowerCase() === id.toLowerCase());
+    if (section) return { section, name: section.heading };
+    if (!switchedOff(id)) {
+      const known = list(extras.custom_sections).filter((each) => TABLE_TYPES.includes(each?.type) && each.id).map((each) => each.id);
+      note(`tables[].section "${id}" is not the id of an editable_table or table_and_image section, and this ${kind} holds no Table with that heading, so ${what} was not placed.${known.length ? ` The ids are: ${known.join(", ")}.` : ""}`);
+    }
+    return null;
   };
   const part = (kind === "review" ? extras.review : extras.forecast) ?? {};
   const setItems = (section, items) => {
@@ -147,6 +179,18 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
     if (target !== "both" && target !== kind) continue;
     const found = figureSection(capture);
     if (found) placeFigure(found.section, capture, found.name);
+  }
+
+  for (const capture of list(extras.tables)) {
+    if (!isObject(capture)) {
+      note("tables[] takes one object per table, so an entry that is not one was left out.");
+      continue;
+    }
+    const target = capture.in ?? "review";
+    if (target !== "both" && target !== kind) continue;
+    const table = tableFrom(capture);
+    const found = table && tableSection(capture);
+    if (found) placeTable(found.section, table, found.name, { onlyEmpty });
   }
   return sections;
 }

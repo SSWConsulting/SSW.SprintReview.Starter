@@ -191,6 +191,7 @@ function columnHeadings(custom) {
 }
 
 const CUSTOM_TYPES = ["image_zone", "editable_table", "table_and_image"];
+export const TABLE_TYPES = ["editable_table", "table_and_image"];
 
 // A profile section as the blocks it becomes. A table has no placeholder, so a table_and_image keeps its hint on the picture half,
 // which is a subsection with no heading of its own.
@@ -206,6 +207,9 @@ function customSections(custom) {
   if (custom.type === "table_and_image") return [table, { _template: "figures", subsection: true, body: "", placeholder: custom.content_hint || `Add the ${heading} figure` }];
   return [{ _template: "text", heading, body: "", placeholder: custom.content_hint || `Add the ${heading} section` }];
 }
+
+// The Table of an editable_table custom section, or the Table half of a table_and_image.
+export const customTable = (sections, custom) => sections.find((section) => section.heading === (custom.title || custom.id) && section._template === "table");
 
 // The Figures section a custom section keeps its picture in: its own for an image_zone, the one under the table for a table_and_image.
 export function customFigures(sections, custom) {
