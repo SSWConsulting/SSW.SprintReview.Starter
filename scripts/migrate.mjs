@@ -6,9 +6,10 @@
 //   npm run migrate                convert every file in place
 //   npm run migrate -- --dry-run   only say what would change
 //   npm run migrate -- --json      print the result as JSON, for scripts
+//   npm run migrate -- --content <folder>   migrate a team's content folder instead of this site
 
-import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -93,11 +94,29 @@ export function reportLines(report) {
   return lines;
 }
 
+// The folder `--content <folder>` names, resolved from where the command ran, or null when the flag is absent.
+export function contentFolder(argv) {
+  const index = argv.findIndex((arg) => arg === "--content" || arg.startsWith("--content="));
+  if (index === -1) return null;
+  const value = argv[index].startsWith("--content=") ? argv[index].slice("--content=".length) : argv[index + 1];
+  if (!value || value.startsWith("--")) throw new Error("--content needs a folder.");
+  return resolve(value);
+}
+
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
+  let root = join(here, "..");
+  try {
+    const team = contentFolder(process.argv.slice(2));
+    if (team && !existsSync(join(team, "content"))) throw new Error(`${team} has no content/ folder.`);
+    root = team ?? root;
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   let report;
   try {
-    report = await runMigrations(join(here, ".."), { dryRun });
+    report = await runMigrations(root, { dryRun });
   } catch (error) {
     if (!(error instanceof BrokenFilesError)) throw error;
     error.lines.forEach((line) => console.error(line));

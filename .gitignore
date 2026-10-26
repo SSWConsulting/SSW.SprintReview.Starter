@@ -41,3 +41,7 @@ yarn-error.log*
 
 # local scratch
 /junk
+
+# written by `npm run dev:team` while it runs
+/.dev-team.json
+/.dev-team-tina-lock.json

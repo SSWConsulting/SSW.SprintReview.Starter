@@ -7,13 +7,15 @@
   },
   "scripts": {
     "dev": "tinacms dev -c \"next dev\"",
+    "dev:team": "node scripts/dev-team.mjs",
     "build": "tinacms build --no-client-build-cache && next build",
     "build-local": "tinacms build --local --skip-indexing --skip-cloud-checks && next build",
     "start": "tinacms build --no-client-build-cache && next start",
     "lint": "next lint",
     "migrate": "node scripts/migrate.mjs",
     "write-sprint": "node scripts/write-sprint.mjs",
-    "test:write": "node --test \"scripts/write-sprint/*.test.mjs\""
+    "test:write": "node --test \"scripts/write-sprint/*.test.mjs\"",
+    "test:team": "node --test scripts/dev-team.test.mjs lib/team-uploads.test.mjs"
   },
   "dependencies": {
     "next": "^15.5.27",
