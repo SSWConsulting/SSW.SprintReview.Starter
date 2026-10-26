@@ -42,6 +42,10 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   changes.
 - A schema change must still accept the shape before it. TinaCloud reads each team's content repo with the schema on this
   repo's main, and a team's files only move to a new shape when its next prepare-sprint-review run migrates them and pushes.
+- On main, never delete or rename a sample file under `content/`, and never change or delete an image under `public/uploads/`.
+  TinaCloud applies a push to this repo's main to the same paths in every team's project, so a removed sample drops that
+  team's document from its index and a changed image replaces the team's image at that path. (Traced in the tinacloud
+  code on 26 Oct 2026, not tested live.)
 - A change to what a Sprint file stores (a field, a block, a default layout) updates `scripts/write-sprint.mjs` and
   `scripts/write-sprint/`, its fixtures and tests, and `docs/write-sprint.md` in the same PR as the schema and the
   migration. The writer is what the prepare-sprint-review skill calls, so the skill holds no knowledge of the shape.
