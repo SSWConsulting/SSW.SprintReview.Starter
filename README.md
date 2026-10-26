@@ -240,8 +240,9 @@ npm run migrate -- --content ../team-a
 The folder holds the same layout as this repo's own content: `content/settings/settings.json`,
 `content/sprint-review/*.json`, `content/sprint-forecast/*.json` and `public/uploads/**`. The launcher refuses a folder
 without `settings.json`. The site and the editor read and save there, a picture under `/uploads/` comes from the team's
-`public/uploads/` first and this repo's second, and the folder's git status shows exactly what was edited. Run
-`npm run write-sprint` with the team folder as the working folder to write into it.
+`public/uploads/` first and this repo's second, and the folder's git status shows exactly what was edited. To write
+into the folder, run `node <this checkout>/scripts/write-sprint.mjs` from inside it. `npm run write-sprint` always runs
+in this checkout, so it writes this repo's own content.
 
 Run one server per checkout: two rewrite the same `tina/__generated__`, `public/admin` and `.next`. While it runs, the
 launcher writes `.dev-team.json` (gitignored) naming the folder and ports, refuses to start over a running server, and
