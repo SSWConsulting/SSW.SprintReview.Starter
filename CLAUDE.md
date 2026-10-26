@@ -23,6 +23,10 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 - `npm run dev:team -- --content <folder>` (`scripts/dev-team.mjs`) serves a team's content folder from this checkout
   through the `SPRINT_CONTENT_*` variables read by `tina/config.ts` and `next.config.js`, and `/uploads` is served by
   `app/team-uploads`. Run `npm run test:team` after changing any of them.
+- While `dev:team` runs, `tina/tina-lock.json` holds the team folder's path, so never commit it then.
+- A team served from a content folder (by `dev:team`, or as a TinaCloud content repo) owns only that folder:
+  `content/`, `public/uploads/` and `.claude/`. Its colours and custom section types are this repo's code, so a change
+  to them reaches every team.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
 - The sample content is `content/sprint-review/sprint-12.json` and `content/sprint-forecast/sprint-13.json`.
@@ -37,6 +41,8 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   shape untouched, because `npm run migrate` runs every migration after every merge. Never rename a published one:
   older copies of prepare-sprint-review check the names. Add its row to the table in the README's Pulling starter
   changes.
+- A schema change must still accept the shape before it. TinaCloud reads each team's content repo with the schema on this
+  repo's main, and a team's files only move to a new shape when its next prepare-sprint-review run migrates them and pushes.
 - A change to what a Sprint file stores (a field, a block, a default layout) updates `scripts/write-sprint.mjs` and
   `scripts/write-sprint/`, its fixtures and tests, and `docs/write-sprint.md` in the same PR as the schema and the
   migration. The writer is what the prepare-sprint-review skill calls, so the skill holds no knowledge of the shape.
