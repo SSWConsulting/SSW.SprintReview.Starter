@@ -12,9 +12,11 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 
 ## Where a change goes
 
-- A team's changes go in the files its site owns: `content/`, `public/uploads/`,
-  `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx`, the colours in
-  `components/email/theme.ts`, and `.claude/`. Everything else is starter code. Fix it in this repo
+- A team's changes go in the files its site owns. A team served from a content folder (by `dev:team`, or as a TinaCloud
+  content repo) owns only that folder: `content/`, `public/uploads/` and `.claude/`, so a change to the colours or the
+  custom section types reaches every team. A standalone site, a team's own copy of this repo, also owns
+  `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx` and the colours in
+  `components/email/theme.ts`. Everything else is starter code. Fix it in this repo
   (https://github.com/SSWConsulting/SSW.SprintReview.Starter), so every team gets the fix.
 - The `tinacms` remote (tinacms/sprint-review-starter) is for reference only. A merge from it conflicts
   in the email files, so take a functional fix from it by cherry-pick.
@@ -24,9 +26,6 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   through the `SPRINT_CONTENT_*` variables read by `tina/config.ts` and `next.config.js`, and `/uploads` is served by
   `app/team-uploads`. Run `npm run test:team` after changing any of them.
 - While `dev:team` runs, `tina/tina-lock.json` holds the team folder's path, so never commit it then.
-- A team served from a content folder (by `dev:team`, or as a TinaCloud content repo) owns only that folder:
-  `content/`, `public/uploads/` and `.claude/`. Its colours and custom section types are this repo's code, so a change
-  to them reaches every team.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
 - The sample content is `content/sprint-review/sprint-12.json` and `content/sprint-forecast/sprint-13.json`.
