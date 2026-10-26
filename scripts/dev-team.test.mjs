@@ -2,11 +2,12 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, devCommand, gitHeadLock, graphqlPort, launcherRunning, parseArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
+import { LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, devCommand, gitHeadLock, graphqlPort, launcherRunning, listenerFolders, listenerRunsFrom, parseArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -178,6 +179,77 @@ describe("launcherRunning", () => {
 
   it("reads this test process's own command line through ps", () => {
     assert.equal(launcherRunning(process.pid), false);
+  });
+});
+
+// A stand-in for lsof: `listeners` maps the pid of each listening process to the folder it runs from.
+const fakeLsof = (listeners) => (args) => {
+  if (args.includes("-t")) return Object.keys(listeners).map((pid) => `${pid}\n`).join("");
+  const pid = args[args.indexOf("-p") + 1];
+  return pid in listeners ? `p${pid}\nfcwd\nn${listeners[pid]}\n` : "";
+};
+
+describe("listenerFolders", () => {
+  it("lists the folder each listening process runs from", () => {
+    assert.deepEqual(listenerFolders(4001, fakeLsof({ 11: "/a", 12: "/b" })), ["/a", "/b"]);
+  });
+
+  it("is null when nothing is listed, lsof fails or a folder cannot be read", () => {
+    assert.equal(listenerFolders(4001, fakeLsof({})), null);
+    assert.equal(listenerFolders(4001, () => null), null);
+    assert.equal(listenerFolders(4001, (args) => (args.includes("-t") ? "11\n" : null)), null);
+  });
+});
+
+describe("listenerRunsFrom", () => {
+  const root = realpathSync(makeFolder("checkout"));
+
+  it("is true for a listener running from the checkout or a folder inside it", () => {
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({ 11: root })), true);
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({ 11: join(root, "tina") })), true);
+  });
+
+  it("is false for another app's listener, including a folder that only shares the checkout's name", () => {
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({ 11: join(base, "standalone-site") })), false);
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({ 11: `${root}-two` })), false);
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({ 11: base })), false);
+  });
+
+  it("is true when any one listener runs from the checkout", () => {
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({ 11: join(base, "elsewhere"), 12: root })), true);
+  });
+
+  it("keeps counting the listener when lsof cannot say", () => {
+    assert.equal(listenerRunsFrom(root, 4001, () => null), true);
+    assert.equal(listenerRunsFrom(root, 4001, fakeLsof({})), true);
+    assert.equal(listenerRunsFrom(root, 4001, (args) => (args.includes("-t") ? "11\n" : null)), true);
+  });
+
+  it("resolves a checkout reached through a symlink, as lsof reports the real folder", () => {
+    const link = join(base, "checkout-link");
+    symlinkSync(root, link);
+    assert.equal(listenerRunsFrom(link, 4001, fakeLsof({ 11: root })), true);
+  });
+
+  const hasLsof = (() => {
+    try {
+      execFileSync("lsof", ["-v"], { stdio: "ignore" });
+      return true;
+    } catch (error) {
+      return error.code !== "ENOENT";
+    }
+  })();
+
+  it("reads this test process's own listener through lsof", { skip: !hasLsof }, async () => {
+    const server = createServer();
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const { port } = server.address();
+      assert.equal(listenerRunsFrom(process.cwd(), port), true);
+      assert.equal(listenerRunsFrom(makeFolder("not-where-the-tests-run"), port), false);
+    } finally {
+      server.close();
+    }
   });
 });
 

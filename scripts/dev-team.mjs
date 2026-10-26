@@ -9,7 +9,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const starterRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -107,6 +107,39 @@ export const listening = (port) =>
     socket.once("error", () => done(false));
   });
 
+const runLsof = (args) => {
+  try {
+    return execFileSync("lsof", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return null;
+  }
+};
+
+// The working folder of each process listening on `port`, or null when lsof is missing, fails or sees no listener.
+export function listenerFolders(port, lsof = runLsof) {
+  const pids = [...new Set((lsof(["-nP", "-t", `-iTCP:${port}`, "-sTCP:LISTEN"]) ?? "").split(/\s+/).filter(Boolean))];
+  if (!pids.length) return null;
+  const folders = [];
+  for (const pid of pids) {
+    const line = (lsof(["-a", "-p", pid, "-d", "cwd", "-Fn"]) ?? "").split(/\r?\n/).find((each) => each.startsWith("n"));
+    if (!line) return null;
+    folders.push(line.slice(1));
+  }
+  return folders;
+}
+
+// NOTE: [26 Oct 2026] EK - Mirrors listenerRunsFrom in scripts/tina-site.mjs of prepare-sprint-review (SSWConsulting/SSW.AISkills), whose
+// `update` refuses on the same test. Keep the two in step. A listener lsof cannot place counts as this checkout's, as it did before.
+export function listenerRunsFrom(root, port, lsof = runLsof) {
+  const folders = listenerFolders(port, lsof);
+  if (!folders) return true;
+  const base = realpathSync(root);
+  return folders.some((folder) => {
+    const path = relative(base, folder);
+    return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+  });
+}
+
 const readState = (root) => {
   try {
     return JSON.parse(readFileSync(join(root, STATE_FILE), "utf8"));
@@ -158,8 +191,11 @@ async function refuseIfRunning(root, ports) {
   try {
     generated = graphqlPort(readFileSync(join(root, "tina", "__generated__", "client.ts"), "utf8"));
   } catch {}
-  for (const port of [generated, ...ports]) {
-    if (port && (await listening(port))) {
+  if (generated && (await listening(generated)) && listenerRunsFrom(root, generated)) {
+    fail(`Port ${generated} is already in use, so a dev server from this checkout is probably running. Stop it first.`);
+  }
+  for (const port of ports) {
+    if (await listening(port)) {
       fail(`Port ${port} is already in use, so a dev server from this checkout is probably running. Stop it first.`);
     }
   }
