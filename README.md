@@ -228,6 +228,25 @@ format with a message naming it.
 [docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.
 `npm run test:write` runs the writer's tests.
 
+### Running against a team's content folder
+
+One checkout can serve any team's Sprints from a folder outside it, such as a clone of the team's own content repo:
+
+```bash
+npm run dev:team -- --content ../team-a [--port 3000] [--tina-port 4001] [--datalayer-port 9000]
+npm run migrate -- --content ../team-a
+```
+
+The folder holds the same layout as this repo's own content: `content/settings/settings.json`,
+`content/sprint-review/*.json`, `content/sprint-forecast/*.json` and `public/uploads/**`. The launcher refuses a folder
+without `settings.json`. The site and the editor read and save there, a picture under `/uploads/` comes from the team's
+`public/uploads/` first and this repo's second, and the folder's git status shows exactly what was edited. Run
+`npm run write-sprint` with the team folder as the working folder to write into it.
+
+Run one server per checkout: two rewrite the same `tina/__generated__`, `public/admin` and `.next`. While it runs, the
+launcher writes `.dev-team.json` (gitignored) naming the folder and ports, refuses to start over a running server, and
+puts `tina/tina-lock.json` back on exit. Without `--content`, nothing changes.
+
 ## Make it yours
 
 - **Colours** live in `components/email/theme.ts`, as hex values. The page around the card uses the same

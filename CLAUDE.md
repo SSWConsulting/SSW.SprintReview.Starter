@@ -20,6 +20,9 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   in the email files, so take a functional fix from it by cherry-pick.
 - After a schema change, such as a new custom section, run `npm run dev` once and commit
   `tina/tina-lock.json` with it. The TinaCloud build fails its schema check without it.
+- `npm run dev:team -- --content <folder>` (`scripts/dev-team.mjs`) serves a team's content folder from this checkout
+  through the `SPRINT_CONTENT_*` variables read by `tina/config.ts` and `next.config.js`, and `/uploads` is served by
+  `app/team-uploads`. Run `npm run test:team` after changing any of them.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
 - The sample content is `content/sprint-review/sprint-12.json` and `content/sprint-forecast/sprint-13.json`.
