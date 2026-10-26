@@ -1,11 +1,12 @@
 // Tests of the dev:team launcher's pure parts: its options, the folder check, the paths it hands Tina and the stale-state recovery.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, devCommand, graphqlPort, parseArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
+import { LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, devCommand, gitHeadLock, graphqlPort, launcherRunning, parseArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -114,16 +115,87 @@ describe("claimCheckout", () => {
     const root = site("dead");
     writeFileSync(join(root, STATE_FILE), JSON.stringify({ pid: 1, contentDir: "/t/a" }));
     writeFileSync(join(root, LOCK_BACKUP), "original");
-    assert.equal(claimCheckout(root, () => false), null);
+    assert.equal(claimCheckout(root, () => false, { headLock: () => Buffer.from("original") }), null);
     assert.equal(readFileSync(join(root, "tina/tina-lock.json"), "utf8"), "original");
     assert.equal(existsSync(join(root, STATE_FILE)), false);
     assert.equal(existsSync(join(root, LOCK_BACKUP)), false);
+  });
+
+  it("drops a backup that no longer matches the committed lock and leaves the lock alone", () => {
+    const root = site("stale");
+    writeFileSync(join(root, STATE_FILE), JSON.stringify({ pid: 1, contentDir: "/t/a" }));
+    writeFileSync(join(root, LOCK_BACKUP), "old");
+    writeFileSync(join(root, "tina/tina-lock.json"), "newer");
+    const lines = [];
+    assert.equal(claimCheckout(root, () => false, { headLock: () => Buffer.from("newer"), log: (line) => lines.push(line) }), null);
+    assert.equal(readFileSync(join(root, "tina/tina-lock.json"), "utf8"), "newer");
+    assert.equal(existsSync(join(root, STATE_FILE)), false);
+    assert.equal(existsSync(join(root, LOCK_BACKUP)), false);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /npm run dev/);
+  });
+
+  it("drops the backup when git cannot give the committed lock", () => {
+    const root = site("no-git");
+    writeFileSync(join(root, LOCK_BACKUP), "original");
+    assert.equal(claimCheckout(root, () => false, { headLock: () => null, log: () => {} }), null);
+    assert.equal(readFileSync(join(root, "tina/tina-lock.json"), "utf8"), "rewritten");
+    assert.equal(existsSync(join(root, LOCK_BACKUP)), false);
+  });
+
+  it("stays quiet when there is no backup", () => {
+    const root = site("no-backup");
+    const lines = [];
+    claimCheckout(root, () => false, { headLock: () => Buffer.from("x"), log: (line) => lines.push(line) });
+    assert.deepEqual(lines, []);
   });
 
   it("does nothing in a checkout with no state", () => {
     const root = site("clean");
     assert.equal(claimCheckout(root), null);
     assert.equal(readFileSync(join(root, "tina/tina-lock.json"), "utf8"), "rewritten");
+  });
+});
+
+describe("launcherRunning", () => {
+  const command = "node scripts/dev-team.mjs --content ../team-a";
+
+  it("is true for a live pid running this launcher", () => {
+    assert.equal(launcherRunning(process.pid, () => command), true);
+  });
+
+  it("is false when a live pid now runs something else", () => {
+    assert.equal(launcherRunning(process.pid, () => "/usr/bin/vim notes.md"), false);
+  });
+
+  it("is false for a pid that no longer exists, without asking ps", () => {
+    assert.equal(launcherRunning(2 ** 22 + 12345, () => assert.fail("asked ps")), false);
+  });
+
+  it("trusts a live pid when this machine cannot list commands", () => {
+    assert.equal(launcherRunning(process.pid, () => null), true);
+  });
+
+  it("reads this test process's own command line through ps", () => {
+    assert.equal(launcherRunning(process.pid), false);
+  });
+});
+
+describe("gitHeadLock", () => {
+  it("reads the lock committed at HEAD, whatever the working copy holds", () => {
+    const root = join(base, "repo");
+    mkdirSync(join(root, "tina"), { recursive: true });
+    const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root, stdio: "ignore" });
+    git("init", "-q");
+    writeFileSync(join(root, "tina/tina-lock.json"), "committed");
+    git("add", ".");
+    git("commit", "-q", "-m", "lock");
+    writeFileSync(join(root, "tina/tina-lock.json"), "rewritten");
+    assert.equal(gitHeadLock(root).toString(), "committed");
+  });
+
+  it("is null outside a git repository", () => {
+    assert.equal(gitHeadLock(makeFolder("not-a-repo")), null);
   });
 });
 

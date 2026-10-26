@@ -6,7 +6,7 @@
 // One server per checkout: two would rewrite the same tina/__generated__, public/admin and .next. While it runs, the
 // state file `.dev-team.json` at the starter root says which folder it serves.
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
@@ -82,6 +82,24 @@ const alive = (pid) => {
   }
 };
 
+const LAUNCHER_SCRIPT = "scripts/dev-team.mjs";
+
+// The command line of a process: "" when it is gone, null when this machine has no `ps`.
+const psCommand = (pid) => {
+  try {
+    return execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch (error) {
+    return error.code === "ENOENT" ? null : "";
+  }
+};
+
+// A pid the OS has since handed to another program is not a live launcher.
+export const launcherRunning = (pid, commandOf = psCommand) => {
+  if (!alive(pid)) return false;
+  const command = commandOf(pid);
+  return command === null || command.includes(LAUNCHER_SCRIPT);
+};
+
 export const listening = (port) =>
   new Promise((done) => {
     const socket = createConnection({ port, host: "127.0.0.1" });
@@ -104,13 +122,32 @@ const restoreLock = (root) => {
   rmSync(backup);
 };
 
+// The lock committed at HEAD, or null when git cannot say.
+export const gitHeadLock = (root) => {
+  try {
+    return execFileSync("git", ["show", `HEAD:${LOCK.replaceAll("\\", "/")}`], { cwd: root, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return null;
+  }
+};
+
+// After a crash the backup may predate a pull that changed the lock, and restoring it would undo that pull.
+const recoverLock = (root, headLock, log) => {
+  const backup = join(root, LOCK_BACKUP);
+  if (!existsSync(backup)) return;
+  const committed = headLock(root);
+  if (committed && committed.equals(readFileSync(backup))) return restoreLock(root);
+  rmSync(backup);
+  log(`Dropped ${LOCK_BACKUP}: it no longer matches the ${LOCK} committed at HEAD. Left ${LOCK} as it is; a plain \`npm run dev\` regenerates it.`);
+};
+
 // A state file whose launcher died (SIGKILL, power cut) left the lock rewritten: put it back before anything else.
 // Returns the folder a live launcher is still serving, or null.
-export function claimCheckout(root, isAlive = alive) {
+export function claimCheckout(root, isAlive = launcherRunning, { headLock = gitHeadLock, log = console.log } = {}) {
   const state = readState(root);
   if (state && isAlive(state.pid)) return state.contentDir;
   if (state) rmSync(join(root, STATE_FILE), { force: true });
-  restoreLock(root);
+  recoverLock(root, headLock, log);
   return null;
 }
 
