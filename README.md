@@ -249,8 +249,8 @@ launcher writes `.dev-team.json` (gitignored) naming the folder and ports, refus
 puts `tina/tina-lock.json` back on exit. Without `--content`, nothing changes.
 
 Two more commands of the same script keep a shared checkout current. `node scripts/dev-team.mjs status --json` prints
-`{"running", "contentDir", "port", "reason"}` (a live launcher, or the generated GraphQL port listening from this
-checkout) and exits 0. `node scripts/dev-team.mjs prepare [--content <folder>] [--since <commit>]` runs `npm ci` when
+`{"running", "contentDir", "port", "pid", "reason"}` (a live launcher, whose pid it gives, or the generated GraphQL port
+listening from this checkout, where pid is null) and exits 0. `node scripts/dev-team.mjs prepare [--content <folder>] [--since <commit>]` runs `npm ci` when
 `node_modules` is missing, `package-lock.json` changed since `<commit>` or the last install did not finish, then migrates
 the folder. It exits 2 when the install fails and 3 when the migration does. prepare-sprint-review calls both after a
 `git merge --ff-only`.

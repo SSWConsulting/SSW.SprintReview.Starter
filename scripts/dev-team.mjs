@@ -27,8 +27,8 @@ const FLAGS = { "--content": "content", "--port": "port", "--tina-port": "tinaPo
 
 export class UsageError extends Error {}
 
-// NOTE: [27 Oct 2026] EK - `status --json` and `prepare`, their output and exit codes, and STATE_FILE are read by prepare-sprint-review
-// (SSWConsulting/SSW.AISkills, scripts/tina-site.mjs), so changing them needs a matching skill change.
+// NOTE: [27 Oct 2026] EK - `status --json` (running, contentDir, port, pid, reason) and `prepare`, their output and exit codes, and
+// STATE_FILE are read by prepare-sprint-review (SSWConsulting/SSW.AISkills, scripts/tina-site.mjs), so changing them needs a matching skill change.
 export const EXIT = { usage: 1, install: 2, migrate: 3 };
 
 // `--flag value` or `--flag=value`. Returns { content, port, tinaPort, datalayerPort }, ports as numbers.
@@ -194,20 +194,21 @@ export function claimCheckout(root, isAlive = launcherRunning, { headLock = gitH
 }
 
 // Whether a server from this checkout is running: a live launcher holds the state file, or the generated GraphQL port is
-// listening from this checkout. Recovers a dead launcher's lock first.
+// listening from this checkout. Recovers a dead launcher's lock first. `pid` is the live launcher's, or null when only a listener shows it.
 export async function detectRunning(root) {
   const serving = claimCheckout(root, launcherRunning, { log: console.error });
   if (serving) {
-    return { running: true, contentDir: serving, port: readState(root)?.port ?? null, reason: `A dev server from this checkout is already serving ${serving}.` };
+    const state = readState(root);
+    return { running: true, contentDir: serving, port: state?.port ?? null, pid: state?.pid ?? null, reason: `A dev server from this checkout is already serving ${serving}.` };
   }
   let generated = null;
   try {
     generated = graphqlPort(readFileSync(join(root, "tina", "__generated__", "client.ts"), "utf8"));
   } catch {}
   if (generated && (await listening(generated)) && listenerRunsFrom(root, generated)) {
-    return { running: true, contentDir: null, port: generated, reason: `Port ${generated} is already in use, so a dev server from this checkout is probably running.` };
+    return { running: true, contentDir: null, port: generated, pid: null, reason: `Port ${generated} is already in use, so a dev server from this checkout is probably running.` };
   }
-  return { running: false, contentDir: null, port: null, reason: null };
+  return { running: false, contentDir: null, port: null, pid: null, reason: null };
 }
 
 async function refuseIfRunning(root, ports) {

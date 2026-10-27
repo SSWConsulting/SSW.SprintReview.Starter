@@ -295,7 +295,7 @@ describe("detectRunning", () => {
   };
 
   it("finds nothing running in a clean checkout", async () => {
-    assert.deepEqual(await detectRunning(checkout("detect-clean")), { running: false, contentDir: null, port: null, reason: null });
+    assert.deepEqual(await detectRunning(checkout("detect-clean")), { running: false, contentDir: null, port: null, pid: null, reason: null });
   });
 
   it("treats the state file of a dead launcher as nothing running and clears it", async () => {
@@ -303,6 +303,18 @@ describe("detectRunning", () => {
     writeFileSync(join(root, STATE_FILE), JSON.stringify({ pid: 2 ** 22 + 12345, contentDir: "/t/a", port: 3000 }));
     assert.equal((await detectRunning(root)).running, false);
     assert.equal(existsSync(join(root, STATE_FILE)), false);
+  });
+
+  it("gives the pid and folder of a live launcher", { skip: process.platform === "win32" }, async () => {
+    const root = checkout("detect-live");
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)", "scripts/dev-team.mjs"]);
+    try {
+      writeFileSync(join(root, STATE_FILE), JSON.stringify({ pid: child.pid, contentDir: "/t/a", port: 3641 }));
+      const found = await detectRunning(root);
+      assert.deepEqual(found, { ...found, running: true, contentDir: "/t/a", port: 3641, pid: child.pid });
+    } finally {
+      child.kill();
+    }
   });
 
   it("finds nothing when the generated port is not listening", async () => {
@@ -320,7 +332,7 @@ describe("detectRunning", () => {
       const port = Number(await new Promise((done) => child.stdout.once("data", done)));
       writeFileSync(join(root, "tina/__generated__/client.ts"), `export default createClient({ url: 'http://localhost:${port}/graphql' })`);
       const found = await detectRunning(root);
-      assert.deepEqual(found, { ...found, running: true, contentDir: null, port });
+      assert.deepEqual(found, { ...found, running: true, contentDir: null, port, pid: null });
       assert.match(found.reason, new RegExp(`Port ${port}`));
       assert.equal((await detectRunning(checkout("detect-elsewhere", port))).running, false);
     } finally {
@@ -406,7 +418,7 @@ describe("status and prepare from the command line", () => {
     const result = run("status", "--json");
     assert.equal(result.status, 0);
     const state = JSON.parse(result.stdout);
-    assert.deepEqual(Object.keys(state), ["running", "contentDir", "port", "reason"]);
+    assert.deepEqual(Object.keys(state), ["running", "contentDir", "port", "pid", "reason"]);
     assert.equal(typeof state.running, "boolean");
   });
 
