@@ -5,11 +5,17 @@
 //
 // One server per checkout: two would rewrite the same tina/__generated__, public/admin and .next. While it runs, the
 // state file `.dev-team.json` at the starter root says which folder it serves.
+//
+//   node scripts/dev-team.mjs status --json
+//   node scripts/dev-team.mjs prepare [--content <folder>] [--since <commit>]
+//
+// `status` prints whether a server from this checkout is running. `prepare` runs `npm ci` when the install is out of date,
+// then migrates the content folder.
 
-import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const starterRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,6 +26,10 @@ const DEFAULT_PORTS = { port: 3000, tinaPort: 4001, datalayerPort: 9000 };
 const FLAGS = { "--content": "content", "--port": "port", "--tina-port": "tinaPort", "--datalayer-port": "datalayerPort" };
 
 export class UsageError extends Error {}
+
+// NOTE: [27 Oct 2026] EK - `status --json` and `prepare`, their output and exit codes, and STATE_FILE are read by prepare-sprint-review
+// (SSWConsulting/SSW.AISkills, scripts/tina-site.mjs), so changing them needs a matching skill change.
+export const EXIT = { usage: 1, install: 2, migrate: 3 };
 
 // `--flag value` or `--flag=value`. Returns { content, port, tinaPort, datalayerPort }, ports as numbers.
 export function parseArgs(argv, cwd = process.cwd()) {
@@ -128,8 +138,7 @@ export function listenerFolders(port, lsof = runLsof) {
   return folders;
 }
 
-// NOTE: [26 Oct 2026] EK - Mirrors listenerRunsFrom in scripts/tina-site.mjs of prepare-sprint-review (SSWConsulting/SSW.AISkills), whose
-// `update` refuses on the same test. Keep the two in step. A listener lsof cannot place counts as this checkout's, as it did before.
+// A listener lsof cannot place counts as this checkout's.
 export function listenerRunsFrom(root, port, lsof = runLsof) {
   const folders = listenerFolders(port, lsof);
   if (!folders) return true;
@@ -184,20 +193,103 @@ export function claimCheckout(root, isAlive = launcherRunning, { headLock = gitH
   return null;
 }
 
-async function refuseIfRunning(root, ports) {
-  const serving = claimCheckout(root);
-  if (serving) fail(`A dev server from this checkout is already serving ${serving}. Stop it first.`);
+// Whether a server from this checkout is running: a live launcher holds the state file, or the generated GraphQL port is
+// listening from this checkout. Recovers a dead launcher's lock first.
+export async function detectRunning(root) {
+  const serving = claimCheckout(root, launcherRunning, { log: console.error });
+  if (serving) {
+    return { running: true, contentDir: serving, port: readState(root)?.port ?? null, reason: `A dev server from this checkout is already serving ${serving}.` };
+  }
   let generated = null;
   try {
     generated = graphqlPort(readFileSync(join(root, "tina", "__generated__", "client.ts"), "utf8"));
   } catch {}
   if (generated && (await listening(generated)) && listenerRunsFrom(root, generated)) {
-    fail(`Port ${generated} is already in use, so a dev server from this checkout is probably running. Stop it first.`);
+    return { running: true, contentDir: null, port: generated, reason: `Port ${generated} is already in use, so a dev server from this checkout is probably running.` };
   }
+  return { running: false, contentDir: null, port: null, reason: null };
+}
+
+async function refuseIfRunning(root, ports) {
+  const found = await detectRunning(root);
+  if (found.running) fail(`${found.reason} Stop it first.`);
   for (const port of ports) {
     if (await listening(port)) {
       fail(`Port ${port} is already in use, so a dev server from this checkout is probably running. Stop it first.`);
     }
+  }
+}
+
+const PREPARE_FLAGS = { "--content": "content", "--since": "since" };
+
+// `--flag value` or `--flag=value`. Returns { content, since }, content resolved from `cwd`, either null when absent.
+export function parsePrepareArgs(argv, cwd = process.cwd()) {
+  const options = { content: null, since: null };
+  for (let i = 0; i < argv.length; i++) {
+    const [flag, inline] = argv[i].split(/=(.*)/s);
+    const key = PREPARE_FLAGS[flag];
+    if (!key) throw new UsageError(`Unknown option ${argv[i]}.`);
+    const value = inline ?? argv[++i];
+    if (!value || (inline === undefined && value.startsWith("--"))) throw new UsageError(`${flag} needs a value.`);
+    options[key] = key === "content" ? resolve(cwd, value) : value;
+  }
+  return options;
+}
+
+// Why the checkout needs `npm ci`, or null. npm writes node_modules/.package-lock.json when an install finishes, so a folder
+// without one, or with one older than package-lock.json, holds an install that stopped or that predates the lock.
+export function installReason(root, lockChanged) {
+  const modules = join(root, "node_modules");
+  if (!existsSync(modules)) return "node_modules is missing";
+  if (lockChanged) return "package-lock.json changed";
+  try {
+    if (statSync(join(modules, ".package-lock.json")).mtimeMs >= statSync(join(root, "package-lock.json")).mtimeMs) return null;
+  } catch {}
+  return "the last install did not finish, or predates package-lock.json";
+}
+
+// Whether package-lock.json differs between `since` and HEAD. A commit git cannot compare counts as changed.
+const lockChangedSince = (root, since) => {
+  if (!since) return false;
+  const diff = spawnSync("git", ["diff", "--name-only", since, "HEAD", "--", "package-lock.json"], { cwd: root, encoding: "utf8" });
+  return diff.status !== 0 || diff.stdout.trim() !== "";
+};
+
+// The npm beside the running node, so the install runs on the Node this launcher runs on. Node refuses to run a .cmd without a shell.
+export function npmCommand(execPath = process.execPath, platform = process.platform, env = process.env) {
+  const bin = dirname(execPath);
+  const windows = platform === "win32";
+  const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+  const command = join(bin, windows ? "npm.cmd" : "npm");
+  return {
+    command: windows ? `"${command}"` : command,
+    args: ["ci"],
+    options: { shell: windows, env: { ...env, [pathKey]: `${bin}${delimiter}${env[pathKey] ?? ""}` } },
+  };
+}
+
+function prepare(root, { content, since }) {
+  if (content) {
+    const problem = validateContentFolder(content);
+    if (problem) fail(problem);
+  }
+  const reason = installReason(root, lockChangedSince(root, since));
+  if (reason) {
+    console.log(`Running npm ci (${reason}).`);
+    const { command, args, options } = npmCommand();
+    const install = spawnSync(command, args, { cwd: root, stdio: "inherit", ...options });
+    if (install.status !== 0) {
+      console.error(`npm ci failed in ${root}${install.error ? `: ${install.error.message}` : ` (exit ${install.status ?? install.signal})`}. Run it again once the install works.`);
+      process.exit(EXIT.install);
+    }
+  } else console.log("Skipped npm ci: node_modules was installed from this package-lock.json.");
+  if (!content) return;
+  console.log(`Migrating ${content}.`);
+  const migrate = spawnSync(process.execPath, [join(root, "scripts", "migrate.mjs"), "--content", content], { cwd: root, stdio: "inherit" });
+  // migrate.mjs reads every file before it writes any, so invalid JSON changes nothing, but any other stop can leave files already migrated.
+  if (migrate.status !== 0) {
+    console.error(`scripts/migrate.mjs failed for ${content} (exit ${migrate.status ?? migrate.signal}), as its message above says. Unless that message says "Nothing was changed", it may have migrated some files before it stopped; running prepare again finishes the rest once the cause is fixed.`);
+    process.exit(EXIT.migrate);
   }
 }
 
@@ -207,6 +299,19 @@ function fail(message) {
 }
 
 async function main() {
+  const [subcommand, ...rest] = process.argv.slice(2);
+  if (subcommand === "status" || subcommand === "prepare") {
+    try {
+      if (subcommand === "status") {
+        if (rest.join(" ") !== "--json") throw new UsageError("status takes --json and nothing else.");
+        console.log(JSON.stringify(await detectRunning(starterRoot)));
+      } else prepare(starterRoot, parsePrepareArgs(rest));
+    } catch (error) {
+      if (!(error instanceof UsageError)) throw error;
+      fail(`${error.message}\nUsage: node scripts/dev-team.mjs status --json | prepare [--content <folder>] [--since <commit>]`);
+    }
+    return;
+  }
   let options;
   try {
     options = parseArgs(process.argv.slice(2));

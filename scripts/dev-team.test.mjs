@@ -1,13 +1,14 @@
-// Tests of the dev:team launcher's pure parts: its options, the folder check, the paths it hands Tina and the stale-state recovery.
+// Tests of the dev:team launcher's parts that need no server: its options, the folder check, the paths it hands Tina, the stale-state recovery,
+// the running check behind `status --json` and the install decision behind `prepare`.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, devCommand, gitHeadLock, graphqlPort, launcherRunning, listenerFolders, listenerRunsFrom, parseArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
+import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -182,6 +183,15 @@ describe("launcherRunning", () => {
   });
 });
 
+const hasLsof = (() => {
+  try {
+    execFileSync("lsof", ["-v"], { stdio: "ignore" });
+    return true;
+  } catch (error) {
+    return error.code !== "ENOENT";
+  }
+})();
+
 // A stand-in for lsof: `listeners` maps the pid of each listening process to the folder it runs from.
 const fakeLsof = (listeners) => (args) => {
   if (args.includes("-t")) return Object.keys(listeners).map((pid) => `${pid}\n`).join("");
@@ -231,15 +241,6 @@ describe("listenerRunsFrom", () => {
     assert.equal(listenerRunsFrom(link, 4001, fakeLsof({ 11: root })), true);
   });
 
-  const hasLsof = (() => {
-    try {
-      execFileSync("lsof", ["-v"], { stdio: "ignore" });
-      return true;
-    } catch (error) {
-      return error.code !== "ENOENT";
-    }
-  })();
-
   it("reads this test process's own listener through lsof", { skip: !hasLsof }, async () => {
     const server = createServer();
     await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -282,5 +283,145 @@ describe("migrate --content", () => {
   it("refuses a flag with no folder", () => {
     assert.throws(() => contentFolder(["--content"]), /needs a folder/);
     assert.throws(() => contentFolder(["--content", "--dry-run"]), /needs a folder/);
+  });
+});
+
+describe("detectRunning", () => {
+  const checkout = (name, port) => {
+    const root = join(base, name);
+    mkdirSync(join(root, "tina/__generated__"), { recursive: true });
+    if (port) writeFileSync(join(root, "tina/__generated__/client.ts"), `export default createClient({ url: 'http://localhost:${port}/graphql' })`);
+    return root;
+  };
+
+  it("finds nothing running in a clean checkout", async () => {
+    assert.deepEqual(await detectRunning(checkout("detect-clean")), { running: false, contentDir: null, port: null, reason: null });
+  });
+
+  it("treats the state file of a dead launcher as nothing running and clears it", async () => {
+    const root = checkout("detect-dead");
+    writeFileSync(join(root, STATE_FILE), JSON.stringify({ pid: 2 ** 22 + 12345, contentDir: "/t/a", port: 3000 }));
+    assert.equal((await detectRunning(root)).running, false);
+    assert.equal(existsSync(join(root, STATE_FILE)), false);
+  });
+
+  it("finds nothing when the generated port is not listening", async () => {
+    const server = createServer();
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address();
+    await new Promise((done) => server.close(done));
+    assert.equal((await detectRunning(checkout("detect-closed", port))).running, false);
+  });
+
+  it("finds the generated port listening from the checkout, and not one that listens from elsewhere", { skip: !hasLsof }, async () => {
+    const root = checkout("detect-listening");
+    const child = spawn(process.execPath, ["-e", "const s = require('net').createServer().listen(0, '127.0.0.1', () => console.log(s.address().port))"], { cwd: root });
+    try {
+      const port = Number(await new Promise((done) => child.stdout.once("data", done)));
+      writeFileSync(join(root, "tina/__generated__/client.ts"), `export default createClient({ url: 'http://localhost:${port}/graphql' })`);
+      const found = await detectRunning(root);
+      assert.deepEqual(found, { ...found, running: true, contentDir: null, port });
+      assert.match(found.reason, new RegExp(`Port ${port}`));
+      assert.equal((await detectRunning(checkout("detect-elsewhere", port))).running, false);
+    } finally {
+      child.kill();
+    }
+  });
+});
+
+describe("parsePrepareArgs", () => {
+  it("defaults to neither option", () => {
+    assert.deepEqual(parsePrepareArgs([]), { content: null, since: null });
+  });
+
+  it("reads both options, with a space or an equals sign, and resolves the folder from the working folder", () => {
+    assert.deepEqual(parsePrepareArgs(["--content", "../team", "--since=abc123"], "/work/starter"), { content: "/work/team", since: "abc123" });
+  });
+
+  for (const [name, argv] of [
+    ["an unknown option", ["--port", "3000"]],
+    ["a flag with no value", ["--since"]],
+    ["a flag followed by another flag", ["--content", "--since", "abc"]],
+    ["an empty value", ["--since="]],
+  ]) {
+    it(`refuses ${name}`, () => assert.throws(() => parsePrepareArgs(argv), UsageError));
+  }
+});
+
+describe("installReason", () => {
+  const install = (name, { modules = true, marker = true, markerAge = 0 } = {}) => {
+    const root = join(base, name);
+    mkdirSync(join(root, "node_modules"), { recursive: true });
+    writeFileSync(join(root, "package-lock.json"), "{}");
+    utimesSync(join(root, "package-lock.json"), 1000, 1000);
+    if (marker) {
+      writeFileSync(join(root, "node_modules/.package-lock.json"), "{}");
+      utimesSync(join(root, "node_modules/.package-lock.json"), 1000 + markerAge, 1000 + markerAge);
+    }
+    if (!modules) rmSync(join(root, "node_modules"), { recursive: true });
+    return root;
+  };
+
+  it("is null when the install is newer than the lock and the lock did not change", () => {
+    assert.equal(installReason(install("install-fresh"), false), null);
+  });
+
+  it("names a missing node_modules, even when the lock did not change", () => {
+    assert.equal(installReason(install("install-missing", { modules: false }), false), "node_modules is missing");
+  });
+
+  it("names a lock that changed since the commit the caller started from", () => {
+    assert.equal(installReason(install("install-lock", { markerAge: 10 }), true), "package-lock.json changed");
+  });
+
+  it("names an install that never finished or is older than the lock", () => {
+    assert.match(installReason(install("install-no-marker", { marker: false }), false), /did not finish/);
+    assert.match(installReason(install("install-old", { markerAge: -10 }), false), /did not finish/);
+  });
+});
+
+describe("npmCommand", () => {
+  it("runs the npm beside node, first on PATH, with no shell off Windows", () => {
+    const { command, args, options } = npmCommand("/n/bin/node", "linux", { PATH: "/usr/bin" });
+    assert.equal(command, "/n/bin/npm");
+    assert.deepEqual(args, ["ci"]);
+    assert.equal(options.shell, false);
+    assert.equal(options.env.PATH, `/n/bin${delimiter}/usr/bin`);
+  });
+
+  it("runs npm.cmd through a shell on Windows, and extends the PATH variable under the name Windows gave it", () => {
+    const { command, options } = npmCommand("/n/bin/node", "win32", { Path: "/windows" });
+    assert.equal(command, '"/n/bin/npm.cmd"');
+    assert.equal(options.shell, true);
+    assert.equal(options.env.Path, `/n/bin${delimiter}/windows`);
+    assert.equal("PATH" in options.env, false);
+  });
+});
+
+describe("status and prepare from the command line", () => {
+  const launcher = join(import.meta.dirname, "dev-team.mjs");
+  const run = (...args) => spawnSync(process.execPath, [launcher, ...args], { encoding: "utf8" });
+
+  it("prints one JSON object for status --json and exits 0", () => {
+    const result = run("status", "--json");
+    assert.equal(result.status, 0);
+    const state = JSON.parse(result.stdout);
+    assert.deepEqual(Object.keys(state), ["running", "contentDir", "port", "reason"]);
+    assert.equal(typeof state.running, "boolean");
+  });
+
+  it("refuses status without --json and prepare with an unknown option", () => {
+    assert.equal(run("status").status, EXIT.usage);
+    assert.equal(run("prepare", "--port", "3000").status, EXIT.usage);
+  });
+
+  it("refuses a content folder that is not one before it installs anything", () => {
+    const result = run("prepare", "--content", join(base, "no-such-folder"));
+    assert.equal(result.status, EXIT.usage);
+    assert.match(result.stderr, /does not exist/);
+  });
+
+  it("keeps the exit codes a caller tells failures apart by", () => {
+    assert.deepEqual(EXIT, { usage: 1, install: 2, migrate: 3 });
   });
 });

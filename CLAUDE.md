@@ -25,6 +25,8 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 - `npm run dev:team -- --content <folder>` (`scripts/dev-team.mjs`) serves a team's content folder from this checkout
   through the `SPRINT_CONTENT_*` variables read by `tina/config.ts` and `next.config.js`, and `/uploads` is served by
   `app/team-uploads`. Run `npm run test:team` after changing any of them.
+- `node scripts/dev-team.mjs status --json` and `prepare` are called by prepare-sprint-review (SSWConsulting/SSW.AISkills,
+  `scripts/tina-site.mjs`), so changing their output or exit codes needs a matching skill change.
 - While `dev:team` runs, `tina/tina-lock.json` holds the team folder's path, so never commit it then.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
