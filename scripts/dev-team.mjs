@@ -110,12 +110,17 @@ export const launcherRunning = (pid, commandOf = psCommand) => {
   return command === null || command.includes(LAUNCHER_SCRIPT);
 };
 
-export const listening = (port) =>
+const answers = (port, host) =>
   new Promise((done) => {
-    const socket = createConnection({ port, host: "127.0.0.1" });
+    const socket = createConnection({ port, host });
+    socket.setTimeout(500);
     socket.once("connect", () => (socket.destroy(), done(true)));
+    socket.once("timeout", () => (socket.destroy(), done(false)));
     socket.once("error", () => done(false));
   });
+
+// tinacms dev binds GraphQL to localhost, which is ::1 alone on macOS, so either loopback address answering counts.
+export const listening = async (port) => (await answers(port, "127.0.0.1")) || (await answers(port, "::1"));
 
 const runLsof = (args) => {
   try {

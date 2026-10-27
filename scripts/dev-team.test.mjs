@@ -8,7 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
+import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -435,5 +435,33 @@ describe("status and prepare from the command line", () => {
 
   it("keeps the exit codes a caller tells failures apart by", () => {
     assert.deepEqual(EXIT, { usage: 1, install: 2, migrate: 3 });
+  });
+});
+
+describe("listening", () => {
+  const listenOn = (host) =>
+    new Promise((done) => {
+      const server = createServer();
+      server.once("error", () => done(null));
+      server.listen(0, host, () => done(server));
+    });
+
+  for (const host of ["127.0.0.1", "::1"]) {
+    it(`counts a port bound to ${host} alone`, async (t) => {
+      const server = await listenOn(host);
+      if (!server) return t.skip(`${host} is not available here`);
+      try {
+        assert.equal(await listening(server.address().port), true);
+      } finally {
+        server.close();
+      }
+    });
+  }
+
+  it("is false for a closed port", async () => {
+    const server = await listenOn("127.0.0.1");
+    const { port } = server.address();
+    await new Promise((done) => server.close(done));
+    assert.equal(await listening(port), false);
   });
 });
