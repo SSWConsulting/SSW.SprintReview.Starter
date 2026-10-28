@@ -225,8 +225,8 @@ shows which one each of a board's own statuses gets. A caller learns the fields 
 and holds no names of its own.
 
 After the meeting, the `process-sprint-transcript` skill runs `call`, which writes what the Review, Retro or Planning
-call decided into review N and forecast N+1: attendees, goal outcomes, backlog statuses, retro entries and FROM CALL
-notes. `call --sprint <n>` lists what a call can write to, and `--dry-run` previews a write.
+call decided into review N and forecast N+1: attendees, goal outcomes, the forecast goals Planning chose (removing the
+suggestions it did not name), backlog statuses, retro entries, snapshot cards, FROM CALL notes and Call notes blocks. `call --sprint <n>` lists what a call can write to, and `--dry-run` previews a write.
 
 The cache, the extras, the Settings patch, the board file and the call file each carry `"format": 1`, and the writer
 refuses a newer format with a message naming it.

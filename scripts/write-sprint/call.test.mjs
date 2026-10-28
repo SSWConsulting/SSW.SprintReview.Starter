@@ -472,11 +472,25 @@ describe("call, goals", () => {
       assert.deepEqual(stored(site), [["B", "About B."], ["C", undefined]]);
     });
 
-    it("names a goal by its number only when the call gives it no words", async () => {
+    it("skips a goal named by its number only, so the same file run again cannot give its outcome to another goal", async () => {
       const site = await suggestions();
-      const report = await call(site, { forecast: { goals: [{ number: 2, fromCall: "About B." }] } });
-      assert.deepEqual(stored(site), [["B", "About B."]]);
-      assert.deepEqual(report.forecast.changes, ["2 goals removed", "1 FROM CALL note"]);
+      edit(site, FORECAST, (doc) => doc.goals.push({ status: "suggested", title: "D", text: "Suggested goal D" }));
+      const before = snapshot(site);
+      const skipped = (index, number) =>
+        `forecast.goals[${index}] names goal ${number} by its number only, but a forecast finds goals by their words, so it was skipped and this run removed no suggested goals. To name a goal, use its title or text.`;
+      for (const run of ["first", "second"]) {
+        const report = await call(site, { forecast: { goals: [{ number: 2, status: "done" }, { number: 4 }] } });
+        assert.deepEqual(snapshot(site), before, `${run} run`);
+        assert.deepEqual(report.notes, [skipped(0, 2), skipped(1, 4)]);
+      }
+    });
+
+    it("removes no suggestion when one entry names a goal by its number only, because it may mean one of them", async () => {
+      const site = await suggestions();
+      const report = await call(site, { forecast: { goals: [{ title: "B", fromCall: "About B." }, { number: 3 }] } });
+      assert.deepEqual(stored(site), [["A", undefined], ["B", "About B."], ["C", undefined]]);
+      assert.deepEqual(report.forecast.changes, ["1 FROM CALL note"]);
+      assert.equal(report.notes.length, 1);
     });
 
     it("adds a goal whose words match none, whatever number it carries", async () => {
@@ -501,28 +515,6 @@ describe("call, goals", () => {
       assert.deepEqual(report.notes, []);
     });
 
-    it("tells the reader to name a goal by its words when the run's removals move a goal only its number names", async () => {
-      const site = await suggestions();
-      const report = await call(site, { forecast: { goals: [{ number: 1, fromCall: "About A." }, { number: 3 }] } });
-      assert.deepEqual(stored(site), [["A", "About A."], ["C", undefined]]);
-      assert.deepEqual(report.notes, [
-        'Forecast 10: removed the suggested goal "B - Suggested goal B", which the call did not name.',
-        "forecast.goals[1] names goal 3 by its number only, and this run's removals made it goal 2, so the same file run again would miss it. Name it by its title or text.",
-      ]);
-    });
-
-    it("prints no such note when the run removes nothing, or when the goal is named by its words as well", async () => {
-      const site = await suggestions();
-      edit(site, FORECAST, (doc) => {
-        doc.goals[1].fromCall = "Pinned.";
-        doc.goals[2].status = "partial";
-      });
-      const kept = await call(site, { forecast: { goals: [{ number: 1, fromCall: "About A." }] } });
-      assert.equal(forecast(site).goals.length, 3);
-      assert.deepEqual(kept.notes, []);
-      const words = await call(await suggestions(), { forecast: { goals: [{ number: 2, title: "B" }, { text: "Suggested goal C" }] } });
-      assert.deepEqual(words.notes, ['Forecast 10: removed the suggested goal "A - Suggested goal A", which the call did not name.']);
-    });
   });
 });
 
@@ -659,6 +651,16 @@ describe("call, backlog rows", () => {
     const second = await call(site, { review: { items: [{ item: link, status: "done" }] } });
     assert.deepEqual(second.notes, [`Review 9: item "${link}" matched 2 backlog rows, so its status was not changed. Name the row by its ID: Example.Web#140, Example.Web#141.`]);
     const named = await call(site, { review: { items: [{ item: "Example.Web#141", status: "done" }] } });
+    assert.deepEqual(named.review.changes, ["1 item status"], "the advice can be followed");
+  });
+
+  it("tells rows that show the same ID but have links of their own to be named by their links", async () => {
+    const site = await sprintSite();
+    const links = ["https://github.com/OrgA/Example.Web/issues/150", "https://github.com/OrgB/Example.Web/issues/150"];
+    edit(site, REVIEW, (doc) => sectionOf(doc, "Sprint Backlog").items.push(...links.map((url, index) => ({ title: `Fork ${index + 1}`, url, status: "ready" }))));
+    const report = await call(site, { review: { items: [{ item: "Example.Web#150", status: "done" }] } });
+    assert.deepEqual(report.notes, [`Review 9: item "Example.Web#150" matched 2 backlog rows, so its status was not changed. Name the row by its link: ${links.join(", ")}.`]);
+    const named = await call(site, { review: { items: [{ item: links[1], status: "done" }] } });
     assert.deepEqual(named.review.changes, ["1 item status"], "the advice can be followed");
   });
 
@@ -844,6 +846,26 @@ describe("call, Call notes blocks", () => {
       'Call notes block "Capacity" asked to go after "rnd", which this forecast does not have, so it went at the end.',
       'forecast.callNotes[1].placement must look like "after:sprint_backlog", so the block went at the end.',
     ]);
+  });
+
+  it("keeps the file's order for blocks placed after the same section", async () => {
+    const site = await sprintSite();
+    const block = (heading, placement) => ({ heading, body: `${heading}.`, placement });
+    await call(site, {
+      review: { callNotes: [block("First", "after:sprint_backlog"), block("Second", "after:sprint_backlog"), block("Top one", "after:sprint_details"), block("Top two", "after:sprint_details")] },
+    });
+    const found = headings(review(site));
+    assert.deepEqual(found.slice(0, 2), ["Top one", "Top two"]);
+    assert.deepEqual(found.slice(found.indexOf("Sprint Backlog") + 1, found.indexOf("Sprint Backlog") + 3), ["First", "Second"]);
+  });
+
+  it("goes after a section whose heading ends in references, rather than at the end", async () => {
+    const site = makeSite(previousSprints);
+    await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "client-references", title: "Client references", placement: "after:sprint_backlog" })) });
+    const report = await call(site, { review: { callNotes: [{ heading: "Decisions", body: "We asked two clients.", placement: "after:Client references" }] } });
+    const found = headings(review(site));
+    assert.equal(found[found.indexOf("Client references") + 1], "Decisions");
+    assert.deepEqual(report.notes, []);
   });
 
   it("gives a block that is already there a blank body, changes nothing for the same body, and keeps a different one", async () => {

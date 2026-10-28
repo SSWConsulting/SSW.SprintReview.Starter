@@ -423,7 +423,8 @@ site status shows as Backlog in a write, with a note.
 `npm run write-sprint -- call` writes what a Review, Retro or Planning call decided into review N and forecast N+1.
 The `process-sprint-transcript` skill (ssw-scrum plugin, SSW.AISkills) runs it after the meeting, from a call file it
 builds out of the transcript. `write` only suggests goals and never writes a FROM CALL note or a retro, so `call` is
-how a script adds them.
+how a script adds them. It also sets goal outcomes, backlog statuses and snapshot cards, adds Call notes blocks, and
+gives the forecast the goals Planning chose, removing the suggestions Planning did not name.
 
 With `--sprint` alone the command lists what the two documents hold that a call can write to, and writes nothing. A
 caller lists first and names goals, backlog rows and sections the way the site holds them. With `--file` it writes the
@@ -511,8 +512,8 @@ The call file is one JSON object. A part it leaves out stays as it is.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `number` | integer, or text holding one | Names the goal by its number in the list. In a forecast it names a goal only when the call goal has no `title` or `text`. |
-| `title`, `text` | string | Name the goal when `number` is missing, and in a forecast whenever they are given: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
+| `number` | integer, or text holding one | Names the goal by its number in the list. A forecast does not read it: there a call goal with only a `number` is skipped, with a note. |
+| `title`, `text` | string | Name the goal when `number` is missing, and always in a forecast: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
 | `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other text gets a note. |
 | `fromCall` | string | The goal's FROM CALL note. |
 
@@ -520,7 +521,7 @@ The call file is one JSON object. A part it leaves out stays as it is.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `item` | string or number | Required. The row's link or ID, as stored or as the list shows it. A bare number such as `101` or `#101` names a row when exactly one row's ID or link ends in it. |
+| `item` | string or number | Required. The row's link or ID, as stored or as the list shows it. When no row's link or ID is that text, a bare number such as `101` or `#101` names a row when exactly one row's ID or link ends in it. |
 | `status` | string | Required. A board status word or a site status id, in any case. `statusMap` is read first, as in `write`, so an entry there wins even for a word that is also a site status id. Then comes a site status id, then the writer's own list of the usual words. |
 
 `notes[]`:
@@ -587,21 +588,20 @@ figure. Nothing else people typed is replaced.
   goal is blank or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text`
   never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A
   goal the file names twice is added once, because the second call goal names the goal the first one added.
-  In a forecast the order is the other way round: a call goal with a `title` or `text` names a goal by them and its
-  `number` is ignored, and a `number` names a goal only when the call goal has no words. When the words match no goal,
-  the call goal is added, and a note says so when its `number` names a goal. Removing the goals Planning did not name
-  (below) renumbers the rest, so a number would name another goal when the same file runs again. Name a forecast goal by
-  its words.
+  A forecast names goals only by their words: a call goal with a `title` or `text` names a goal by them and its `number`
+  is ignored. When the words match no goal, the call goal is added, and a note says so when its `number` names a goal.
+  A call goal with only a `number` is skipped with a note, because removing the goals Planning did not name (below)
+  renumbers the rest, so the same file run again would give its outcome to another goal.
 - `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
   goal the call did not name whose stored `status` is `suggested` (what `write` and `call` set) and that has no FROM CALL
   note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`, which is
   how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone. A call
-  that names no goal removes none. When the removal moves a goal the file names by its `number` alone, a note gives its
-  new number and says to name it by its title or text, because the same file run again would miss it.
+  that names no goal removes none, and neither does a call with a goal skipped for having only a `number`, because that
+  goal may be one the removal would take.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
   item that matches no row or more than one, or that has a status nothing places, and a note says why. For more than one
-  row, the note lists their IDs to name one by, or when the rows show the same ID (a shared link and no ID of their own) says
-  to set an ID on the one meant at `/admin`. A row set to
+  row, the note lists their IDs to name one by. When the rows show the same ID it lists their links, and when they share
+  the link too (and have no ID of their own) it says to set an ID on the one meant at `/admin`. A row set to
   `done` or `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. When the rows are
   in the order `write` sorts them in, a status change sorts them again, so a later `write` still sorts them. Rows a person
   arranged by hand stay where they are.
@@ -611,8 +611,8 @@ figure. Nothing else people typed is replaced.
 - `callNotes`: A block with the same heading is the same block. The call fills its body when it is blank, changes
   nothing for the same body and keeps a different one, with a note that quotes the call's. A block with no heading is
   known by its body. `label`, `top` and `placement` apply to a new block, and an existing block keeps its own. A new
-  block with no `placement`, or with one the document lacks (which gets a note), goes after the last section. It skips a
-  block with no body, with a note.
+  block with no `placement`, or with one the document lacks (which gets a note), goes after the last section. New blocks
+  placed in the same spot keep the file's order. It skips a block with no body, with a note.
 - `retro`: It adds each entry as a bullet after what the column holds. A column that ends in a list takes the entries
   straight under its last item, in that list's own mark, and numbers carry on. Any other column starts a list after a
   blank line. It skips an entry the column already holds, ignoring case, spacing and markup, and escapes plain text so
@@ -632,7 +632,7 @@ The run as a whole:
 - It saves review N, then forecast N+1. When a save fails after the review was saved, the `ERROR:` names the file and the
   cause, then what was saved and what was not (`Saved: review 9. Not saved: forecast 10.`). Run the same file again to
   finish.
-- A second run with the same file changes nothing, byte for byte, when the file names forecast goals by their words.
+- A second run with the same file changes nothing, byte for byte.
 - A field the writer does not read gets a `NOTE:` that names it, and the rest of the file is still written. A field of
   the wrong type stops the run, as in Input format above, except an entry of `goals`, `items`, `notes` or `callNotes`
   that is not an object, which is skipped with a note.

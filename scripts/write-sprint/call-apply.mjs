@@ -58,10 +58,16 @@ function goalNumbered(goals, given) {
 }
 
 // The goal a call goal names: by number, else by title or text. `others` holds the words the file's other entries name goals by.
-// Returns { goal, number } for one that exists, with numberOnly when the number alone named it, { add } for one to add, nothing to skip.
+// Returns { goal, number } for one that exists, { add } for one to add, { numberOnly } for a forecast goal named by its number
+// alone, nothing to skip.
 function goalNamed(call, goals, at, ctx, others) {
   const names = namesOf(call);
   if (!namedByWords(call, ctx) && call.number != null) {
+    // A forecast's removals renumber its goals, so the same file run again would give this entry's outcome to another goal.
+    if (ctx.kind === "forecast") {
+      note(`${at} names goal ${JSON.stringify(call.number)} by its number only, but a forecast finds goals by their words, so it was skipped and this run removed no suggested goals. To name a goal, use its title or text.`);
+      return { numberOnly: true };
+    }
     const found = goalNumbered(goals, call.number);
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
     // A goal another entry adds by its words is there on a rerun, so a number landing on it would change it on the second run only.
@@ -69,7 +75,7 @@ function goalNamed(call, goals, at, ctx, others) {
       note(`${at} names goal ${found.number} by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry.`);
       return null;
     }
-    return found ? { goal: found.goal, number: found.number, numberOnly: true } : null;
+    return found ? { goal: found.goal, number: found.number } : null;
   }
   const found = goals.find((each) => [each.goal.title, each.goal.text].map(goalKey).some((key) => key && names.includes(key)));
   if (found) return { goal: found.goal, number: found.number };
@@ -103,7 +109,7 @@ function goals(doc, given, ctx) {
   if (doc.goals != null && !Array.isArray(doc.goals)) return note(`${ctx.label} has "goals" that is not a list, so the call's goals were left out.`);
   const existing = numberedGoals(doc);
   const named = new Set();
-  const numberOnly = [];
+  let numberOnly = false;
   given.forEach((call, index) => {
     const at = `${ctx.part}.goals[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
@@ -111,10 +117,13 @@ function goals(doc, given, ctx) {
     const others = given.flatMap((other, position) => (position !== index && isObject(other) && namedByWords(other, ctx) ? namesOf(other) : []));
     const target = goalNamed(call, existing, at, ctx, others);
     if (!target) return;
+    if (target.numberOnly) {
+      numberOnly = true;
+      return;
+    }
     const fromCall = textOf(call.fromCall);
     if (target.goal) {
       named.add(target.goal);
-      if (target.numberOnly) numberOnly.push({ at, goal: target.goal, number: target.number });
       if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
       if (fromCall && fromCallNote(target.goal.fromCall, fromCall, `goal ${target.number}`, ctx)) {
         setGoal(target.goal, "fromCall", fromCall);
@@ -133,7 +142,8 @@ function goals(doc, given, ctx) {
     existing.push({ goal, number: existing.length + 1 });
     ctx.counts.goalsAdded++;
   });
-  if (ctx.kind !== "forecast" || !named.size) return;
+  // A goal named by its number alone may be one the removal would take, so that file removes none.
+  if (ctx.kind !== "forecast" || !named.size || numberOnly) return;
   // Planning decides the forecast's goals, so a suggestion it did not name goes. Only the status the writer sets counts: a goal typed
   // in Tina has none, and a goal with an outcome or a FROM CALL note is someone's.
   const dropped = numberedGoals(doc).map((each) => each.goal).filter((goal) => goal.status === "suggested" && !named.has(goal) && !asText(goal.fromCall).trim());
@@ -141,12 +151,6 @@ function goals(doc, given, ctx) {
   doc.goals = doc.goals.filter((goal) => !dropped.includes(goal));
   for (const goal of dropped) note(`${ctx.label}: removed the suggested goal ${quoted(wordsOf(goal))}, which the call did not name.`);
   ctx.counts.goalsRemoved += dropped.length;
-  // A goal named by its number alone that the removal moved would be missed when the same file runs again.
-  const renumbered = numberedGoals(doc);
-  for (const each of numberOnly) {
-    const now = renumbered.find((entry) => entry.goal === each.goal).number;
-    if (now !== each.number) note(`${each.at} names goal ${each.number} by its number only, and this run's removals made it goal ${now}, so the same file run again would miss it. Name it by its title or text.`);
-  }
 }
 
 // The file's statusMap places a word first, as it does in write, then a site status id in any case, then the writer's own words.
@@ -157,11 +161,13 @@ function siteStatus(raw, place) {
   return STATUSES.find((id) => id.toLowerCase() === raw.trim().toLowerCase()) ?? placed.status;
 }
 
-// Advice a person can follow for rows a call item matched more than once. A row is named by its link or ID, so rows that share a link
-// can be told apart only by IDs that differ.
+// Advice a person can follow for rows a call item matched more than once. A row is named by its link or ID, so rows that share
+// both can be told apart only by an ID set at /admin.
 function howToNameOne(rows) {
   const ids = rows.map(listedId);
   if (new Set(ids).size === ids.length) return `Name the row by its ID: ${ids.join(", ")}`;
+  const links = rows.map((row) => row.url);
+  if (links.every(Boolean) && new Set(links.map(squash)).size === links.length) return `Name the row by its link: ${links.join(", ")}`;
   return "These rows show the same ID, so set a different ID on the one you mean at /admin and name it by that";
 }
 
@@ -238,6 +244,7 @@ function notes(doc, given, ctx) {
 function callNotes(doc, given, ctx) {
   if (!given.length) return;
   if (doc.sections != null && !Array.isArray(doc.sections)) return note(`${ctx.label} has "sections" that is not a list, so the Call notes were left out.`);
+  const inserted = new Set();
   given.forEach((call, index) => {
     const at = `${ctx.part}.callNotes[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
@@ -263,7 +270,11 @@ function callNotes(doc, given, ctx) {
     const block = { _template: "callNotes", ...(heading ? { heading } : {}), ...(label ? { label } : {}), body, ...(call.top === true ? { top: true } : {}) };
     doc.sections ??= [];
     const ids = ctx.kind === "review" ? REVIEW_IDS : FORECAST_IDS;
-    doc.sections.splice(placementIndex(doc.sections, call.placement, { what: `Call notes block ${name}`, kind: ctx.kind, ids, byHeading: true }), 0, block);
+    let place = placementIndex(doc.sections, call.placement, { what: `Call notes block ${name}`, kind: ctx.kind, ids, byHeading: true });
+    // Blocks this run put in the same place go before this one, so they keep the file's order.
+    while (inserted.has(doc.sections[place])) place += 1;
+    doc.sections.splice(place, 0, block);
+    inserted.add(block);
     ctx.counts.blocks++;
   });
 }

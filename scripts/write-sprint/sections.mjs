@@ -229,7 +229,7 @@ export function customFigures(sections, custom) {
 export function placementIndex(sections, placement, { what, kind, ids, byHeading = false }) {
   const after = /^after:(.+)$/.exec(placement ?? "")?.[1];
   if (/^(forecast_)?sprint_(goals|details)$/.test(after ?? "")) return 0;
-  if (/sprint_retrospective$|references$/.test(after ?? "")) return sections.length;
+  if (/^(forecast_)?(sprint_retrospective|references)$/.test(after ?? "")) return sections.length;
   const anchor = after ? ids[after] ?? ids[`forecast_${after}`] : null;
   let index = anchor ? sections.findIndex((section) => sameHeading(section.heading, anchor)) : -1;
   if (index === -1 && after && byHeading) index = sections.findIndex((section) => sameHeading(section.heading, after));
