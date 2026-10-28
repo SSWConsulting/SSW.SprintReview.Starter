@@ -7,6 +7,7 @@ import { after, describe, it } from "node:test";
 import { parseMDX } from "@tinacms/mdx";
 import { GOAL_ORDER } from "./call-apply.mjs";
 import { listCall, writeCall } from "./call.mjs";
+import { CALL_FIELDS } from "./input.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS } from "./call-view.mjs";
 import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, resave, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
 import { keyOf, sortRows } from "./rows.mjs";
@@ -1287,6 +1288,17 @@ describe("call, a file it stops on", () => {
     const before = snapshot(site);
     await assert.rejects(call(site, { review: { callNotes: [{ heading: "Decisions", body: "x", top: "yes" }] } }, { dry: true }), /has "review\.callNotes\[0\]\.top" as a string, and it must be true or false\./);
     assert.deepEqual(snapshot(site), before);
+  });
+
+  it("type checks every field the call file reads, so a field cannot be read without its check", async () => {
+    const site = await sprintSite();
+    for (const [array, fields] of [["goals", CALL_FIELDS.goals], ["items", CALL_FIELDS.items], ["notes", CALL_FIELDS.notes], ["callNotes", CALL_FIELDS.callNotes]]) {
+      for (const field of fields) {
+        const parts = { review: { [array]: [{ [field]: { wrong: "type" } }] } };
+        await assert.rejects(call(site, parts), new RegExp(`has "review\\.${array}\\[0\\]\\.${field}" as an object`), `${array}.${field}`);
+      }
+    }
+    assert.deepEqual(CALL_FIELDS.retro, Object.keys(RETRO_COLUMNS), "the retro columns it checks are the ones it writes");
   });
 
   it("reads null for a field inside an entry as left out", async () => {

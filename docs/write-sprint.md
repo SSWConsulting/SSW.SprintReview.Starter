@@ -685,6 +685,13 @@ and a schema change commits, and fail when it and the writer disagree. A new sec
 `carrySections` in `scripts/write-sprint/sections.mjs`, or `sections.test.mjs` fails. A new command goes in `FLAGS` in
 `scripts/write-sprint/commands.mjs`, which also lists it in `inspect`'s `commands`.
 
+A new field of the call file goes in `ENTRY_FIELDS` (an entry field, with its type) or `CALL_ARRAYS` in
+`scripts/write-sprint/input.mjs`, and in the `call` tables above. `CALL_FIELDS` there is built from them. It is the list
+the type check reads and the one `call` reads for the fields it does not know, so a field listed there is checked and
+read together. A new retro column goes in `RETRO_ARRAYS` there as well as `RETRO_COLUMNS`, and a new goal field goes in
+`GOAL_ORDER` in `scripts/write-sprint/call-apply.mjs`. `call.test.mjs` fails when either order no longer matches the
+form in `tina/tina-lock.json` or `RETRO_COLUMNS`.
+
 A new, renamed or relabelled goal outcome or retro column updates `GOAL_LABELS` or `RETRO_COLUMNS` in
 `scripts/write-sprint/call-view.mjs` and the `call` tables above. `call.test.mjs` reads the schema from
 `tina/tina-lock.json` and fails when those, the `fromCall` fields, the Call notes fields or the snapshot card fields no

@@ -7,7 +7,7 @@ import { applyCall, unknownFields } from "./call-apply.mjs";
 import { viewLines, viewOf } from "./call-view.mjs";
 import { collectNotes, fail, isObject, note, readIfExists, wholeNumberFrom, writeJson } from "./common.mjs";
 import { docFile, docPaths, requireSite } from "./files.mjs";
-import { readCall } from "./input.mjs";
+import { CALL_FIELDS, readCall } from "./input.mjs";
 import { migrateSite } from "./migrate-site.mjs";
 import { STATUSES, placeStatus } from "./rows.mjs";
 
@@ -81,7 +81,7 @@ async function run(root, { sprint: requested, file, dry }, done) {
   if (held !== undefined && held !== sprint) {
     fail(`The call file holds Sprint ${held}, not Sprint ${sprint}. Pass a call file for Sprint ${sprint}, or leave out --sprint to use Sprint ${held}.`);
   }
-  unknownFields(call, ["format", "sprint", "statusMap", "review", "forecast"], "");
+  unknownFields(call, CALL_FIELDS.call, "");
   // Both documents must be on the site before either is changed, so a half-applied call never needs undoing.
   const missing = documentsFor(sprint).filter(({ kind, number }) => call[kind] != null && !existsSync(join(root, docFile(kind, number))));
   if (missing.length) {

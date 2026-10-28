@@ -3,15 +3,13 @@
 
 import { blank, isObject, list, note } from "./common.mjs";
 import { hasOutcome, setDetail } from "./details.mjs";
+import { CALL_FIELDS } from "./input.mjs";
 import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
 import { STATUSES, UNFINISHED, firstBacklog, inScriptOrder, sortRows } from "./rows.mjs";
 import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey, snapshotSection } from "./sections.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, listedId, numberedGoals, rowsNamed, sectionEntries } from "./call-view.mjs";
 
-// The fields each document of the call file may carry. Anything else is named in a note and ignored.
-const DOCUMENT_FIELDS = ["attendees", "goals", "items", "notes", "callNotes"];
-const CALL_FIELDS = { review: [...DOCUMENT_FIELDS, "retro", "snapshot"], forecast: DOCUMENT_FIELDS };
-
+// Any field of the call file that CALL_FIELDS in input.mjs does not list is named in a note and ignored.
 export function unknownFields(object, known, path) {
   for (const key of Object.keys(object)) {
     if (!known.includes(key)) note(`The call file's "${path ? `${path}.` : ""}${key}" is not a field the writer reads, so it was ignored.`);
@@ -109,7 +107,7 @@ function goals(doc, given, ctx) {
   given.forEach((call, index) => {
     const at = `${ctx.part}.goals[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
-    unknownFields(call, ["number", "title", "text", "status", "fromCall"], at);
+    unknownFields(call, CALL_FIELDS.goals, at);
     const others = given.flatMap((other, position) => (position !== index && isObject(other) && namedByWords(other, ctx) ? namesOf(other) : []));
     const target = goalNamed(call, existing, at, ctx, others);
     if (!target) return;
@@ -174,7 +172,7 @@ function items(doc, given, ctx) {
   given.forEach((call, index) => {
     const at = `${ctx.part}.items[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
-    unknownFields(call, ["item", "status"], at);
+    unknownFields(call, CALL_FIELDS.items, at);
     const ref = typeof call.item === "string" || typeof call.item === "number" ? String(call.item).trim() : "";
     if (!ref) return note(`${at} has no "item", so it was skipped.`);
     const matches = rowsNamed(rows, ref);
@@ -224,7 +222,7 @@ function notes(doc, given, ctx) {
   given.forEach((call, index) => {
     const at = `${ctx.part}.notes[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
-    unknownFields(call, ["section", "text"], at);
+    unknownFields(call, CALL_FIELDS.notes, at);
     const section = textOf(call.section);
     const text = textOf(call.text);
     if (!section || !text) return note(`${at} needs a "section" and some "text", so it was skipped.`);
@@ -243,7 +241,7 @@ function callNotes(doc, given, ctx) {
   given.forEach((call, index) => {
     const at = `${ctx.part}.callNotes[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
-    unknownFields(call, ["heading", "body", "label", "top", "placement"], at);
+    unknownFields(call, CALL_FIELDS.callNotes, at);
     const heading = textOf(call.heading);
     const body = markdownFrom(call.body, `${at}.body`);
     if (!body) return note(`${at} has no body, so it was skipped.`);
@@ -272,7 +270,7 @@ function callNotes(doc, given, ctx) {
 
 // Entries are appended to the column's list, so a retro a person has started grows and nothing in it is rewritten.
 function retro(doc, given, ctx) {
-  unknownFields(given, Object.keys(RETRO_COLUMNS), `${ctx.part}.retro`);
+  unknownFields(given, CALL_FIELDS.retro, `${ctx.part}.retro`);
   if (!Object.keys(RETRO_COLUMNS).some((column) => list(given[column]).length)) return;
   if (doc.retro != null && !isObject(doc.retro)) return note(`${ctx.label} has a "retro" that is not a group, so the retro entries were left out.`);
   const stored = isObject(doc.retro) ? doc.retro : {};

@@ -42,7 +42,6 @@ function checkArrays(owner, names, where, name) {
 
 // The call file's own arrays, per document, and the objects that hold more. A wrong type stops the run before the
 // migrations change the site, as it does for the other inputs.
-const CALL_ARRAYS = ["attendees", "goals", "items", "notes", "callNotes"];
 const RETRO_ARRAYS = ["wentWell", "didntGoWell", "improvements"];
 
 function checkObjects(owner, names, where, name) {
@@ -53,8 +52,8 @@ function checkObjects(owner, names, where, name) {
   }
 }
 
-// Each entry field call-apply.mjs reads, by the type docs/write-sprint.md gives it, so a wrong type stops the run as an array does. A field
-// added there needs its type here. An entry that is not an object is skipped there, with a note.
+// Each entry field of the call file, by the type docs/write-sprint.md gives it, so a wrong type stops the run as an array does. An entry
+// that is not an object is skipped by call-apply.mjs, with a note.
 const STRING = { fits: (value) => typeof value === "string", says: "a string" };
 const NUMBER_OR_STRING = { fits: (value) => typeof value === "number" || typeof value === "string", says: "a number or a string" };
 const BOOLEAN = { fits: (value) => typeof value === "boolean", says: "true or false" };
@@ -64,6 +63,18 @@ const ENTRY_FIELDS = {
   items: { item: NUMBER_OR_STRING, status: STRING },
   notes: { section: STRING, text: STRING },
   callNotes: { heading: STRING, body: MARKDOWN, label: STRING, top: BOOLEAN, placement: STRING },
+};
+const CALL_ARRAYS = ["attendees", ...Object.keys(ENTRY_FIELDS)];
+const CALL_PARTS = ["review", "forecast"];
+
+// The one list of the call file's fields. The type checks here and the "not a field the writer reads" notes in call.mjs and
+// call-apply.mjs both read it, so a field added above is checked and read in one place.
+export const CALL_FIELDS = {
+  call: ["format", "sprint", "statusMap", ...CALL_PARTS],
+  review: [...CALL_ARRAYS, "retro", "snapshot"],
+  forecast: CALL_ARRAYS,
+  retro: RETRO_ARRAYS,
+  ...Object.fromEntries(Object.entries(ENTRY_FIELDS).map(([array, fields]) => [array, Object.keys(fields)])),
 };
 
 // null reads as left out, as it does for an array or an object.
@@ -82,11 +93,11 @@ function checkEntries(document, part, name) {
 }
 
 function checkCall(call, name) {
-  checkObjects(call, ["review", "forecast", "statusMap"], "", name);
-  for (const part of ["review", "forecast"]) checkArrays(call[part], CALL_ARRAYS, `${part}.`, name);
+  checkObjects(call, [...CALL_PARTS, "statusMap"], "", name);
+  for (const part of CALL_PARTS) checkArrays(call[part], CALL_ARRAYS, `${part}.`, name);
   checkObjects(call.review, ["retro", "snapshot"], "review.", name);
   checkArrays(call.review?.retro, RETRO_ARRAYS, "review.retro.", name);
-  for (const part of ["review", "forecast"]) checkEntries(call[part], part, name);
+  for (const part of CALL_PARTS) checkEntries(call[part], part, name);
   // Only a review reads a retro and a snapshot. A forecast's are named in a note and ignored.
   for (const column of RETRO_ARRAYS) list(call.review?.retro?.[column]).forEach((value, index) => checkValue(value, MARKDOWN, `review.retro.${column}[${index}]`, name));
   for (const [key, value] of Object.entries(call.review?.snapshot ?? {})) checkValue(value, NUMBER_OR_STRING, `review.snapshot.${key}`, name);
