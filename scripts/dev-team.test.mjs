@@ -8,7 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path, { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
+import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, writeState, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -132,6 +132,16 @@ describe("graphqlPort", () => {
 
   it("returns null when there is no local address", () => {
     assert.equal(graphqlPort("url: 'https://content.tinajs.io/1.6/content/abc/github/main'"), null);
+  });
+});
+
+describe("writeState", () => {
+  it("lets only the first of two launchers claim the checkout", () => {
+    const root = join(base, "state");
+    mkdirSync(root, { recursive: true });
+    assert.equal(writeState(root, { contentDir: "/t/a", pid: 1 }), true);
+    assert.equal(writeState(root, { contentDir: "/t/b", pid: 2 }), false);
+    assert.equal(JSON.parse(readFileSync(join(root, STATE_FILE), "utf8")).contentDir, "/t/a");
   });
 });
 

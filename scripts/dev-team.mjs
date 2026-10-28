@@ -226,6 +226,18 @@ export function claimCheckout(root, isAlive = launcherRunning, { headLock = gitH
   return null;
 }
 
+// Takes the checkout for this launcher. The state file is created only if absent, so of two launchers started at once
+// past refuseIfRunning, the second gets false instead of overwriting the first's claim.
+export function writeState(root, state) {
+  try {
+    writeFileSync(join(root, STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { flag: "wx" });
+    return true;
+  } catch (error) {
+    if (error.code === "EEXIST") return false;
+    throw error;
+  }
+}
+
 // Whether a server from this checkout is running: a live launcher holds the state file, or the generated GraphQL port is
 // listening from this checkout. Recovers a dead launcher's lock first. `pid` is the live launcher's, or null when only a listener shows it.
 export async function detectRunning(root) {
@@ -363,10 +375,8 @@ async function main() {
   await refuseIfRunning(starterRoot, [options.port, options.tinaPort, options.datalayerPort]);
 
   // Written before the backup, so a status call in between sees a live launcher rather than a crash to recover.
-  writeFileSync(
-    join(starterRoot, STATE_FILE),
-    `${JSON.stringify({ contentDir: options.content, port: options.port, tinaPort: options.tinaPort, datalayerPort: options.datalayerPort, pid: process.pid, startedAt: new Date().toISOString() }, null, 2)}\n`
-  );
+  const state = { contentDir: options.content, port: options.port, tinaPort: options.tinaPort, datalayerPort: options.datalayerPort, pid: process.pid, startedAt: new Date().toISOString() };
+  if (!writeState(starterRoot, state)) fail("Another dev server from this checkout started at the same moment. Stop it first.");
   // The publicFolder override makes tinacms dev rewrite one field of the committed lock.
   copyFileSync(join(starterRoot, LOCK), join(starterRoot, LOCK_BACKUP));
   const { command, args, options: spawnOptions } = devCommand(starterRoot, options);
