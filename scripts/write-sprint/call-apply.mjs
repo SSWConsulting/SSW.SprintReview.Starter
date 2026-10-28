@@ -6,7 +6,7 @@ import { hasOutcome, setDetail } from "./details.mjs";
 import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
 import { STATUSES, UNFINISHED, firstBacklog, inScriptOrder, sortRows } from "./rows.mjs";
 import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey, snapshotSection } from "./sections.mjs";
-import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, numberedGoals, rowsNamed, sectionEntries } from "./call-view.mjs";
+import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, listedId, numberedGoals, rowsNamed, sectionEntries } from "./call-view.mjs";
 
 // The fields each document of the call file may carry. Anything else is named in a note and ignored.
 const DOCUMENT_FIELDS = ["attendees", "goals", "items", "notes", "callNotes"];
@@ -33,6 +33,10 @@ function setGoal(goal, key, value) {
 }
 
 const goalKey = (text) => squash(text).replace(/[\s.,;:!?]+$/u, "");
+const namesOf = (call) => [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
+// Whether a call goal finds its goal by its words rather than its number. A forecast always does when it gives any, because its
+// removals renumber the goals and a number would name another goal on a second run.
+const namedByWords = (call, ctx) => namesOf(call).length > 0 && (call.number == null || ctx.kind === "forecast");
 const wordsOf = (goal) => [goal.title, goal.text].filter((each) => typeof each === "string" && each.trim()).join(" - ");
 
 // A FROM CALL note goes where there is none. The same note again changes nothing, and a different one stays, with the call's in a note.
@@ -55,14 +59,18 @@ function goalNumbered(goals, given) {
   return Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
 }
 
-// The goal a call goal names: by number, else by title or text. Returns { goal, number } for one that exists, with numberOnly when
-// the number alone named it, { add } for one to add, nothing to skip.
-function goalNamed(call, goals, at, ctx) {
-  const names = [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
-  // A forecast drops the goals Planning did not name, which renumbers the rest, so a number would name another goal on a second run.
-  if (call.number != null && !(ctx.kind === "forecast" && names.length)) {
+// The goal a call goal names: by number, else by title or text. `others` holds the words the file's other entries name goals by.
+// Returns { goal, number } for one that exists, with numberOnly when the number alone named it, { add } for one to add, nothing to skip.
+function goalNamed(call, goals, at, ctx, others) {
+  const names = namesOf(call);
+  if (!namedByWords(call, ctx) && call.number != null) {
     const found = goalNumbered(goals, call.number);
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
+    // A goal another entry adds by its words is there on a rerun, so a number landing on it would change it on the second run only.
+    if (found && [found.goal.title, found.goal.text].map(goalKey).some((key) => key && others.includes(key))) {
+      note(`${at} names goal ${found.number} by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry.`);
+      return null;
+    }
     return found ? { goal: found.goal, number: found.number, numberOnly: true } : null;
   }
   const found = goals.find((each) => [each.goal.title, each.goal.text].map(goalKey).some((key) => key && names.includes(key)));
@@ -102,7 +110,8 @@ function goals(doc, given, ctx) {
     const at = `${ctx.part}.goals[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
     unknownFields(call, ["number", "title", "text", "status", "fromCall"], at);
-    const target = goalNamed(call, existing, at, ctx);
+    const others = given.flatMap((other, position) => (position !== index && isObject(other) && namedByWords(other, ctx) ? namesOf(other) : []));
+    const target = goalNamed(call, existing, at, ctx, others);
     if (!target) return;
     const fromCall = textOf(call.fromCall);
     if (target.goal) {
@@ -150,6 +159,14 @@ function siteStatus(raw, place) {
   return STATUSES.find((id) => id.toLowerCase() === raw.trim().toLowerCase()) ?? placed.status;
 }
 
+// Advice a person can follow for rows a call item matched more than once. A row is named by its link or ID, so rows that share a link
+// can be told apart only by IDs that differ.
+function howToNameOne(rows) {
+  const ids = rows.map(listedId);
+  if (new Set(ids).size === ids.length) return `Name the row by its ID: ${ids.join(", ")}`;
+  return "These rows show the same ID, so set a different ID on the one you mean at /admin and name it by that";
+}
+
 function items(doc, given, ctx) {
   const rows = backlogRows(doc);
   const scripted = inScriptOrder(rows);
@@ -162,7 +179,7 @@ function items(doc, given, ctx) {
     if (!ref) return note(`${at} has no "item", so it was skipped.`);
     const matches = rowsNamed(rows, ref);
     if (matches.length !== 1) {
-      return note(`${ctx.label}: item "${ref}" matched ${matches.length} backlog rows, so its status was not changed${matches.length ? ". Name the row by its link" : ""}.`);
+      return note(`${ctx.label}: item "${ref}" matched ${matches.length} backlog rows, so its status was not changed${matches.length ? `. ${howToNameOne(matches)}.` : "."}`);
     }
     const status = siteStatus(call.status, ctx.place);
     if (!status) {

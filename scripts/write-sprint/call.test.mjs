@@ -346,6 +346,31 @@ describe("call, goals", () => {
     assert.deepEqual(report.review.changes, ["2 goals added"]);
   });
 
+  it("gives the same result on every run, in either entry order, when a number lands on a goal another entry adds by its words", async () => {
+    const byNumber = { number: 2, status: "done", fromCall: "Shipped." };
+    const byWords = { title: "Billing queue", text: "Move billing to the new queue", status: "partial" };
+    for (const order of [[byNumber, byWords], [byWords, byNumber]]) {
+      for (const [part, file] of [["review", REVIEW], ["forecast", FORECAST]]) {
+        const site = await sprintSite();
+        const file1 = callFile({ [part]: { goals: order } });
+        await writeCall(site, { file: file1 });
+        const first = readSite(site, file).goals;
+        const again = await writeCall(site, { file: file1 });
+        assert.deepEqual(readSite(site, file).goals, first, `${part}, run twice`);
+        assert.equal(again[part].action, "keep");
+        const added = first.find((goal) => goal.title === "Billing queue");
+        assert.deepEqual([added.status, added.fromCall], ["partial", undefined], `${part}: the number never changes the goal the other entry added`);
+      }
+    }
+  });
+
+  it("skips a number that lands on a goal another entry names by its words, and says so", async () => {
+    const site = await sprintSite();
+    const report = await call(site, { review: { goals: [{ number: 1, status: "done" }, { title: "Password reset", fromCall: "Shipped." }] } });
+    assert.deepEqual([review(site).goals[0].status, review(site).goals[0].fromCall], ["suggested", "Shipped."]);
+    assert.deepEqual(report.notes, ["review.goals[0] names goal 1 by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry."]);
+  });
+
   it("adds a goal the file names twice once, and applies the second entry to it", async () => {
     const site = await sprintSite();
     const parts = { review: { goals: [{ title: "Billing queue", text: "Move billing to the new queue", status: "partial" }, { title: "billing queue", status: "done", fromCall: "Agreed on the call." }] } };
@@ -614,13 +639,26 @@ describe("call, backlog rows", () => {
     assert.equal(report.review.action, "keep");
     assert.deepEqual(report.notes.slice(0, 2), [
       'Review 9: item "nope#1" matched 0 backlog rows, so its status was not changed.',
-      'Review 9: item "101" matched 2 backlog rows, so its status was not changed. Name the row by its link.',
+      'Review 9: item "101" matched 2 backlog rows, so its status was not changed. Name the row by its ID: Example.Web#101, Example.Api#101.',
     ]);
     assert.match(report.notes[2], /^Review 9: item "Example\.Web#102" has status "Shipped", which no site status takes, so it was skipped\. Add the board status to "statusMap", or use one of: done, pendingRelease, /);
     assert.match(report.notes[3], /^Review 9: item "Example\.Web#103" has no status, so it was skipped\./);
     assert.equal(report.notes[4], 'review.items[4] has no "item", so it was skipped.');
     assert.equal(report.notes[5], 'review.items[5] has no "item", so it was skipped.');
     assert.equal(report.notes[6], "review.items[6] is not an object, so it was skipped.");
+  });
+
+  it("tells rows that share a link to be named by an ID that tells them apart, or to be given one at /admin", async () => {
+    const site = await sprintSite();
+    const link = "https://github.com/ExampleOrg/Example.Web/issues/140";
+    edit(site, REVIEW, (doc) => sectionOf(doc, "Sprint Backlog").items.push({ title: "Twin one", url: link, status: "ready" }, { title: "Twin two", url: link, status: "ready" }));
+    const first = await call(site, { review: { items: [{ item: link, status: "done" }] } });
+    assert.deepEqual(first.notes, [`Review 9: item "${link}" matched 2 backlog rows, so its status was not changed. These rows show the same ID, so set a different ID on the one you mean at /admin and name it by that.`]);
+    edit(site, REVIEW, (doc) => Object.assign(sectionOf(doc, "Sprint Backlog").items.find((row) => row.title === "Twin two"), { id: "Example.Web#141" }));
+    const second = await call(site, { review: { items: [{ item: link, status: "done" }] } });
+    assert.deepEqual(second.notes, [`Review 9: item "${link}" matched 2 backlog rows, so its status was not changed. Name the row by its ID: Example.Web#140, Example.Web#141.`]);
+    const named = await call(site, { review: { items: [{ item: "Example.Web#141", status: "done" }] } });
+    assert.deepEqual(named.review.changes, ["1 item status"], "the advice can be followed");
   });
 
   it("names a statusMap value that is not a site status, and does not use it", async () => {

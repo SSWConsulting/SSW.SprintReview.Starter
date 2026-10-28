@@ -581,7 +581,9 @@ figure. Nothing else people typed is replaced.
   (joined by commas, markdown escaped). It skips a name the line already holds, ignoring case and spacing, and never
   removes one.
 - `goals`: A call goal names an existing goal by `number`, else by `title` or `text`. A `number` that names no goal gets
-  a note that gives the numbers the document has, and the goal is skipped. On a named goal, it sets `status` while the
+  a note that gives the numbers the document has, and the goal is skipped. So does a `number` that lands on a goal another
+  entry of the same file names by its words (for example one that entry adds), so the file gives the same result on
+  every run, whatever the order of its entries. On a named goal, it sets `status` while the
   goal is blank or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text`
   never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A
   goal the file names twice is added once, because the second call goal names the goal the first one added.
@@ -597,7 +599,9 @@ figure. Nothing else people typed is replaced.
   that names no goal removes none. When the removal moves a goal the file names by its `number` alone, a note gives its
   new number and says to name it by its title or text, because the same file run again would miss it.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
-  item that matches no row or more than one, or that has a status nothing places, and a note says why. A row set to
+  item that matches no row or more than one, or that has a status nothing places, and a note says why. For more than one
+  row, the note lists their IDs to name one by, or when the rows show the same ID (a shared link and no ID of their own) says
+  to set an ID on the one meant at `/admin`. A row set to
   `done` or `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. When the rows are
   in the order `write` sorts them in, a status change sorts them again, so a later `write` still sorts them. Rows a person
   arranged by hand stay where they are.
