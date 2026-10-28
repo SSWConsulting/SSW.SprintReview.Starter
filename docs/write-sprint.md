@@ -513,7 +513,7 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `number` | integer, or text holding one | Names the goal by its number in the list. A forecast does not read it: there a call goal with only a `number` is skipped, with a note. |
-| `title`, `text` | string | Name the goal when `number` is missing, and always in a forecast: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. When they match more than one goal, the call goal names the one goal that holds both the `title` and the `text` it gives, and it is skipped with a note when it gives only one of them or no single goal holds both. A call goal that matches no goal is added at the end. |
+| `title`, `text` | string | Name the goal when `number` is missing, and always in a forecast: the one goal that holds each of them as its title or text, ignoring case, spacing and trailing punctuation. A call goal is skipped with a note when no single goal holds all its words, which covers a goal that holds only some of them. One whose words no goal holds is added at the end. |
 | `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other text gets a note. |
 | `fromCall` | string | The goal's FROM CALL note. |
 
