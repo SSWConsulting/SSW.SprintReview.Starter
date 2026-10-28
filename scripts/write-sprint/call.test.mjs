@@ -1,7 +1,7 @@
 // Tests of `write-sprint.mjs call`: what it lists, what it writes into review N and forecast N+1 after a call, and the Tina schema it follows.
 
 import assert from "node:assert/strict";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { parseMDX } from "@tinacms/mdx";
@@ -1159,6 +1159,14 @@ describe("call, a file it stops on", () => {
     rmSync(join(site, FORECAST));
     const report = await call(site, { review: { attendees: ["Mei Tanaka"] } });
     assert.deepEqual(report.lines, ["Updated review 9: 1 attendee.", 'Left forecast 10 alone: the call file has no "forecast".']);
+  });
+
+  it("says what was saved and what was not when the forecast cannot be saved after the review was", async () => {
+    const site = await sprintSite();
+    chmodSync(join(site, FORECAST), 0o444);
+    await assert.rejects(call(site, { review: { attendees: ["Mei Tanaka"] }, forecast: { attendees: ["Tom Reyes"] } }), /forecast 10 could not be saved \(content\/sprint-forecast\/sprint-10\.json\): .*\. Saved: review 9\. Not saved: forecast 10\. Fix the cause and run the same call file again\./);
+    assert.equal(review(site).details.attendees.includes("Mei Tanaka"), true, "the review is saved");
+    assert.equal(forecast(site).details.attendees.includes("Tom Reyes"), false);
   });
 
   it("stops on a Sprint file that is not JSON, and names it", async () => {

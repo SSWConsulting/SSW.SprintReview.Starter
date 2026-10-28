@@ -594,6 +594,9 @@ The run as a whole:
 - It works out both documents before it writes either. When the file has a `review` and review N is not on the site,
   or a `forecast` and forecast N+1 is not, it stops with `ERROR:` and writes nothing. The message names the fix: write
   the Sprint first with `write-sprint --cache`.
+- It saves review N, then forecast N+1. When a save fails after the review was saved, the `ERROR:` names the file and the
+  cause, then what was saved and what was not (`Saved: review 9. Not saved: forecast 10.`). Run the same file again to
+  finish.
 - A second run with the same file changes nothing, byte for byte, when the file names forecast goals by their words.
 - A field the writer does not read gets a `NOTE:` that names it, and the rest of the file is still written. A field of
   the wrong type stops the run, as in Input format above, except an entry of `goals`, `items`, `notes` or `callNotes`

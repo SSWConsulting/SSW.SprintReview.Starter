@@ -55,6 +55,23 @@ const documentLine = ({ action, number, changes }, kind, dry) => {
   return `${dry ? "Would update" : "Updated"} ${kind} ${number}: ${changes.join(", ")}.`;
 };
 
+// Writes each document the call changed. A save that fails after an earlier one succeeded says what was saved and what was not,
+// because the first document is already on disk and the same file run again finishes the rest.
+function saveAll(site, worked) {
+  const updates = worked.filter(({ action }) => action === "update");
+  const name = (update) => `${update.kind} ${update.number}`;
+  updates.forEach((update, index) => {
+    const { path, doc } = update;
+    try {
+      writeJson(join(site, path), doc);
+    } catch (error) {
+      const saved = updates.slice(0, index).map(name);
+      const unsaved = updates.slice(index).map(name);
+      fail(`${name(update)} could not be saved (${path}): ${error.message}. ${saved.length ? `Saved: ${saved.join(", ")}. ` : ""}Not saved: ${unsaved.join(", ")}. Fix the cause and run the same call file again.`);
+    }
+  });
+}
+
 // Adds each line to `done` as its step finishes, so a run that fails part way still has the lines it reached.
 async function run(root, { sprint: requested, file, dry }, done) {
   requireSite(root);
@@ -90,7 +107,7 @@ async function run(root, { sprint: requested, file, dry }, done) {
       const changes = applied.changes.length || !applied.changed ? applied.changes : ["other changes"];
       return { kind, number, action: applied.changed ? "update" : "keep", changes, path, doc: applied.doc };
     });
-    if (!dry) for (const { action, path, doc } of worked) if (action === "update") writeJson(join(site, path), doc);
+    if (!dry) saveAll(site, worked);
     const [review, forecast] = worked.map(({ action, number, changes }) => ({ action, number, changes }));
     const lines = [...(dry ? ["Dry run: nothing is written."] : []), documentLine(review, "review", dry), documentLine(forecast, "forecast", dry), ...migrated];
     return { report: { dry, sprint, migrations, review, forecast }, lines };
