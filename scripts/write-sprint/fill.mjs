@@ -23,7 +23,8 @@ function velocityRows(part, computed, sprint) {
 
 // Writes this run's extras (Claude's judgement and the captures) into their sections. On a
 // document that already exists, onlyEmpty keeps anything people have typed and fills only blank slots.
-export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {}) {
+// carriedFrom is the earlier document it was carried from, so text still as carried counts as blank.
+export function fill(sections, extras, kind, computed, { onlyEmpty = false, carriedFrom = [] } = {}) {
   const find = (heading, template) => sections.find((section) => section.heading === heading && (!template || section._template === template));
   // A section the profile switched off, or --simple left out, is missing on purpose.
   const ids = kind === "review" ? REVIEW_IDS : FORECAST_IDS;
@@ -190,7 +191,9 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
     if (target !== "both" && target !== kind) continue;
     const table = tableFrom(capture);
     const found = table && tableSection(capture);
-    if (found) placeTable(found.section, table, found.name, { onlyEmpty });
+    if (!found) continue;
+    const carried = list(carriedFrom).find((each) => each?._template === found.section._template && each?.heading === found.section.heading);
+    placeTable(found.section, table, found.name, { onlyEmpty, carriedCaption: carried?.caption });
   }
   return sections;
 }

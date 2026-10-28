@@ -204,9 +204,10 @@ that has nothing to add leaves the file out.
 | `in` | `"review"`, `"forecast"` or `"both"` | `review` when missing. |
 
 In a new document the rows, the caption and the columns replace the carried ones, because a carried caption holds last
-Sprint's numbers. A caption or columns the capture leaves out keep what was carried. In an existing document the capture
-only fills blanks: the rows when the Table has none (a row of blank cells counts as none), the caption when it is blank,
-and the columns when the Table has none. A Table that already has rows is left as it is, and a note says the capture was
+Sprint's numbers. A capture with no caption and no source link keeps the carried caption, and one with only a source link
+gets the link alone. Columns the capture leaves out keep what was carried. In an existing document the capture only fills
+blanks: the rows when the Table has none (a row of blank cells counts as none), the caption when it is blank or still the
+one carried from the earlier document, and the columns when the Table has none. A Table that already has rows is left as it is, and a note says the capture was
 not placed. A run that finds the rows it wrote last time says nothing.
 
 `review`:
@@ -262,7 +263,7 @@ block its label and `top`. The content starts empty: backlog rows, Figures bodie
 entries, card values, velocity and Team rows, and the body of a Text section unless it is small print. Metrics and
 Progress sections keep their rows, with last Sprint's figure as the baseline. When the cache names the team, the new AI
 Tool Usage rows start from the tools each person had last Sprint. A Table's rows start empty, and `tables` (above)
-fills them and replaces the headings and caption it carried.
+fills them, replacing the carried headings and caption as that section says.
 
 The Product Owner, the attendees, the email's To and Cc, the References and a forecast's scope wording carry too.
 A FROM CALL note, a recording link and a retro never do.

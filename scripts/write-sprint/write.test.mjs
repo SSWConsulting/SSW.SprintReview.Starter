@@ -491,6 +491,16 @@ describe("captured tables", () => {
       assert.deepEqual(tableNotes(report.notes), []);
     });
 
+    it("replaces a caption still as carried from last Sprint when a later run brings the capture", async () => {
+      const site = makeSite(previousSprints);
+      await write(site, { extras: variant("extras.json", (data) => delete data.tables) });
+      assert.equal(demo(readSite(site, REVIEW)).caption, "Booked demos\n");
+      const report = await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ caption: "From the capture" })])) });
+      assert.deepEqual(demo(readSite(site, REVIEW)).tableRows, cells(ROWS));
+      assert.equal(demo(readSite(site, REVIEW)).caption, "From the capture\n");
+      assert.deepEqual(tableNotes(report.notes), []);
+    });
+
     it("fills a blank caption and missing headings, and counts a row of blank cells as no rows", async () => {
       const { review } = await exists((each) => {
         each.tableRows = [{ cells: ["", ""] }, {}];

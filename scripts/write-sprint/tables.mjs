@@ -43,14 +43,16 @@ const cellsOf = (rows) => JSON.stringify(rows.map((row) => list(row?.cells).map(
 const hasRows = (section) => list(section.tableRows).some((row) => list(row?.cells).some((cell) => !blank(cell)));
 
 // Fills a Table from a capture. A new document takes the capture's rows, caption and headings over the carried ones, because a carried
-// caption holds last Sprint's numbers. An existing one fills only what is blank, and a Table that has rows is left as it is.
-export function placeTable(section, table, name, { onlyEmpty }) {
+// caption holds last Sprint's numbers. An existing one fills only what is blank, or a caption still as carried, and a Table that has
+// rows is left as it is.
+export function placeTable(section, table, name, { onlyEmpty, carriedCaption }) {
   if (onlyEmpty && hasRows(section)) {
     // The rows a run wrote last time are not news, so a second run stays quiet.
     if (cellsOf(section.tableRows) !== cellsOf(table.rows)) note(`"${name}" already has rows, so the captured table was not placed. Delete its rows in Tina and run again to take the capture.`);
     return;
   }
-  if (table.caption !== undefined && (!onlyEmpty || blank(section.caption))) section.caption = table.caption;
+  const stale = blank(section.caption) || (typeof carriedCaption === "string" && section.caption === carriedCaption);
+  if (table.caption !== undefined && (!onlyEmpty || stale)) section.caption = table.caption;
   if (table.columns.length && (!onlyEmpty || !list(section.columns).some((heading) => !blank(heading)))) section.columns = table.columns;
   section.tableRows = table.rows.map(({ cells }) => ({ cells }));
 
