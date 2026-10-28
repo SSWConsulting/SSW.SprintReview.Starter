@@ -70,8 +70,20 @@ function goalsMatching(goals, names) {
 // A skipped forecast entry may name one of the suggestions, so that run removes none, and the note says so.
 const skipped = (ctx) => `so it was skipped${ctx.kind === "forecast" ? " and this run removed no suggested goals" : ""}`;
 
-// The goal a call goal names: by number, else by title or text. `others` holds the words the file's other entries name goals by.
-// The goals the file adds are in `goals` already. Returns { goal, number }, or nothing to skip.
+// What a person can do about a call goal whose words name no single goal. Words that several goals hold whole mean one of them,
+// and words a goal holds only some of may be a new goal's.
+function goalAdvice(ctx, names, whole, which) {
+  if (whole.length > 1) {
+    if (ctx.kind !== "forecast") return "Name the goal meant by its number.";
+    // Two goals that hold both the title and the text a call gives hold nothing else, so no call can tell them apart.
+    return names.length > 1 ? "Those goals read the same, so change the words of one at /admin first." : "Give the title and text of the one goal meant.";
+  }
+  const choose = ctx.kind !== "forecast" ? "Name the goal meant by its number" : `To choose ${which}, give its words as the list shows them`;
+  return `${choose}, and to add a new goal, give words no goal has.`;
+}
+
+// The goal a call goal names: by number, else by title or text. `others` holds the goals the file's other entries name by their
+// words, including the goals the file adds. Returns { goal, number }, or nothing to skip.
 function goalNamed(call, goals, at, ctx, others) {
   const names = namesOf(call);
   if (!namedByWords(call, ctx)) {
@@ -86,8 +98,8 @@ function goalNamed(call, goals, at, ctx, others) {
     }
     const found = goalNumbered(goals, call.number);
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
-    // A number past the goals listed before the call lands on a goal another entry adds, so a goal named by words is left to them.
-    if (found && goalKeys(found.goal).some((key) => others.includes(key))) {
+    // A goal another entry names by its words, or adds, is left to that entry, so a second run of the file gives the same result.
+    if (found && others.has(found.goal)) {
       note(`${at} names goal ${found.number} by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry.`);
       return null;
     }
@@ -98,14 +110,11 @@ function goalNamed(call, goals, at, ctx, others) {
   if (matches.length === 1) {
     const [{ goal, number }] = matches;
     const [part, other] = goalKeys(goal).includes(goalKey(textOf(call.title))) ? ["title", "text"] : ["text", "title"];
-    const advice = ctx.kind !== "forecast" ? "Name the goal meant by its number." : `To choose goal ${number}, give its words as the list shows them, and to add a new goal, give words no goal has.`;
-    note(`${at}'s ${part} matches goal ${number} of ${ctx.label} but its ${other} does not, ${skipped(ctx)}. ${advice}`);
+    note(`${at}'s ${part} matches goal ${number} of ${ctx.label} but its ${other} does not, ${skipped(ctx)}. ${goalAdvice(ctx, names, whole, `goal ${number}`)}`);
     return null;
   }
-  // Two goals that hold both the title and the text a call gives hold nothing else, so no call can tell them apart.
-  const advice = ctx.kind !== "forecast" ? "Name the goal meant by its number." : names.length > 1 && whole.length > 1 ? "Those goals read the same, so change the words of one at /admin first." : "Give the title and text of the one goal meant.";
   const numbers = matches.map((each) => each.number);
-  note(`${at} matches goals ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)} of ${ctx.label} by its words, ${skipped(ctx)}. ${advice}`);
+  note(`${at} matches goals ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)} of ${ctx.label} by its words, ${skipped(ctx)}. ${goalAdvice(ctx, names, whole, "one of them")}`);
   return null;
 }
 
@@ -144,6 +153,8 @@ function goals(doc, given, ctx) {
     // Later entries find it, so a goal the file names twice is added once.
     existing.push({ goal, number: existing.length + 1 });
   });
+  // The goal each entry names by its words, so a number another entry's words also name is left to that entry.
+  const byWords = given.map((call) => (isObject(call) && namedByWords(call, ctx) ? goalsMatching(existing, namesOf(call)).found?.goal : undefined));
   const named = new Set();
   let skippedOne = false;
   given.forEach((call, index) => {
@@ -161,7 +172,7 @@ function goals(doc, given, ctx) {
       ctx.counts.goalsAdded++;
       return;
     }
-    const others = given.flatMap((other, position) => (position !== index && isObject(other) && namedByWords(other, ctx) ? namesOf(other) : []));
+    const others = new Set(byWords.filter((goal, position) => goal && position !== index));
     const target = goalNamed(call, existing, at, ctx, others);
     if (!target) {
       skippedOne = true;

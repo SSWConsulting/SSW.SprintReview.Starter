@@ -333,8 +333,8 @@ describe("call, goals", () => {
     const report = await call(site, { review: { goals: [{ title: "Faster checkout", text: "Reworded", status: "partial" }, { title: "Something new", text: "Ship the dark theme", status: "missed" }] } });
     assert.deepEqual(review(site).goals, before);
     assert.deepEqual(report.notes, [
-      "review.goals[0]'s title matches goal 2 of Review 9 but its text does not, so it was skipped. Name the goal meant by its number.",
-      "review.goals[1]'s text matches goal 3 of Review 9 but its title does not, so it was skipped. Name the goal meant by its number.",
+      "review.goals[0]'s title matches goal 2 of Review 9 but its text does not, so it was skipped. Name the goal meant by its number, and to add a new goal, give words no goal has.",
+      "review.goals[1]'s text matches goal 3 of Review 9 but its title does not, so it was skipped. Name the goal meant by its number, and to add a new goal, give words no goal has.",
     ]);
   });
 
@@ -389,6 +389,18 @@ describe("call, goals", () => {
     const report = await call(site, { review: { goals: [{ number: 1, status: "done" }, { title: "Password reset", fromCall: "Shipped." }] } });
     assert.deepEqual([review(site).goals[0].status, review(site).goals[0].fromCall], ["suggested", "Shipped."]);
     assert.deepEqual(report.notes, ["review.goals[0] names goal 1 by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry."]);
+  });
+
+  it("names a goal by its number beside entries whose words name another goal with the same title, or no single goal", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.goals = ["Move billing to the new queue", "Fix invoice rounding"].map((text) => ({ status: "suggested", title: "TinaCloud", text }))));
+    const parts = {
+      review: { goals: [{ number: 1, status: "done" }, { title: "TinaCloud", text: "Fix invoice rounding", status: "partial" }, { title: "TinaCloud", text: "Start the audit log", status: "missed" }] },
+    };
+    const report = await call(site, parts);
+    assert.deepEqual(review(site).goals.map((goal) => goal.status), ["done", "partial"]);
+    assert.deepEqual(report.notes, ["review.goals[2] matches goals 1 and 2 of Review 9 by its words, so it was skipped. Name the goal meant by its number, and to add a new goal, give words no goal has."]);
+    assert.equal((await call(site, parts)).review.action, "keep");
   });
 
   it("adds a goal the file names twice once, and applies the second entry to it", async () => {
@@ -541,7 +553,7 @@ describe("call, goals", () => {
       for (const run of ["first", "second"]) {
         const report = await call(site, parts);
         assert.deepEqual(snapshot(site), before, `${run} run`);
-        assert.deepEqual(report.notes, ["forecast.goals[0] matches goals 1 and 2 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. Give the title and text of the one goal meant."]);
+        assert.deepEqual(report.notes, ["forecast.goals[0] matches goals 1 and 2 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. To choose one of them, give its words as the list shows them, and to add a new goal, give words no goal has."]);
       }
     });
 
@@ -595,7 +607,7 @@ describe("call, goals", () => {
       const second = await call(site, parts);
       assert.deepEqual(snapshot(site), before);
       assert.deepEqual(second.notes, first.notes);
-      assert.deepEqual(first.notes, ["forecast.goals[0] matches goals 1 and 4 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. Give the title and text of the one goal meant."]);
+      assert.deepEqual(first.notes, ["forecast.goals[0] matches goals 1 and 4 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. To choose one of them, give its words as the list shows them, and to add a new goal, give words no goal has."]);
     });
 
     it("removes no suggestion when it skips a goal entry for any reason, because the entry may name one of them", async () => {
