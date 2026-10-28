@@ -31,7 +31,7 @@ function setGoal(goal, key, value) {
 }
 
 const goalKey = (text) => squash(text).replace(/[\s.,;:!?]+$/u, "");
-const namesOf = (call) => [call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean);
+const namesOf = (call) => [...new Set([call.title, call.text].map((each) => goalKey(typeof each === "string" ? each : "")).filter(Boolean))];
 // Whether a call goal finds its goal by its words rather than its number. A forecast always does when it gives any, because its
 // removals renumber the goals and a number would name another goal on a second run.
 const namedByWords = (call, ctx) => namesOf(call).length > 0 && (call.number == null || ctx.kind === "forecast");
@@ -57,35 +57,48 @@ function goalNumbered(goals, given) {
   return Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
 }
 
+// The goals a call goal's words match. The one it names is the only match, or the only one holding every word it gives, so
+// words that two goals share never pick one of them.
+function goalsMatching(goals, names) {
+  const keysOf = (each) => [each.goal.title, each.goal.text].map(goalKey).filter(Boolean);
+  const matches = goals.filter((each) => keysOf(each).some((key) => names.includes(key)));
+  const whole = matches.filter((each) => names.every((name) => keysOf(each).includes(name)));
+  return { matches, whole, found: matches.length === 1 ? matches[0] : whole.length === 1 ? whole[0] : undefined };
+}
+
+// A skipped forecast entry may name one of the suggestions, so that run removes none, and the note says so.
+const skipped = (ctx) => `so it was skipped${ctx.kind === "forecast" ? " and this run removed no suggested goals" : ""}`;
+
 // The goal a call goal names: by number, else by title or text. `others` holds the words the file's other entries name goals by.
-// Returns { goal, number } for one that exists, { add } for one to add, { numberOnly } for a forecast goal named by its number
-// alone, nothing to skip.
+// The goals the file adds are in `goals` already. Returns { goal, number }, or nothing to skip.
 function goalNamed(call, goals, at, ctx, others) {
   const names = namesOf(call);
-  if (!namedByWords(call, ctx) && call.number != null) {
+  if (!namedByWords(call, ctx)) {
+    if (call.number == null) {
+      note(`${at} names no goal and has no title or text, ${skipped(ctx)}.`);
+      return null;
+    }
     // A forecast's removals renumber its goals, so the same file run again would give this entry's outcome to another goal.
     if (ctx.kind === "forecast") {
-      note(`${at} names goal ${JSON.stringify(call.number)} by its number only, but a forecast finds goals by their words, so it was skipped and this run removed no suggested goals. To name a goal, use its title or text.`);
-      return { numberOnly: true };
+      note(`${at} names goal ${JSON.stringify(call.number)} by its number only, but a forecast finds goals by their words, ${skipped(ctx)}. To name a goal, use its title or text.`);
+      return null;
     }
     const found = goalNumbered(goals, call.number);
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
-    // A goal another entry adds by its words is there on a rerun, so a number landing on it would change it on the second run only.
+    // A number past the goals listed before the call lands on a goal another entry adds, so a goal named by words is left to them.
     if (found && [found.goal.title, found.goal.text].map(goalKey).some((key) => key && others.includes(key))) {
       note(`${at} names goal ${found.number} by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry.`);
       return null;
     }
     return found ? { goal: found.goal, number: found.number } : null;
   }
-  const found = goals.find((each) => [each.goal.title, each.goal.text].map(goalKey).some((key) => key && names.includes(key)));
+  const { matches, whole, found } = goalsMatching(goals, names);
   if (found) return { goal: found.goal, number: found.number };
-  if (!names.length) {
-    note(`${at} names no goal and has no title or text, so it was skipped.`);
-    return null;
-  }
-  const numbered = goalNumbered(goals, call.number);
-  if (numbered) note(`${at} names goal ${numbered.number}, but a forecast finds goals by their words and none matches, so it was added as a new goal. To name goal ${numbered.number}, use the title or text it has.`);
-  return { add: true };
+  // Two goals that hold both the title and the text a call gives hold nothing else, so no call can tell them apart.
+  const advice = ctx.kind !== "forecast" ? "Name the goal meant by its number." : names.length > 1 && whole.length > 1 ? "Those goals read the same, so change the words of one at /admin first." : "Give the title and text of the one goal meant.";
+  const numbers = matches.map((each) => each.number);
+  note(`${at} matches goals ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)} of ${ctx.label} by its words, ${skipped(ctx)}. ${advice}`);
+  return null;
 }
 
 // A goal's outcome is set while it is still blank or suggested. One that already has an outcome keeps it.
@@ -108,42 +121,54 @@ function goals(doc, given, ctx) {
   if (!given.length) return;
   if (doc.goals != null && !Array.isArray(doc.goals)) return note(`${ctx.label} has "goals" that is not a list, so the call's goals were left out.`);
   const existing = numberedGoals(doc);
-  const named = new Set();
-  let numberOnly = false;
+  // The goals the file adds go in before any entry is applied, so each entry is matched against the goals a second run finds.
+  const adds = new Map();
   given.forEach((call, index) => {
-    const at = `${ctx.part}.goals[${index}]`;
-    if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
-    unknownFields(call, CALL_FIELDS.goals, at);
-    const others = given.flatMap((other, position) => (position !== index && isObject(other) && namedByWords(other, ctx) ? namesOf(other) : []));
-    const target = goalNamed(call, existing, at, ctx, others);
-    if (!target) return;
-    if (target.numberOnly) {
-      numberOnly = true;
-      return;
-    }
-    const fromCall = textOf(call.fromCall);
-    if (target.goal) {
-      named.add(target.goal);
-      if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
-      if (fromCall && fromCallNote(target.goal.fromCall, fromCall, `goal ${target.number}`, ctx)) {
-        setGoal(target.goal, "fromCall", fromCall);
-        ctx.counts.notes++;
-      }
-      return;
-    }
+    if (!isObject(call) || !namedByWords(call, ctx) || goalsMatching(existing, namesOf(call)).matches.length) return;
     const title = textOf(call.title);
     const text = textOf(call.text);
+    const fromCall = textOf(call.fromCall);
     const wanted = typeof call.status === "string" ? call.status.trim().toLowerCase() : null;
-    if (call.status != null && !Object.hasOwn(GOAL_LABELS, wanted)) note(`${at}.status is ${JSON.stringify(call.status)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so the goal was added as suggested.`);
-    const goal = { status: Object.hasOwn(GOAL_LABELS, wanted) ? wanted : "suggested", ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
+    const valid = Object.hasOwn(GOAL_LABELS, wanted);
+    const goal = { status: valid ? wanted : "suggested", ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
+    adds.set(index, { goal, valid, numbered: goalNumbered(existing, call.number) });
     doc.goals = [...list(doc.goals), goal];
-    named.add(goal);
-    // Later entries find the goals this run added, so a goal named twice in one file is added once.
+    // Later entries find it, so a goal the file names twice is added once.
     existing.push({ goal, number: existing.length + 1 });
-    ctx.counts.goalsAdded++;
   });
-  // A goal named by its number alone may be one the removal would take, so that file removes none.
-  if (ctx.kind !== "forecast" || !named.size || numberOnly) return;
+  const named = new Set();
+  let skippedOne = false;
+  given.forEach((call, index) => {
+    const at = `${ctx.part}.goals[${index}]`;
+    if (!isObject(call)) {
+      skippedOne = true;
+      return note(`${at} is not an object, ${skipped(ctx)}.`);
+    }
+    unknownFields(call, CALL_FIELDS.goals, at);
+    const added = adds.get(index);
+    if (added) {
+      named.add(added.goal);
+      if (call.status != null && !added.valid) note(`${at}.status is ${JSON.stringify(call.status)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so the goal was added as suggested.`);
+      if (added.numbered) note(`${at} names goal ${added.numbered.number}, but a forecast finds goals by their words and none matches, so it was added as a new goal. To name goal ${added.numbered.number}, use the title or text it has.`);
+      ctx.counts.goalsAdded++;
+      return;
+    }
+    const others = given.flatMap((other, position) => (position !== index && isObject(other) && namedByWords(other, ctx) ? namesOf(other) : []));
+    const target = goalNamed(call, existing, at, ctx, others);
+    if (!target) {
+      skippedOne = true;
+      return;
+    }
+    named.add(target.goal);
+    if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
+    const fromCall = textOf(call.fromCall);
+    if (fromCall && fromCallNote(target.goal.fromCall, fromCall, `goal ${target.number}`, ctx)) {
+      setGoal(target.goal, "fromCall", fromCall);
+      ctx.counts.notes++;
+    }
+  });
+  // A skipped entry may name one of the suggestions, so a file with one removes none.
+  if (ctx.kind !== "forecast" || !named.size || skippedOne) return;
   // Planning decides the forecast's goals, so a suggestion it did not name goes. Only the status the writer sets counts: a goal typed
   // in Tina has none, and a goal with an outcome or a FROM CALL note is someone's.
   const dropped = numberedGoals(doc).map((each) => each.goal).filter((goal) => goal.status === "suggested" && !named.has(goal) && !asText(goal.fromCall).trim());

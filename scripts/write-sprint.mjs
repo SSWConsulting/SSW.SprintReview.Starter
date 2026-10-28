@@ -45,14 +45,14 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       List what review <n> and forecast <n+1> hold that a call can write to: the attendees, the goals by number, the
       backlog rows, the sections a FROM CALL note can go under, the Call notes blocks, the retro and the snapshot cards.
       Writes nothing.
-  write-sprint.mjs call --sprint <n> --file <call file or -> [--dry-run] [--json]
+  write-sprint.mjs call [--sprint <n>] --file <call file or -> [--dry-run] [--json]
       After a Review, Retro or Planning call, write what it decided into review <n> and forecast <n+1> ("format": ${Math.max(...INPUT_FORMATS)}
-      and the review and forecast parts to write; - reads standard input). It adds attendees, goals, FROM CALL notes, Call
-      notes blocks and retro entries, sets goal outcomes, and replaces backlog row statuses and snapshot cards. A forecast
-      part that names a goal also removes each other goal still set to Suggested with no FROM CALL note, even one a person
-      set at /admin, and the review's Delivered follows the done points unless someone typed it. Anything else people
-      typed stays. A second run with the same file changes nothing. A document the file names must already be on the
-      site, and nothing is written until both are checked.
+      and the review and forecast parts to write; - reads standard input). <n> defaults to the file's "sprint". It adds
+      attendees, goals, FROM CALL notes, Call notes blocks and retro entries, sets goal outcomes, and replaces backlog row
+      statuses and snapshot cards. A forecast part that names a goal also removes each other goal still set to Suggested
+      with no FROM CALL note, even one a person set at /admin, unless it skipped one of its goals. The review's Delivered
+      follows the done points unless someone typed it. Anything else people typed stays. A second run with the same file
+      changes nothing. A document the file names must already be on the site, and nothing is written until both are checked.
 
 docs/write-sprint.md lists every field the cache, the extras file, the Settings patch, the board file and the call file carry.
 Site statuses: ${STATUSES.join(", ")}.`;

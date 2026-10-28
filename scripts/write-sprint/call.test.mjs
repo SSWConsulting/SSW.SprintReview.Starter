@@ -397,6 +397,14 @@ describe("call, goals", () => {
     ]);
   });
 
+  it("skips a review goal whose words match more than one goal, and names the one that holds every word it gives", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.goals = ["v1", "v2"].map((version) => ({ status: "suggested", title: "Search", text: `Ship search ${version}` }))));
+    const report = await call(site, { review: { goals: [{ title: "search", status: "done" }, { title: "Search", text: "Ship search v2", status: "partial" }] } });
+    assert.deepEqual(review(site).goals.map((goal) => goal.status), ["suggested", "partial"]);
+    assert.deepEqual(report.notes, ["review.goals[0] matches goals 1 and 2 of Review 9 by its words, so it was skipped. Name the goal meant by its number."]);
+  });
+
   it("reads an outcome in any case", async () => {
     const site = await goalsSite();
     await call(site, { review: { goals: [{ number: 1, status: " DONE " }] } });
@@ -505,6 +513,94 @@ describe("call, goals", () => {
       const report = await call(site, { forecast: { goals: [...named, { number: 2, title: "D", text: "Suggested goal D" }] } });
       assert.deepEqual(stored(site).map(([title]) => title), ["A", "B", "C", "D"]);
       assert.deepEqual(report.notes, ["forecast.goals[3] names goal 2, but a forecast finds goals by their words and none matches, so it was added as a new goal. To name goal 2, use the title or text it has."]);
+    });
+
+    it("skips a goal whose title matches one suggestion and text another, and removes none, on every run", async () => {
+      const site = await suggestions();
+      const before = snapshot(site);
+      const parts = { forecast: { goals: [{ title: "A", text: "Suggested goal B", fromCall: "Which one?" }, { title: "C" }] } };
+      for (const run of ["first", "second"]) {
+        const report = await call(site, parts);
+        assert.deepEqual(snapshot(site), before, `${run} run`);
+        assert.deepEqual(report.notes, ["forecast.goals[0] matches goals 1 and 2 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. Give the title and text of the one goal meant."]);
+      }
+    });
+
+    it("names the one goal holding every word given when goals share a title, and skips words that fit them all", async () => {
+      const site = await suggestions();
+      edit(site, FORECAST, (doc) => (doc.goals = ["v1", "v2", "v3"].map((version) => ({ status: "suggested", title: "Search", text: `Ship search ${version}` }))));
+      const shared = await call(site, { forecast: { goals: [{ title: "SEARCH", fromCall: "Planned." }] } });
+      assert.equal(forecast(site).goals.length, 3);
+      assert.deepEqual(shared.notes, ["forecast.goals[0] matches goals 1, 2 and 3 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. Give the title and text of the one goal meant."]);
+      const whole = await call(site, { forecast: { goals: [{ title: "search", text: "ship search v2", fromCall: "Planned." }] } });
+      assert.deepEqual(forecast(site).goals.map((goal) => [goal.text, goal.fromCall]), [["Ship search v2", "Planned."]]);
+      assert.deepEqual(whole.notes, ['Forecast 10: removed the suggested goal "Search - Ship search v1", which the call did not name.', 'Forecast 10: removed the suggested goal "Search - Ship search v3", which the call did not name.']);
+    });
+
+    it("says to change one of two goals that read the same, as no words name either", async () => {
+      const site = await suggestions();
+      edit(site, FORECAST, (doc) => (doc.goals = [1, 2].map(() => ({ status: "suggested", title: "Search", text: "Ship search" }))));
+      const report = await call(site, { forecast: { goals: [{ title: "Search", text: "Ship search", status: "done" }] } });
+      assert.deepEqual(forecast(site).goals.map((goal) => goal.status), ["suggested", "suggested"]);
+      edit(site, FORECAST, (doc) => (doc.goals[1].text = "Ship search v2"));
+      const twice = await call(site, { forecast: { goals: [{ title: "Search", text: "search", status: "done" }] } });
+      assert.match(twice.notes[0], /Give the title and text of the one goal meant\.$/);
+      assert.deepEqual(report.notes, ["forecast.goals[0] matches goals 1 and 2 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. Those goals read the same, so change the words of one at /admin first."]);
+    });
+
+    it("reads the file the same way on a second run when its words name both a goal it holds and one the file adds", async () => {
+      const site = await suggestions();
+      const parts = { forecast: { goals: [{ title: "A", text: "Brand new", fromCall: "About A." }, { title: "Brand new", text: "Another goal" }] } };
+      const first = await call(site, parts);
+      assert.deepEqual(stored(site), [["A", undefined], ["B", undefined], ["C", undefined], ["Brand new", undefined]]);
+      const before = snapshot(site);
+      const second = await call(site, parts);
+      assert.deepEqual(snapshot(site), before);
+      assert.deepEqual(second.notes, first.notes);
+      assert.deepEqual(first.notes, ["forecast.goals[0] matches goals 1 and 4 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. Give the title and text of the one goal meant."]);
+    });
+
+    it("removes no suggestion when it skips a goal entry for any reason, because the entry may name one of them", async () => {
+      const site = await suggestions();
+      const before = snapshot(site);
+      const report = await call(site, { forecast: { goals: [{ title: "A" }, "B", { name: "C" }] } });
+      assert.deepEqual(snapshot(site), before);
+      assert.deepEqual(report.notes, [
+        "forecast.goals[1] is not an object, so it was skipped and this run removed no suggested goals.",
+        'The call file\'s "forecast.goals[2].name" is not a field the writer reads, so it was ignored.',
+        "forecast.goals[2] names no goal and has no title or text, so it was skipped and this run removed no suggested goals.",
+      ]);
+    });
+
+    it("changes nothing and notes the same on a second run, for goals and call goals drawn from shared words (seeded)", async () => {
+      const site = await suggestions();
+      // mulberry32, so a failing round can be run again from its number.
+      let state = 20261028;
+      const random = () => {
+        state = (state + 0x6d2b79f5) | 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const pick = (choices) => choices[Math.floor(random() * choices.length)];
+      const WORDS = ["Search", "search.", "Docs", "Ship search", "Write the docs", undefined];
+      const filled = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+      const some = (min, max, make) => Array.from({ length: min + Math.floor(random() * (max - min + 1)) }, make);
+      for (let round = 0; round < 150; round++) {
+        const goals = some(2, 4, () => filled({ status: pick(["suggested", "suggested", "done", undefined]), title: pick(WORDS), text: pick(WORDS), fromCall: random() < 0.2 ? "Kept." : undefined }));
+        edit(site, FORECAST, (doc) => (doc.goals = goals));
+        const entries = some(1, 3, () => filled({ title: pick(WORDS), text: pick(WORDS), status: pick(["done", "partial", undefined]), fromCall: pick(["Planned.", undefined]) }));
+        const file = callFile({ forecast: { goals: entries } }, "seeded.json");
+        const first = await writeCall(site, { file });
+        const kept = forecast(site).goals;
+        const second = await writeCall(site, { file });
+        const context = `round ${round}: ${JSON.stringify({ goals, entries })}`;
+        assert.deepEqual(forecast(site).goals, kept, context);
+        // The first run's removals renumber the goals, so its notes can give a goal another number than the second run's.
+        const unnumbered = (notes) => notes.filter((line) => !line.includes(": removed the suggested goal")).map((line) => line.replace(/\bgoal \d+\b/g, "goal #"));
+        assert.deepEqual(unnumbered(second.notes), unnumbered(first.notes), context);
+        if (first.notes.some((line) => line.includes("so it was skipped"))) assert.ok(!first.forecast.changes.some((change) => change.includes("removed")), context);
+      }
     });
 
     it("adds a goal whose number names none with no note about the number", async () => {
@@ -1091,13 +1187,20 @@ describe("call, the snapshot", () => {
 
   it("fills the Cards section write fills and no other, so a snapshot renamed in Tina is skipped by both", async () => {
     const site = await sprintSite();
+    const values = (heading) => sectionOf(review(site), heading).items.map((card) => card.value);
+    // write fills a blank card, so blank cards show which section it fills: the snapshot gets its values back, the renamed one stays blank.
+    const blanks = (heading) => edit(site, REVIEW, (doc) => sectionOf(doc, heading).items.forEach((card) => (card.value = "")));
+    blanks("Overall Project Snapshot");
+    await write(site);
+    assert.deepEqual(values("Overall Project Snapshot"), ["40", "36", "21.5", "134"]);
     edit(site, REVIEW, (doc) => (sectionOf(doc, "Overall Project Snapshot").heading = "Project health"));
     assert.deepEqual(listed(site).review.snapshot, {});
     const report = await call(site, { review: { snapshot: { open_items: 41 } } });
     assert.equal(report.review.action, "keep");
     assert.match(report.notes[0], /^Review 9 has no snapshot card "open_items", so its value was skipped\. It has no snapshot cards\./);
+    blanks("Project health");
     await write(site);
-    assert.deepEqual(sectionOf(review(site), "Project health").items.map((card) => card.value), ["40", "36", "21.5", "134"]);
+    assert.deepEqual(values("Project health"), ["", "", "", ""]);
   });
 
   it("says a review with no cards has none", async () => {

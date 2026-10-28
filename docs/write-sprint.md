@@ -456,8 +456,8 @@ A document:
 | `exists` | boolean | `false` when the site has no such file. |
 | `attendees` | array of strings | The names on the Attendees line. |
 | `goals` | array | One entry for each goal with a title or text: `number`, `title`, `text`, `status` and `fromCall`. `number` counts those goals from 1, as the page does, and a call file names a goal by it. `status` is `suggested`, `done`, `partial` or `missed`, and reads `suggested` when the file holds none. `fromCall` is the goal's FROM CALL note, or an empty string. |
-| `items` | array | One entry for each row of the first Sprint Backlog section: `id`, `title`, `url` and `status`. `id` is the one the page's ID column shows: the stored one, else one read from the link, as the text listing names the row. It is `null` only for a row with neither an ID nor a link. `url` and `status` are `null` when the row has none. |
-| `sections` | array | The places a FROM CALL note can go, in page order: `id`, `heading` and `fromCall`. Sprint Details comes first, then each section except a Call notes block, and a review ends with the Sprint Retrospective. `id` is the profile id (`sprint_details`, `sprint_backlog`, `forecast_the_team`) and `null` for a section a person added. `fromCall` is the note, or an empty string. |
+| `items` | array | One entry for each row of the first Sprint Backlog section: `id`, `title`, `url` and `status`. `id` is the one the page's ID column shows: the stored one, else one read from the link, as the text listing names the row. A link it reads no ID from gives `Link`. It is `null` only for a row with neither an ID nor a link. `url` and `status` are `null` when the row has none. |
+| `sections` | array | The places a FROM CALL note can go, in page order: `id`, `heading` and `fromCall`. Sprint Details comes first, then each section except a Call notes block, and a review ends with the Sprint Retrospective. `id` is the profile id (`sprint_details`, `sprint_backlog`, `forecast_the_team`) of the section whose heading matches, ignoring case and spacing, so a section a person added under a profile heading has that id too. Any other section has `null`. `fromCall` is the note, or an empty string. |
 | `callNotes` | array | One entry for each Call notes block: `heading`, `label`, `top` and `body`, the stored markdown. |
 | `retro` | object | Review only. `wentWell`, `didntGoWell` and `improvements`, the stored markdown of each column. |
 | `snapshot` | object | Review only. The Overall Project Snapshot's values as stored text, by card id (`open_items`, `committed`, `avg_velocity`, `backlog_ready`), for the cards the review has. |
@@ -506,14 +506,14 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `retro` | object | `wentWell`, `didntGoWell` and `improvements`. Each is an array of the entries to add to that column, as strings or `{ "markdown": string }`. |
-| `snapshot` | object | Values for the Overall Project Snapshot cards, keyed by card id: `open_items`, `committed`, `avg_velocity`, `backlog_ready`. Each is a number or text. |
+| `snapshot` | object | Values for the Overall Project Snapshot cards, keyed by card id: `open_items`, `committed`, `avg_velocity`, `backlog_ready`. A card's label works as its key too. Each is a number or text. |
 
 `goals[]`:
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `number` | integer, or text holding one | Names the goal by its number in the list. A forecast does not read it: there a call goal with only a `number` is skipped, with a note. |
-| `title`, `text` | string | Name the goal when `number` is missing, and always in a forecast: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. A call goal that matches no goal is added at the end. |
+| `title`, `text` | string | Name the goal when `number` is missing, and always in a forecast: the goal whose title or text matches, ignoring case, spacing and trailing punctuation. When they match more than one goal, the call goal names the one goal that holds both the `title` and the `text` it gives, and it is skipped with a note when it gives only one of them or no single goal holds both. A call goal that matches no goal is added at the end. |
 | `status` | `"suggested"`, `"done"`, `"partial"` or `"missed"` | The goal's outcome. Any other text gets a note. |
 | `fromCall` | string | The goal's FROM CALL note. |
 
@@ -581,13 +581,16 @@ figure. Nothing else people typed is replaced.
 - `attendees`: It adds a name to the end of the Attendees line, written the way the Attendees field writes names
   (joined by commas, markdown escaped). It skips a name the line already holds, ignoring case and spacing, and never
   removes one.
-- `goals`: A call goal names an existing goal by `number`, else by `title` or `text`. A `number` that names no goal gets
-  a note that gives the numbers the document has, and the goal is skipped. So does a `number` that lands on a goal another
-  entry of the same file names by its words (for example one that entry adds), so the file gives the same result on
-  every run, whatever the order of its entries. On a named goal, it sets `status` while the
-  goal is blank or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text`
-  never change. It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A
-  goal the file names twice is added once, because the second call goal names the goal the first one added.
+- `goals`: A call goal names an existing goal by `number`, else by `title` or `text`. When its words match more than
+  one goal, it names the one of them that holds both its `title` and its `text`. When it gives only one of them, or no
+  single goal holds both, it is skipped, and its note gives the numbers of the goals it matched, so a call never
+  guesses which goal was meant. The goals a file adds go in before any call goal is applied, so the same file run
+  again matches each call goal against the same goals. A `number` that names no goal gets a note that gives the
+  numbers the document has, and the goal is skipped. So does a `number` that lands on a goal another entry of the same
+  file names by its words (for example one that entry adds). On a named goal, it sets `status` while the goal is blank
+  or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text` never change.
+  It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A goal the
+  file names twice is added once, because the second call goal names the goal the first one added.
   A forecast names goals only by their words: a call goal with a `title` or `text` names a goal by them and its `number`
   is ignored. When the words match no goal, the call goal is added, and a note says so when its `number` names a goal.
   A call goal with only a `number` is skipped with a note, because removing the goals Planning did not name (below)
@@ -597,8 +600,9 @@ figure. Nothing else people typed is replaced.
   CALL note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`,
   which is how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone.
   A goal a person set to Suggested at `/admin` looks like one `write` set, so a call removes it as well. A call that
-  names no goal removes none, and neither does a call with a goal skipped for having only a `number`, because that goal
-  may be one the removal would take.
+  names no goal removes none, and neither does a call that skipped any of the forecast's call goals (only a `number`,
+  words that match more than one goal, nothing to name a goal by, or not an object), because the skipped goal may be one
+  the removal would take. Each of those notes says the run removed no suggested goals.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
   item that matches no row or more than one, or that has a status nothing places, and a note says why. For more than one
   row, the note lists their IDs to name one by. When the rows show the same ID it lists their links, and when they share
@@ -657,7 +661,8 @@ Updated forecast 10: 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call note
 ```
 
 A line names only the counts that changed, in this order: attendees, goal outcomes, goals added, goals removed, item
-statuses, retro entries, snapshot cards, FROM CALL notes, Call notes blocks. A document the call changes nothing in
+statuses, retro entries, snapshot cards, FROM CALL notes, Call notes blocks. A review whose Delivered moved with the done
+points ends its line with the move, such as `Sprint 9 Delivered 10 -> 18`. A document the call changes nothing in
 prints `Kept review 9 as it is: the call file changes nothing in it.` A document the file does not name prints `Left
 review 9 alone: the call file has no "review".` `--dry-run` starts with `Dry run: nothing is written.` and says `Would
 update`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout lines of the steps it finished.
@@ -667,7 +672,7 @@ update`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout l
 | `dry` | boolean | Whether it was a dry run. |
 | `sprint` | integer | The review's Sprint. |
 | `migrations` | object | The migration report, the same as in a `write` report. |
-| `review`, `forecast` | object | `action`, `number` and `changes`. `action` is `update`, `keep` (the call file changes nothing in the document) or `skip` (the file has no such part). `changes` lists the counts the line names, such as `["1 attendee", "2 FROM CALL notes"]`. |
+| `review`, `forecast` | object | `action`, `number` and `changes`. `action` is `update`, `keep` (the call file changes nothing in the document) or `skip` (the file has no such part). `changes` lists the counts the line names, such as `["1 attendee", "2 FROM CALL notes"]`, then a review's Delivered move, such as `"Sprint 9 Delivered 10 -> 18"`. |
 | `notes` | array of strings | The messages behind the `NOTE:` lines. |
 | `lines` | array of strings | Exactly what the command prints without `--json`. |
 
