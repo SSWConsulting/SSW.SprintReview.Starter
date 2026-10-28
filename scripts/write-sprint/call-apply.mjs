@@ -6,7 +6,7 @@ import { hasOutcome, setDetail } from "./details.mjs";
 import { CALL_FIELDS } from "./input.mjs";
 import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
 import { STATUSES, UNFINISHED, firstBacklog, followDelivered, inScriptOrder, points, sortRows } from "./rows.mjs";
-import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey, snapshotSection } from "./sections.mjs";
+import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardValue, isSnapshot, placementIndex, snapshotKey } from "./sections.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, listedId, numberedGoals, rowsNamed, sectionEntries } from "./call-view.mjs";
 
 // Any field of the call file that CALL_FIELDS in input.mjs does not list is named in a note and ignored.
@@ -57,13 +57,14 @@ function goalNumbered(goals, given) {
   return Number.isInteger(number) ? goals.find((each) => each.number === number) : undefined;
 }
 
-// The goals a call goal's words match. The one it names is the only match, or the only one holding every word it gives, so
-// words that two goals share never pick one of them.
+const goalKeys = (goal) => [goal.title, goal.text].map(goalKey).filter(Boolean);
+
+// The goals a call goal's words match. The one it names is the only goal holding every word it gives, so a goal holding only
+// some of them, such as a suggestion whose words the team changed, is never taken for it.
 function goalsMatching(goals, names) {
-  const keysOf = (each) => [each.goal.title, each.goal.text].map(goalKey).filter(Boolean);
-  const matches = goals.filter((each) => keysOf(each).some((key) => names.includes(key)));
-  const whole = matches.filter((each) => names.every((name) => keysOf(each).includes(name)));
-  return { matches, whole, found: matches.length === 1 ? matches[0] : whole.length === 1 ? whole[0] : undefined };
+  const matches = goals.filter((each) => goalKeys(each.goal).some((key) => names.includes(key)));
+  const whole = matches.filter((each) => names.every((name) => goalKeys(each.goal).includes(name)));
+  return { matches, whole, found: whole.length === 1 ? whole[0] : undefined };
 }
 
 // A skipped forecast entry may name one of the suggestions, so that run removes none, and the note says so.
@@ -86,7 +87,7 @@ function goalNamed(call, goals, at, ctx, others) {
     const found = goalNumbered(goals, call.number);
     if (!found) note(`${at} names goal ${JSON.stringify(call.number)}, which ${ctx.label} does not have, so it was skipped. ${goals.length > 1 ? `Its goals are numbered 1 to ${goals.length}.` : goals.length ? "Its only goal is number 1." : "It has no goals."}`);
     // A number past the goals listed before the call lands on a goal another entry adds, so a goal named by words is left to them.
-    if (found && [found.goal.title, found.goal.text].map(goalKey).some((key) => key && others.includes(key))) {
+    if (found && goalKeys(found.goal).some((key) => others.includes(key))) {
       note(`${at} names goal ${found.number} by its number, but another entry of the file names that goal by its words, so it was skipped. Name the goal in one entry.`);
       return null;
     }
@@ -94,6 +95,13 @@ function goalNamed(call, goals, at, ctx, others) {
   }
   const { matches, whole, found } = goalsMatching(goals, names);
   if (found) return { goal: found.goal, number: found.number };
+  if (matches.length === 1) {
+    const [{ goal, number }] = matches;
+    const [part, other] = goalKeys(goal).includes(goalKey(textOf(call.title))) ? ["title", "text"] : ["text", "title"];
+    const advice = ctx.kind !== "forecast" ? "Name the goal meant by its number." : `To choose goal ${number}, give its words as the list shows them, and to add a new goal, give words no goal has.`;
+    note(`${at}'s ${part} matches goal ${number} of ${ctx.label} but its ${other} does not, ${skipped(ctx)}. ${advice}`);
+    return null;
+  }
   // Two goals that hold both the title and the text a call gives hold nothing else, so no call can tell them apart.
   const advice = ctx.kind !== "forecast" ? "Name the goal meant by its number." : names.length > 1 && whole.length > 1 ? "Those goals read the same, so change the words of one at /admin first." : "Give the title and text of the one goal meant.";
   const numbers = matches.map((each) => each.number);
@@ -201,6 +209,8 @@ function items(doc, given, ctx) {
   const scripted = inScriptOrder(rows);
   const counted = ctx.counts.statuses;
   const doneBefore = points(rows, "done");
+  // A row takes the last status the file gives it, set once, so a row named done and then reopened keeps the Sprint it moved to.
+  const wanted = new Map();
   given.forEach((call, index) => {
     const at = `${ctx.part}.items[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
@@ -216,24 +226,29 @@ function items(doc, given, ctx) {
       const why = call.status == null ? "has no status" : `has status ${JSON.stringify(call.status)}, which no site status takes`;
       return note(`${ctx.label}: item "${ref}" ${why}, so it was skipped. Add the board status to "statusMap", or use one of: ${STATUSES.join(", ")}.`);
     }
-    if (matches[0].status !== status) {
-      matches[0].status = status;
-      // A finished row has not moved to the next Sprint, and the page would count it as both.
-      if (!UNFINISHED.has(status)) delete matches[0].movedTo;
-      ctx.counts.statuses++;
-    }
+    if (wanted.has(matches[0]) && wanted.get(matches[0]) !== status) note(`${ctx.label}: item "${ref}" names the same row as an earlier item, so the row takes the last status given (${status}).`);
+    wanted.set(matches[0], status);
   });
+  for (const [row, status] of wanted) {
+    if (row.status === status) continue;
+    row.status = status;
+    // A finished row has not moved to the next Sprint, and the page would count it as both.
+    if (!UNFINISHED.has(status)) delete row.movedTo;
+    ctx.counts.statuses++;
+  }
   if (ctx.counts.statuses === counted) return;
   // A new status can move a row to another band, so rows in script order are sorted again, as a refresh sorts them.
   if (scripted) firstBacklog(doc).items = sortRows(rows);
   if (ctx.kind === "review") ctx.delivered = followDelivered(doc, ctx.number, doneBefore, points(rows, "done"));
 }
 
-// The section a call note names: its id from the list, which a forecast also takes without its forecast_ prefix, else its heading.
-function sectionNamed(entries, given, kind) {
+// The sections a call note names: by its id from the list, which a forecast also takes without its forecast_ prefix, else by
+// its heading.
+function sectionsNamed(entries, given, kind) {
   const want = squash(given);
-  const byId = (id) => entries.find((entry) => entry.id && squash(entry.id) === id);
-  return byId(want) ?? (kind === "forecast" ? byId(`forecast_${want}`) : undefined) ?? entries.find((entry) => squash(entry.heading) === want);
+  const byId = (id) => entries.filter((entry) => entry.id && squash(entry.id) === id);
+  const ways = [byId(want), kind === "forecast" ? byId(`forecast_${want}`) : [], entries.filter((entry) => squash(entry.heading) === want)];
+  return ways.find((found) => found.length) ?? [];
 }
 
 function writeFromCall(doc, entry, text, ctx) {
@@ -260,8 +275,11 @@ function notes(doc, given, ctx) {
     const section = textOf(call.section);
     const text = textOf(call.text);
     if (!section || !text) return note(`${at} needs a "section" and some "text", so it was skipped.`);
-    const entry = sectionNamed(entries, section, ctx.kind);
-    if (!entry) return note(`${ctx.label} has no section "${section}", so its note was skipped. Its sections are: ${entries.map((each) => each.id ?? quoted(each.heading)).join(", ")}.`);
+    const found = sectionsNamed(entries, section, ctx.kind);
+    if (!found.length) return note(`${ctx.label} has no section "${section}", so its note was skipped. Its sections are: ${entries.map((each) => each.id ?? quoted(each.heading)).join(", ")}.`);
+    // Nothing in the call file tells two sections under one name apart, so neither gets the note.
+    if (found.length > 1) return note(`${ctx.label} has ${found.length} sections that "${section}" names, so its note was skipped. Give one of them another heading at /admin first.`);
+    const [entry] = found;
     if (writeFromCall(doc, entry, text, ctx)) {
       entry.fromCall = text;
       ctx.counts.notes++;
@@ -281,8 +299,11 @@ function callNotes(doc, given, ctx) {
     const body = markdownFrom(call.body, `${at}.body`);
     if (!body) return note(`${at} has no body, so it was skipped.`);
     const blocks = callNotesBlocks(doc);
-    const found = heading ? blocks.find((block) => squash(block.heading) === squash(heading)) : blocks.find((block) => !blank(block.body) && bare(block.body) === bare(body));
+    const named = heading ? blocks.filter((block) => squash(block.heading) === squash(heading)) : [];
     const name = heading ? `"${heading}"` : "with no heading";
+    // Nothing in the call file tells two blocks under one heading apart, so neither gets the call's notes.
+    if (named.length > 1) return note(`${ctx.label} has ${named.length} Call notes blocks headed ${name}, so the call's block was skipped. Give one of them another heading at /admin first.`);
+    const found = heading ? named[0] : blocks.find((block) => !blank(block.body) && bare(block.body) === bare(body));
     if (found) {
       if (!heading) return;
       if (blank(found.body)) {
@@ -338,10 +359,12 @@ function retro(doc, given, ctx) {
 
 // A card's value is replaced, because the call's figure is the later one.
 function snapshot(doc, given, ctx) {
-  const section = snapshotSection(list(doc.sections).filter(isObject));
-  const cards = list(section?.items).filter(isObject);
-  for (const [name, value] of Object.entries(given)) {
-    if (value == null || value === "") continue;
+  const values = Object.entries(given).filter(([, value]) => value != null && value !== "");
+  const snapshots = list(doc.sections).filter(isObject).filter(isSnapshot);
+  // Nothing in the call file tells two snapshots apart, so neither gets the call's values.
+  if (values.length && snapshots.length > 1) return note(`${ctx.label} has ${snapshots.length} "${H.snapshot}" sections, so the snapshot values were skipped. Remove or rename the extra one at /admin first.`);
+  const cards = list(snapshots[0]?.items).filter(isObject);
+  for (const [name, value] of values) {
     const card = cards.find((each) => cardKey(each.label) === snapshotKey(name));
     if (!card) {
       note(`${ctx.label} has no snapshot card "${name}", so its value was skipped. ${cards.length ? `Its cards are: ${cards.map((each) => each.label).join(", ")}.` : "It has no snapshot cards."} The starter's cards are ${Object.keys(CARD_IDS).join(", ")}.`);

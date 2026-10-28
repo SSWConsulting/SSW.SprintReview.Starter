@@ -71,8 +71,9 @@ export const CARD_IDS = { open_items: "open items", committed: "committed", avg_
 // The card key for a key of review.snapshot: a card id, else a label spelling the writer has seen.
 export const snapshotKey = (given) => (Object.hasOwn(CARD_IDS, given) ? CARD_IDS[given] : cardKey(given));
 export const cardValue = (value) => (typeof value === "number" ? String(oneDecimal(value)) : String(value));
-// The Cards section write fills with the snapshot values, and the one call fills. A snapshot renamed in Tina is neither.
-export const snapshotSection = (sections) => sections.find((section) => section?.heading === H.snapshot && section._template === "cards");
+// The Cards section that write fills with the snapshot values, and call too. A snapshot renamed in Tina is neither.
+export const isSnapshot = (section) => section?.heading === H.snapshot && section._template === "cards";
+export const snapshotSection = (sections) => sections.find(isSnapshot);
 
 // Last Sprint's section from the older starter, made into the template the SSW starter uses.
 function modernise(section) {

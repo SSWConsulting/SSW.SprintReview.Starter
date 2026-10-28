@@ -49,10 +49,12 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       After a Review, Retro or Planning call, write what it decided into review <n> and forecast <n+1> ("format": ${Math.max(...INPUT_FORMATS)}
       and the review and forecast parts to write; - reads standard input). <n> defaults to the file's "sprint". It adds
       attendees, goals, FROM CALL notes, Call notes blocks and retro entries, sets goal outcomes, and replaces backlog row
-      statuses and snapshot cards. A forecast part that names a goal also removes each other goal still set to Suggested
-      with no FROM CALL note, even one a person set at /admin, unless it skipped one of its goals. The review's Delivered
-      follows the done points unless someone typed it. Anything else people typed stays. A second run with the same file
-      changes nothing. A document the file names must already be on the site, and nothing is written until both are checked.
+      statuses and snapshot cards. A row it sets to done or wontDo loses its moved-to Sprint. Words name a goal only when
+      one goal holds them all, and a target that two goals, sections or blocks answer to is skipped with a NOTE. A
+      forecast part that names a goal also removes each other goal still set to Suggested with no FROM CALL note, even one
+      a person set at /admin, unless it skipped one of its goals. The review's Delivered follows the done points unless
+      someone typed it. Anything else people typed stays. A second run with the same file changes nothing. A document the
+      file names must already be on the site, and nothing is written until both are checked.
 
 docs/write-sprint.md lists every field the cache, the extras file, the Settings patch, the board file and the call file carry.
 Site statuses: ${STATUSES.join(", ")}.`;

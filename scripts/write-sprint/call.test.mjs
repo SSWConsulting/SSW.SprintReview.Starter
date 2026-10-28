@@ -247,6 +247,15 @@ describe("call, attendees", () => {
     assert.equal(forecast(site).details.attendees, "**Sam Lee** and [Priya Nair](https://example.com/priya), Tom Reyes\n");
   });
 
+  it("reads names typed one per line as names, so it adds none of them again", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.details.attendees = "Sam Lee\nPriya Nair\\\nJordan Blake\n\nMei Tanaka"));
+    assert.deepEqual(listed(site).review.attendees, ["Sam Lee", "Priya Nair", "Jordan Blake", "Mei Tanaka"]);
+    const report = await call(site, { review: { attendees: ["Priya Nair", "mei tanaka", "Tom Reyes"] } });
+    assert.equal(review(site).details.attendees, "Sam Lee\nPriya Nair\\\nJordan Blake\n\nMei Tanaka, Tom Reyes");
+    assert.deepEqual(report.review.changes, ["1 attendee"]);
+  });
+
   it("notes a line that is not markdown, and writes the rest", async () => {
     const site = await sprintSite();
     edit(site, FORECAST, (doc) => (doc.details.attendees = ["Sam Lee"]));
@@ -313,10 +322,20 @@ describe("call, goals", () => {
 
   it("changes neither the title nor the text of a goal it names", async () => {
     const site = await goalsSite();
-    await call(site, { review: { goals: [{ number: 1, title: "Another title", text: "Another text", status: "done" }, { title: "Faster checkout", text: "Reworded", status: "partial" }] } });
+    await call(site, { review: { goals: [{ number: 1, title: "Another title", text: "Another text", status: "done" }] } });
     const goals = review(site).goals;
     assert.deepEqual([goals[0].title, goals[0].text, goals[0].status], ["Password reset", "Customers can reset their own password (web#101)", "done"]);
-    assert.deepEqual([goals[1].title, goals[1].text, goals[1].status], ["Faster checkout", "Cut the checkout from five steps to three", "partial"]);
+  });
+
+  it("skips a call goal when a goal holds only some of its words, as that may be another goal", async () => {
+    const site = await goalsSite();
+    const before = review(site).goals;
+    const report = await call(site, { review: { goals: [{ title: "Faster checkout", text: "Reworded", status: "partial" }, { title: "Something new", text: "Ship the dark theme", status: "missed" }] } });
+    assert.deepEqual(review(site).goals, before);
+    assert.deepEqual(report.notes, [
+      "review.goals[0]'s title matches goal 2 of Review 9 but its text does not, so it was skipped. Name the goal meant by its number.",
+      "review.goals[1]'s text matches goal 3 of Review 9 but its title does not, so it was skipped. Name the goal meant by its number.",
+    ]);
   });
 
   it("skips a number that names no goal, and says which numbers there are", async () => {
@@ -526,6 +545,25 @@ describe("call, goals", () => {
       }
     });
 
+    it("skips a goal whose words a suggestion holds only some of, and adds and removes none, on every run", async () => {
+      const site = await suggestions();
+      edit(site, FORECAST, (doc) => doc.goals.push({ status: "suggested", title: "Audit" }));
+      const before = snapshot(site);
+      const goals = [
+        { title: "A", text: "Record every settings change", status: "done" },
+        { title: "Billing", text: "Suggested goal B" },
+        { title: "Audit", text: "Record who changed a setting", fromCall: "Planned." },
+        { title: "C" },
+      ];
+      const skippedFor = (index, part, number, other) =>
+        `forecast.goals[${index}]'s ${part} matches goal ${number} of Forecast 10 but its ${other} does not, so it was skipped and this run removed no suggested goals. To choose goal ${number}, give its words as the list shows them, and to add a new goal, give words no goal has.`;
+      for (const run of ["first", "second"]) {
+        const report = await call(site, { forecast: { goals } });
+        assert.deepEqual(snapshot(site), before, `${run} run`);
+        assert.deepEqual(report.notes, [skippedFor(0, "title", 1, "text"), skippedFor(1, "text", 2, "title"), skippedFor(2, "title", 4, "text")]);
+      }
+    });
+
     it("names the one goal holding every word given when goals share a title, and skips words that fit them all", async () => {
       const site = await suggestions();
       edit(site, FORECAST, (doc) => (doc.goals = ["v1", "v2", "v3"].map((version) => ({ status: "suggested", title: "Search", text: `Ship search ${version}` }))));
@@ -708,6 +746,18 @@ describe("call, backlog rows", () => {
     assert.deepEqual(report.review.changes, ["3 item statuses", "Sprint 9 Delivered 10 -> 18"]);
   });
 
+  it("gives a row named twice the last status once, so a row finished then reopened keeps the Sprint it moved to", async () => {
+    const cache = variant("cache.json", (data) => (data.next_sprint_items = data.items.filter((item) => item.type !== "pull_request" && item.status !== "Done").slice(0, 4)));
+    const site = makeSite(previousSprints);
+    await write(site, { cache });
+    const id = "Example.Web#103";
+    const was = rowOf(review(site), id).status;
+    const report = await call(site, { review: { items: [{ item: id, status: "done" }, { item: id, status: was }, { item: id, status: was }] } });
+    assert.deepEqual([rowOf(review(site), id).status, rowOf(review(site), id).movedTo], [was, 10]);
+    assert.equal(report.review.action, "keep");
+    assert.deepEqual(report.notes, [`Review 9: item "${id}" names the same row as an earlier item, so the row takes the last status given (${was}).`]);
+  });
+
   it("replaces a row's status even when a person set it, and changes nothing for the status it already has", async () => {
     const site = await sprintSite();
     const report = await call(site, { review: { items: [{ item: "Example.Web#101", status: "done" }, { item: "Example.Web#102", status: "wontDo" }] } });
@@ -881,6 +931,19 @@ describe("call, FROM CALL notes", () => {
     assert.match(report.notes[3], /^Review 9 has no section "Planning Notes"/);
   });
 
+  it("skips a note that two sections answer to, by heading or by id, and writes it to neither", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => doc.sections.push({ _template: "text", heading: "heads  UP" }));
+    edit(site, FORECAST, (doc) => doc.sections.push(structuredClone(sectionOf(doc, "Sprint Backlog"))));
+    const before = snapshot(site);
+    const report = await call(site, { review: { notes: [{ section: "Heads up", text: "Check the rollout." }] }, forecast: { notes: [{ section: "sprint_backlog", text: "Two rows moved." }] } });
+    assert.deepEqual(snapshot(site), before);
+    assert.deepEqual(report.notes, [
+      'Review 9 has 2 sections that "Heads up" names, so its note was skipped. Give one of them another heading at /admin first.',
+      'Forecast 10 has 2 sections that "sprint_backlog" names, so its note was skipped. Give one of them another heading at /admin first.',
+    ]);
+  });
+
   it("does not offer the Retrospective on a forecast, and says so", async () => {
     const site = await sprintSite();
     const report = await call(site, { forecast: { notes: [{ section: "sprint_retrospective", text: "Not here." }] } });
@@ -1000,6 +1063,15 @@ describe("call, Call notes blocks", () => {
     assert.equal(again.forecast.action, "keep");
     assert.deepEqual(again.notes, ['Forecast 10\'s Call notes block "Planning Notes" already has notes, so the call\'s were not written: "We planned 30 points."']);
     assert.equal(forecast(site).sections.find((section) => section.heading === "Planning Notes").body, "We planned 27 points.\n");
+  });
+
+  it("skips a block whose heading two blocks have, and fills neither", async () => {
+    const site = await sprintSite();
+    edit(site, FORECAST, (doc) => doc.sections.push(...["Decisions", "decisions "].map((heading) => ({ _template: "callNotes", heading, body: "" }))));
+    const before = snapshot(site);
+    const report = await call(site, { forecast: { callNotes: [{ heading: "Decisions", body: "We chose the audit trail." }] } });
+    assert.deepEqual(snapshot(site), before);
+    assert.deepEqual(report.notes, ['Forecast 10 has 2 Call notes blocks headed "Decisions", so the call\'s block was skipped. Give one of them another heading at /admin first.']);
   });
 
   it("knows a block with no heading by its body", async () => {
@@ -1201,6 +1273,16 @@ describe("call, the snapshot", () => {
     blanks("Project health");
     await write(site);
     assert.deepEqual(values("Project health"), ["", "", "", ""]);
+  });
+
+  it("skips the snapshot when the review has two of the sections write fills, and writes to neither", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => doc.sections.push(structuredClone(sectionOf(doc, "Overall Project Snapshot"))));
+    const before = snapshot(site);
+    const report = await call(site, { review: { snapshot: { open_items: 41 } } });
+    assert.deepEqual(snapshot(site), before);
+    assert.deepEqual(report.notes, ['Review 9 has 2 "Overall Project Snapshot" sections, so the snapshot values were skipped. Remove or rename the extra one at /admin first.']);
+    assert.equal((await call(site, { review: { snapshot: { open_items: "" } } })).notes.length, 0);
   });
 
   it("says a review with no cards has none", async () => {

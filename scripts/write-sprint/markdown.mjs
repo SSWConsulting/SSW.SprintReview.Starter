@@ -109,8 +109,12 @@ export function plainText(markdown) {
 
 export const bare = (markdown) => plainText(markdown).toLowerCase();
 
-// The names on an Attendees line, as people read them.
-export const attendeeNames = (line) => plainText(line).split(/\s*(?:[,;&]|\band\b)\s*/i).filter(Boolean);
+// The names on an Attendees line, as people read them. A name on a line of its own is a name too, as people type them in Tina.
+export const attendeeNames = (line) =>
+  String(line ?? "")
+    .split(/\\?\r?\n/)
+    .flatMap((part) => plainText(part).split(/\s*(?:[,;&]|\band\b)\s*/i))
+    .filter(Boolean);
 
 // Adds the names the line does not hold to its end, as attendeesLine() writes them. The line it holds is kept as it is, so a
 // name a person wrote or Tina saved is never rewritten. A name is held when each name it reads back as is, so one with an

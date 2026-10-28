@@ -48,8 +48,8 @@ A command the writer does not know prints this help and an `ERROR: Unknown comma
    writer's schema expects. A dry run migrates a throwaway copy, so its preview matches a real run. A migration
    that would still change a file on another run stops the run. A saved file that is not valid JSON stops it too.
 3. Review N: creates it, laid out like the newest earlier review, or in the default layout on a first run. If it
-   exists and holds no sign of a finished meeting (a recording link, a retro entry, a goal outcome), it refreshes the
-   backlog from the board. If it holds a sign, it leaves the review alone.
+   exists and holds no sign of a finished meeting (a recording link, a goal outcome, or anything in the retro, its FROM
+   CALL note included), it refreshes the backlog from the board. If it holds a sign, it leaves the review alone.
 4. Forecast N+1: creates it from the board's Sprint N+1, or from Sprint N's unfinished items when the board has
    nothing in N+1 yet. If it exists, it takes the board's plan once the board has Sprint N+1 items.
 5. Prints `NOTE:` lines for every assumption it made.
@@ -580,16 +580,17 @@ figure. Nothing else people typed is replaced.
 
 - `attendees`: It adds a name to the end of the Attendees line, written the way the Attendees field writes names
   (joined by commas, markdown escaped). It skips a name the line already holds, ignoring case and spacing, and never
-  removes one.
-- `goals`: A call goal names an existing goal by `number`, else by `title` or `text`. When its words match more than
-  one goal, it names the one of them that holds both its `title` and its `text`. When it gives only one of them, or no
-  single goal holds both, it is skipped, and its note gives the numbers of the goals it matched, so a call never
-  guesses which goal was meant. The goals a file adds go in before any call goal is applied, so the same file run
-  again matches each call goal against the same goals. A `number` that names no goal gets a note that gives the
+  removes one. A name on a line of its own counts as a name, as do names joined by commas, semicolons, `&` or "and".
+- `goals`: A call goal names an existing goal by `number`, else by its words, the `title` and `text` it gives. The
+  words name the one goal that holds each of them, as its title or its text. When no single goal holds them all, the
+  call goal is skipped, and its note gives the numbers of the goals its words matched, so a call never guesses which
+  goal was meant. That covers a goal that holds only some of the words, because it may be another goal, such as a
+  suggestion whose words the team changed. The goals a file adds go in before any call goal is applied, so the same file
+  run again matches each call goal against the same goals. A `number` that names no goal gets a note that gives the
   numbers the document has, and the goal is skipped. So does a `number` that lands on a goal another entry of the same
   file names by its words (for example one that entry adds). On a named goal, it sets `status` while the goal is blank
   or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text` never change.
-  It adds a call goal that names no existing goal at the end, as `suggested` when it gives no `status`. A goal the
+  It adds a call goal whose words no goal holds at the end, as `suggested` when it gives no `status`. A goal the
   file names twice is added once, because the second call goal names the goal the first one added.
   A forecast names goals only by their words: a call goal with a `title` or `text` names a goal by them and its `number`
   is ignored. When the words match no goal, the call goal is added, and a note says so when its `number` names a goal.
@@ -601,21 +602,24 @@ figure. Nothing else people typed is replaced.
   which is how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone.
   A goal a person set to Suggested at `/admin` looks like one `write` set, so a call removes it as well. A call that
   names no goal removes none, and neither does a call that skipped any of the forecast's call goals (only a `number`,
-  words that match more than one goal, nothing to name a goal by, or not an object), because the skipped goal may be one
+  words that name no single goal, nothing to name a goal by, or not an object), because the skipped goal may be one
   the removal would take. Each of those notes says the run removed no suggested goals.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
   item that matches no row or more than one, or that has a status nothing places, and a note says why. For more than one
   row, the note lists their IDs to name one by. When the rows show the same ID it lists their links, and when they share
   the link too (and have no ID of their own) it says to set an ID on the one meant at `/admin`. A row set to `done` or
-  `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. In a review, when the
+  `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. A row that several items
+  name takes the last status they give, set once, and a note says so when the statuses differ. In a review, when the
   status changes move the done points, the current Sprint's Delivered moves with them as a `write` refresh moves it,
   unless Delivered no longer equals the old done points, which means someone typed it. When the rows are in the order
   `write` sorts them in, a status change sorts them again, so a later `write` still sorts them. Rows a person arranged
   by hand stay where they are.
 - `notes` and `goals[].fromCall`: It writes a note where the section or goal has none. The same note again, ignoring
   case and spacing, changes nothing. A different note stays, and a `NOTE:` line quotes the call's. It skips a section
-  the document does not have, with a note that lists the ones it has.
-- `callNotes`: A block with the same heading is the same block. The call fills its body when it is blank, changes
+  the document does not have, with a note that lists the ones it has. It also skips a note that two sections answer
+  to, such as two with the same heading, because nothing tells them apart, and the note says to rename one at `/admin`.
+- `callNotes`: A block with the same heading is the same block. When two blocks have that heading, it skips the call's
+  block with a note, because nothing tells them apart. The call fills its body when it is blank, changes
   nothing for the same body and keeps a different one, with a note that quotes the call's. A block with no heading is
   known by its body. `label`, `top` and `placement` apply to a new block, and an existing block keeps its own. A new
   block with no `placement`, or with one the document lacks (which gets a note), goes after the last section. New blocks
@@ -629,7 +633,8 @@ figure. Nothing else people typed is replaced.
   and `call --sprint` counts it as one entry.
 - `snapshot`: The value replaces the card's and is written as `write` writes a card, so a number rounds to one decimal.
   The cards are those of the Cards section headed Overall Project Snapshot, the one `write` fills, so a snapshot renamed
-  in Tina has none and the call skips its keys. It skips a key that names no card, with a note that lists the cards.
+  in Tina has none and the call skips its keys. When the review has two such sections, it skips the snapshot with a
+  note. It skips a key that names no card, with a note that lists the cards.
 
 The run as a whole:
 
@@ -647,9 +652,10 @@ The run as a whole:
   that is not an object, which is skipped with a note.
 
 `write` refreshes backlog statuses from the board. In an existing review it does so until the review holds a sign of a
-finished meeting (a recording link, a retro entry or a goal outcome). In an existing forecast it does so whenever the
-board holds Sprint N+1 items. A status a call set survives a later `write` only where `write` leaves the rows alone, so
-run `write` before the call. A call that also writes a goal outcome or a retro entry gives the review its sign.
+finished meeting (a recording link, a goal outcome, or anything in the retro, its FROM CALL note included). In an
+existing forecast it does so whenever the board holds Sprint N+1 items. A status a call set survives a later `write`
+only where `write` leaves the rows alone, so run `write` before the call. A call that also writes a goal outcome, a
+retro entry or a FROM CALL note on the retro gives the review its sign.
 
 ### Output
 
