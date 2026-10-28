@@ -55,9 +55,11 @@ A command the writer does not know prints this help and an `ERROR: Unknown comma
 5. Prints `NOTE:` lines for every assumption it made.
 
 The writer never replaces anything people typed. On an existing file the extras only fill blank slots: an empty
-list, an empty Figures body, a blank card or caption, a missing detail. This command never writes a FROM CALL note, a
-recording link or a retro. The `call` command (below) writes the notes and the retro after the meeting, and a person
-adds the recording link in Tina. A second run with the same inputs changes nothing.
+list, an empty Figures body, a blank card or caption, a missing detail. A FROM CALL note, a recording link and a
+retro are never written. A second run with the same inputs changes nothing.
+
+`call` is the one command that writes a FROM CALL note or a retro. It runs after the meeting and writes them from the
+call's own notes, and a person adds the recording link in Tina.
 
 Output, on stdout: one line per document (`Wrote review 9: ...`, `Refreshed review 9: ...`, `Checked review 9: ...`,
 `Kept review 9 as it is: ...`, and the same for the forecast), the migration lines when any file was brought
