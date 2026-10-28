@@ -1,6 +1,6 @@
 import { readUpload, uploadRoots } from "../../../lib/team-uploads.mjs";
 
-// Reached only through the /uploads rewrite in next.config.js, which is on when SPRINT_CONTENT_DIR is set.
+// Every build ships this route. The /uploads rewrite in next.config.js reaches it only when SPRINT_CONTENT_DIR is set.
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path: segments } = await params;
   const upload = await readUpload(uploadRoots(process.env.SPRINT_CONTENT_DIR, process.cwd()), segments);

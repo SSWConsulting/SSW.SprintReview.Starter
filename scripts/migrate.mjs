@@ -94,7 +94,7 @@ export function reportLines(report) {
   return lines;
 }
 
-// The folder `--content <folder>` names, resolved from where the command ran, or null when the flag is absent.
+// The folder `--content <folder>` names, resolved from the working folder (the starter root under `npm run`), or null when the flag is absent.
 export function contentFolder(argv) {
   const index = argv.findIndex((arg) => arg === "--content" || arg.startsWith("--content="));
   if (index === -1) return null;

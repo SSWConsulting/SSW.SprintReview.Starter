@@ -27,8 +27,9 @@ const FLAGS = { "--content": "content", "--port": "port", "--tina-port": "tinaPo
 
 export class UsageError extends Error {}
 
-// NOTE: [27 Oct 2026] EK - `status --json` (running, contentDir, port, pid, reason) and `prepare`, their output and exit codes, and
-// STATE_FILE are read by prepare-sprint-review (SSWConsulting/SSW.AISkills, scripts/tina-site.mjs), so changing them needs a matching skill change.
+// NOTE: [28 Oct 2026] EK - prepare-sprint-review (SSWConsulting/SSW.AISkills, scripts/tina-site.mjs) runs `status --json` (running,
+// contentDir, port, pid, reason) and `prepare` and reads their output and exit codes, so changing them needs a matching skill change.
+// `port` is the web port when a launcher answers and the GraphQL port when only a listener shows a server.
 export const EXIT = { usage: 1, install: 2, migrate: 3 };
 
 // `--flag value` or `--flag=value`. Returns { content, port, tinaPort, datalayerPort }, ports as numbers.
@@ -221,7 +222,7 @@ async function refuseIfRunning(root, ports) {
   if (found.running) fail(`${found.reason} Stop it first.`);
   for (const port of ports) {
     if (await listening(port)) {
-      fail(`Port ${port} is already in use, so a dev server from this checkout is probably running. Stop it first.`);
+      fail(`Port ${port} is already in use. Stop whatever holds it, or pick other ports with --port, --tina-port and --datalayer-port.`);
     }
   }
 }
@@ -274,7 +275,9 @@ export function npmCommand(execPath = process.execPath, platform = process.platf
   };
 }
 
-function prepare(root, { content, since }) {
+// npm ci replaces node_modules, so it never runs under a live server from this checkout.
+async function prepare(root, { content, since }) {
+  await refuseIfRunning(root, []);
   if (content) {
     const problem = validateContentFolder(content);
     if (problem) fail(problem);
@@ -311,7 +314,7 @@ async function main() {
       if (subcommand === "status") {
         if (rest.join(" ") !== "--json") throw new UsageError("status takes --json and nothing else.");
         console.log(JSON.stringify(await detectRunning(starterRoot)));
-      } else prepare(starterRoot, parsePrepareArgs(rest));
+      } else await prepare(starterRoot, parsePrepareArgs(rest));
     } catch (error) {
       if (!(error instanceof UsageError)) throw error;
       fail(`${error.message}\nUsage: node scripts/dev-team.mjs status --json | prepare [--content <folder>] [--since <commit>]`);
@@ -329,6 +332,11 @@ async function main() {
   if (problem) fail(problem);
   await refuseIfRunning(starterRoot, [options.port, options.tinaPort, options.datalayerPort]);
 
+  // Written before the backup, so a status call in between sees a live launcher rather than a crash to recover.
+  writeFileSync(
+    join(starterRoot, STATE_FILE),
+    `${JSON.stringify({ contentDir: options.content, port: options.port, tinaPort: options.tinaPort, datalayerPort: options.datalayerPort, pid: process.pid, startedAt: new Date().toISOString() }, null, 2)}\n`
+  );
   // The publicFolder override makes tinacms dev rewrite one field of the committed lock.
   copyFileSync(join(starterRoot, LOCK), join(starterRoot, LOCK_BACKUP));
   const { command, args } = devCommand(starterRoot, options);
@@ -338,12 +346,6 @@ async function main() {
     stdio: "inherit",
     detached: true,
   });
-  const writeState = () =>
-    writeFileSync(
-      join(starterRoot, STATE_FILE),
-      `${JSON.stringify({ contentDir: options.content, port: options.port, tinaPort: options.tinaPort, datalayerPort: options.datalayerPort, pid: process.pid, startedAt: new Date().toISOString() }, null, 2)}\n`
-    );
-  writeState();
   console.log(`Serving ${options.content} at http://localhost:${options.port} (editor at /admin).`);
 
   let cleaned = false;
