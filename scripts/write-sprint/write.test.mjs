@@ -263,6 +263,26 @@ describe("figures and snapshot cards named by id", () => {
     assert.deepEqual(sections.slice(at, at + 5).map((section) => [section.heading, Boolean(section.subsection)]), [["Sprint Backlog", false], ["Carried over", true], ["Also carried", true], ["Funnel", false], [undefined, true]]);
   });
 
+  it("keeps the profile's order for custom sections placed in the same spot", async () => {
+    const site = makeSite(previousSprints);
+    await write(site, {
+      extras: variant("extras.json", (data) =>
+        data.custom_sections.push(
+          { id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" },
+          { id: "churn", title: "Churn", type: "editable_table", columns: ["Month", "Rate"], email: "review_retro", placement: "after:sprint_backlog" },
+          { id: "intro", title: "Intro", email: "review_retro", placement: "after:sprint_goals" },
+          { id: "context", title: "Context", email: "review_retro", placement: "after:sprint_goals" }
+        )
+      ),
+    });
+    const { sections } = readSite(site, REVIEW);
+    const at = sections.findIndex((section) => section.heading === "Sprint Backlog");
+    const backlogSubsections = sections.slice(at + 1).findIndex((section) => !section.subsection);
+    const after = sections.slice(at + 1 + backlogSubsections, at + 4 + backlogSubsections);
+    assert.deepEqual(after.map((section) => [section.heading, Boolean(section.subsection)]), [["Funnel", false], [undefined, true], ["Churn", false]]);
+    assert.deepEqual(sections.slice(0, 2).map((section) => section.heading), ["Intro", "Context"]);
+  });
+
   it("finds the section a placement names when the team changed its heading's case or spacing", async () => {
     const site = makeSite(previousSprints);
     edit(site, "content/sprint-review/sprint-8.json", (doc) => {

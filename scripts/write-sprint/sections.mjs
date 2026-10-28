@@ -247,12 +247,18 @@ export function placementIndex(sections, placement, { what, kind, ids, byHeading
 
 // Puts each custom section after the section named by its placement, else at the end of the sections.
 export function insertCustom(sections, customs, kind, ids) {
+  const inserted = new Set();
   for (const custom of customs ?? []) {
     const email = custom.email ?? "review_retro";
     if (!(email === "both" || (kind === "review" ? email === "review_retro" : email === "forecast"))) continue;
     const heading = custom.title || custom.id;
     if (sections.some((section) => section.heading === heading)) continue;
-    sections.splice(placementIndex(sections, custom.placement, { what: `Custom section "${heading}"`, kind, ids }), 0, ...customSections(custom));
+    let place = placementIndex(sections, custom.placement, { what: `Custom section "${heading}"`, kind, ids });
+    // Sections added for the customs above go before this one, so customs placed in the same spot keep the profile's order.
+    while (inserted.has(sections[place])) place += 1;
+    const added = customSections(custom);
+    sections.splice(place, 0, ...added);
+    for (const section of added) inserted.add(section);
   }
   return sections;
 }

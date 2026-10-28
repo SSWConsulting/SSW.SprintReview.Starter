@@ -10,7 +10,7 @@ import { listCall, writeCall } from "./call.mjs";
 import { CALL_FIELDS } from "./input.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS } from "./call-view.mjs";
 import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, resave, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
-import { keyOf, sortRows } from "./rows.mjs";
+import { keyOf, points, sortRows } from "./rows.mjs";
 
 after(cleanUp);
 
@@ -535,7 +535,7 @@ describe("call, backlog rows", () => {
     });
     const doc = review(site);
     assert.deepEqual(["Example.Web#103", "Example.Api#105", "Example.Api#107", "Example.Web#110"].map((id) => rowOf(doc, id).status), ["done", "blocked", "inProgress", "backlog"]);
-    assert.deepEqual(report.review.changes, ["4 item statuses"]);
+    assert.deepEqual(report.review.changes, ["4 item statuses", "Sprint 9 Delivered 10 -> 18"]);
     assert.deepEqual(report.notes, []);
   });
 
@@ -568,7 +568,7 @@ describe("call, backlog rows", () => {
     });
     const doc = review(site);
     assert.deepEqual(["Example.Web#104", "Example.Web#111", "Example.Api#106"].map((id) => rowOf(doc, id).status), ["pendingRelease", "inProgress", "done"]);
-    assert.deepEqual(report.review.changes, ["3 item statuses"]);
+    assert.deepEqual(report.review.changes, ["3 item statuses", "Sprint 9 Delivered 10 -> 12"]);
   });
 
   it("puts the backlog back in the order write sorts it in when a status changes, and leaves rows a person arranged where they are", async () => {
@@ -609,14 +609,32 @@ describe("call, backlog rows", () => {
     assert.deepEqual(ids.map((id) => rowOf(doc, id).status), ["done", "wontDo", "blocked"]);
     assert.deepEqual(ids.map((id) => "movedTo" in rowOf(doc, id)), [false, false, true]);
     assert.equal(rowOf(doc, ids[2]).movedTo, 10);
-    assert.deepEqual(report.review.changes, ["3 item statuses"]);
+    assert.deepEqual(report.review.changes, ["3 item statuses", "Sprint 9 Delivered 10 -> 18"]);
   });
 
   it("replaces a row's status even when a person set it, and changes nothing for the status it already has", async () => {
     const site = await sprintSite();
     const report = await call(site, { review: { items: [{ item: "Example.Web#101", status: "done" }, { item: "Example.Web#102", status: "wontDo" }] } });
     assert.deepEqual([rowOf(review(site), "Example.Web#101").status, rowOf(review(site), "Example.Web#102").status], ["done", "wontDo"]);
-    assert.deepEqual(report.review.changes, ["1 item status"]);
+    assert.deepEqual(report.review.changes, ["1 item status", "Sprint 9 Delivered 10 -> 7"]);
+  });
+
+  it("moves Delivered with the done points a call changes, as write does, and leaves a Delivered someone typed alone", async () => {
+    const current = (site) => sectionOf(review(site), "Recent Velocity").items.find((row) => row.isCurrent);
+    const donePoints = (site) => points(sectionOf(review(site), "Sprint Backlog").items, "done");
+    const site = await sprintSite();
+    const before = current(site).delivered;
+    assert.equal(before, donePoints(site));
+    const report = await call(site, { review: { items: [{ item: "Example.Web#103", status: "done" }] } });
+    assert.ok(donePoints(site) > before);
+    assert.equal(current(site).delivered, donePoints(site));
+    assert.deepEqual(report.review.changes, ["1 item status", `Sprint 9 Delivered ${before} -> ${donePoints(site)}`]);
+
+    const typed = await sprintSite();
+    edit(typed, REVIEW, (doc) => (sectionOf(doc, "Recent Velocity").items.find((row) => row.isCurrent).delivered = 20));
+    const kept = await call(typed, { review: { items: [{ item: "Example.Web#103", status: "done" }] } });
+    assert.equal(current(typed).delivered, 20);
+    assert.deepEqual(kept.review.changes, ["1 item status"]);
   });
 
   it("skips an item that matches no row or more than one, naming the fix, and one with a status nothing places", async () => {
@@ -1075,12 +1093,12 @@ describe("call, a second run, a dry run and the migrations", () => {
     assert.deepEqual(first.review, {
       action: "update",
       number: 9,
-      changes: ["1 attendee", "1 goal outcome", "1 goal added", "2 item statuses", "4 retro entries", "2 snapshot cards", "4 FROM CALL notes", "1 Call notes block"],
+      changes: ["1 attendee", "1 goal outcome", "1 goal added", "2 item statuses", "4 retro entries", "2 snapshot cards", "4 FROM CALL notes", "1 Call notes block", "Sprint 9 Delivered 10 -> 18"],
     });
     assert.deepEqual(first.forecast, { action: "update", number: 10, changes: ["1 attendee", "1 goal added", "1 item status", "2 FROM CALL notes", "1 Call notes block"] });
     assert.deepEqual(first.notes, []);
     assert.deepEqual(first.lines, [
-      "Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block.",
+      "Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block, Sprint 9 Delivered 10 -> 18.",
       "Updated forecast 10: 1 attendee, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
     ]);
     const written = snapshot(site);
@@ -1130,7 +1148,7 @@ describe("call, a second run, a dry run and the migrations", () => {
     assert.equal(report.dry, true);
     assert.deepEqual(report.lines.slice(0, 3), [
       "Dry run: nothing is written.",
-      "Would update review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block.",
+      "Would update review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block, Sprint 9 Delivered 10 -> 18.",
       "Would update forecast 10: 1 attendee, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
     ]);
     assert.deepEqual(snapshot(site), before);

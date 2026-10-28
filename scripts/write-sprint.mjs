@@ -49,8 +49,8 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       After a Review, Retro or Planning call, write what it decided into review <n> and forecast <n+1> ("format": ${Math.max(...INPUT_FORMATS)}
       and the review and forecast parts to write; - reads standard input). It adds attendees, FROM CALL notes, Call notes
       blocks and retro entries, sets goal outcomes, and replaces backlog row statuses and snapshot cards. Anything else
-      people typed stays. A second run with the same file changes nothing when the file names forecast goals by their
-      words. A document the file names must already be on the site, and nothing is written until both are checked.
+      people typed stays. A second run with the same file changes nothing. A document the file names must already be on
+      the site, and nothing is written until both are checked.
 
 docs/write-sprint.md lists every field the cache, the extras file, the Settings patch, the board file and the call file carry.
 Site statuses: ${STATUSES.join(", ")}.`;

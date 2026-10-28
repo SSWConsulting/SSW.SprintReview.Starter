@@ -125,6 +125,14 @@ export const inScriptOrder = (rows) => JSON.stringify(sortRows(rows).map(keyOf))
 export const points = (rows, status) => rows.filter((row) => !status || row.status === status).reduce((sum, row) => sum + (row.estimate ?? 0), 0);
 export const firstBacklog = (doc) => (doc?.sections ?? []).find((section) => section?._template === "backlog");
 
+// Delivered follows the table's done points while it still matches them; a figure someone typed is left alone. Returns the change.
+export function followDelivered(review, sprint, doneBefore, doneNow) {
+  const current = (review.sections ?? []).find((section) => section?._template === "velocity")?.items?.find((row) => row?.isCurrent && row.sprint === sprint);
+  if (!current || current.delivered !== doneBefore || doneNow === doneBefore) return null;
+  current.delivered = doneNow;
+  return `Sprint ${sprint} Delivered ${doneBefore} -> ${doneNow}`;
+}
+
 // Null for a missing or empty plan: it says nothing about what was committed, so no row is bonus.
 export function committedMatcher(rows) {
   if (!rows?.length) return null;

@@ -5,7 +5,7 @@ import { blank, isObject, list, note } from "./common.mjs";
 import { hasOutcome, setDetail } from "./details.mjs";
 import { CALL_FIELDS } from "./input.mjs";
 import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
-import { STATUSES, UNFINISHED, firstBacklog, inScriptOrder, sortRows } from "./rows.mjs";
+import { STATUSES, UNFINISHED, firstBacklog, followDelivered, inScriptOrder, points, sortRows } from "./rows.mjs";
 import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey, snapshotSection } from "./sections.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, listedId, numberedGoals, rowsNamed, sectionEntries } from "./call-view.mjs";
 
@@ -175,6 +175,7 @@ function items(doc, given, ctx) {
   const rows = backlogRows(doc);
   const scripted = inScriptOrder(rows);
   const counted = ctx.counts.statuses;
+  const doneBefore = points(rows, "done");
   given.forEach((call, index) => {
     const at = `${ctx.part}.items[${index}]`;
     if (!isObject(call)) return note(`${at} is not an object, so it was skipped.`);
@@ -197,8 +198,10 @@ function items(doc, given, ctx) {
       ctx.counts.statuses++;
     }
   });
+  if (ctx.counts.statuses === counted) return;
   // A new status can move a row to another band, so rows in script order are sorted again, as a refresh sorts them.
-  if (scripted && ctx.counts.statuses > counted) firstBacklog(doc).items = sortRows(rows);
+  if (scripted) firstBacklog(doc).items = sortRows(rows);
+  if (ctx.kind === "review") ctx.delivered = followDelivered(doc, ctx.number, doneBefore, points(rows, "done"));
 }
 
 // The section a call note names: its id from the list, which a forecast also takes without its forecast_ prefix, else its heading.
@@ -363,5 +366,6 @@ export function applyCall(doc, given, { kind, number, place }) {
     retro(next, given.retro ?? {}, ctx);
     snapshot(next, given.snapshot ?? {}, ctx);
   }
-  return { doc: next, changes: changesOf(counts), changed: JSON.stringify(next) !== JSON.stringify(doc) };
+  const changes = [...changesOf(counts), ...(ctx.delivered ? [ctx.delivered] : [])];
+  return { doc: next, changes, changed: JSON.stringify(next) !== JSON.stringify(doc) };
 }

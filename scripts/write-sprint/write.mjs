@@ -42,7 +42,7 @@ import {
   previousTools,
   snapshotKey,
 } from "./sections.mjs";
-import { UNFINISHED, committedMatcher, firstBacklog, isPullRequest, keyOf, makeStatusOf, plainTitle, points, rowFrom, rowNotes, sortRows } from "./rows.mjs";
+import { UNFINISHED, committedMatcher, firstBacklog, followDelivered, isPullRequest, keyOf, makeStatusOf, plainTitle, points, rowFrom, rowNotes, sortRows } from "./rows.mjs";
 import {
   dateFields,
   emailHeader,
@@ -263,13 +263,8 @@ function writeReview(plan) {
   const before = JSON.stringify(existingReview);
   const doneBefore = points(firstBacklog(existingReview)?.items ?? [], "done");
   const changes = refreshRows(existingReview, reviewRows, "review", { start, lastDay, number: sprint });
-  // Delivered follows the table while it still matches it; a figure someone typed is left alone.
-  const doneNow = points(firstBacklog(existingReview)?.items ?? [], "done");
-  const current = (existingReview.sections ?? []).find((section) => section?._template === "velocity")?.items?.find((row) => row?.isCurrent && row.sprint === sprint);
-  if (current && current.delivered === doneBefore && doneNow !== doneBefore) {
-    current.delivered = doneNow;
-    changes.push(`Sprint ${sprint} Delivered ${doneBefore} -> ${doneNow}`);
-  }
+  const delivered = followDelivered(existingReview, sprint, doneBefore, points(firstBacklog(existingReview)?.items ?? [], "done"));
+  if (delivered) changes.push(delivered);
   fillDetails(existingReview, reviewDetails, reviewReferences, `Review ${sprint}`);
   fill(existingReview.sections ?? [], extras, "review", computed, { onlyEmpty: true });
   const changed = JSON.stringify(existingReview) !== before;

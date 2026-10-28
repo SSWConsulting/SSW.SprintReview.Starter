@@ -193,7 +193,7 @@ that has nothing to add leaves the file out.
 | `columns` | array of strings | The Table's column headings. Each entry is a string, or an object with `label`, `title` or `name`. None means no header row. |
 | `content_hint` | string | The placeholder of a Figures or Text section. A Table has none. |
 | `email` | `"review_retro"`, `"forecast"` or `"both"` | Which document gets it. `review_retro` when missing. |
-| `placement` | string | `after:<profile section id>`, such as `after:sprint_backlog`. The section goes after that one and the subsections that follow it. `sprint_goals` and `sprint_details` put it first, `sprint_retrospective` and `references` last. An unknown id puts it last, with a note. |
+| `placement` | string | `after:<profile section id>`, such as `after:sprint_backlog`. The section goes after that one and the subsections that follow it, and sections placed in the same spot keep the profile's order. `sprint_goals` and `sprint_details` put it first, `sprint_retrospective` and `references` last. An unknown id puts it last, with a note. |
 
 `figures[]`, one per captured picture:
 
@@ -593,18 +593,21 @@ figure. Nothing else people typed is replaced.
   A call goal with only a `number` is skipped with a note, because removing the goals Planning did not name (below)
   renumbers the rest, so the same file run again would give its outcome to another goal.
 - `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
-  goal the call did not name whose stored `status` is `suggested` (what `write` and `call` set) and that has no FROM CALL
-  note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`, which is
-  how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone. A call
-  that names no goal removes none, and neither does a call with a goal skipped for having only a `number`, because that
-  goal may be one the removal would take.
+  goal the call did not name whose stored `status` is `suggested` (what `write` and `call` set) and that has no FROM
+  CALL note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`,
+  which is how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone.
+  A goal a person set to Suggested at `/admin` looks like one `write` set, so a call removes it as well. A call that
+  names no goal removes none, and neither does a call with a goal skipped for having only a `number`, because that goal
+  may be one the removal would take.
 - `items`: `item` names a row of the first Sprint Backlog section, and `status` replaces the row's status. It skips an
   item that matches no row or more than one, or that has a status nothing places, and a note says why. For more than one
   row, the note lists their IDs to name one by. When the rows show the same ID it lists their links, and when they share
-  the link too (and have no ID of their own) it says to set an ID on the one meant at `/admin`. A row set to
-  `done` or `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. When the rows are
-  in the order `write` sorts them in, a status change sorts them again, so a later `write` still sorts them. Rows a person
-  arranged by hand stay where they are.
+  the link too (and have no ID of their own) it says to set an ID on the one meant at `/admin`. A row set to `done` or
+  `wontDo` loses its `movedTo`, because `write` sets that only on a row that is not finished. In a review, when the
+  status changes move the done points, the current Sprint's Delivered moves with them as a `write` refresh moves it,
+  unless Delivered no longer equals the old done points, which means someone typed it. When the rows are in the order
+  `write` sorts them in, a status change sorts them again, so a later `write` still sorts them. Rows a person arranged
+  by hand stay where they are.
 - `notes` and `goals[].fromCall`: It writes a note where the section or goal has none. The same note again, ignoring
   case and spacing, changes nothing. A different note stays, and a `NOTE:` line quotes the call's. It skips a section
   the document does not have, with a note that lists the ones it has.
