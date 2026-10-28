@@ -210,7 +210,7 @@ npm run write-sprint -- statuses --board .board.json --json
 
 Run it from the site root. It runs the starter's migrations over `content/` first. It then writes review N and
 forecast N+1 with last Sprint's layout carried forward, refreshes an existing review from the board until its
-meeting has happened, and never replaces what people typed (a captured table's caption is the one exception, with a
+meeting has happened, and never replaces what people typed (a captured table's caption and headings are the one exception, with a
 note). A second run with the same files changes nothing.
 `--dry-run` prints the same lines and writes nothing. `inspect --json` reports the Sprints on disk, which sample
 files are still in place, the saved files in an older shape, whether the newest review's meeting looks done and which

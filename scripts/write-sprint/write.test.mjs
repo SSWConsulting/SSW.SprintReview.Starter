@@ -522,6 +522,15 @@ describe("captured tables", () => {
       assert.deepEqual(tableNotes(report.notes), []);
     });
 
+    it("names a caption that is not markdown text without quoting it", async () => {
+      const { review, report } = await exists((each) => {
+        each.tableRows = [];
+        each.caption = { type: "root", children: [{ type: "p", children: [{ type: "text", text: "Typed" }] }] };
+      });
+      assert.equal(demo(review).caption, "From the capture\n");
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" had no rows, so the capture replaced its caption. Put them back in Tina if they were meant to stay.']);
+    });
+
     it("takes the capture's headings over typed ones on an empty Table, and quotes them", async () => {
       const { review, report } = await exists((each) => {
         each.tableRows = [];

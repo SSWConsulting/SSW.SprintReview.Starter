@@ -55,7 +55,7 @@ export function placeTable(section, table, name, { onlyEmpty, carried }) {
   const kept = (key, value) => !blank(value) && !(carried != null && JSON.stringify(section[key]) === JSON.stringify(carried[key]));
   const replaced = [];
   if (table.caption !== undefined && section.caption !== table.caption) {
-    if (onlyEmpty && kept("caption", section.caption)) replaced.push(`caption "${section.caption.trim()}"`);
+    if (onlyEmpty && kept("caption", section.caption)) replaced.push(typeof section.caption === "string" ? `caption "${section.caption.trim()}"` : "caption");
     section.caption = table.caption;
   }
   const headings = list(section.columns);
