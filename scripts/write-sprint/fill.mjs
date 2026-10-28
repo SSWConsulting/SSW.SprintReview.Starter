@@ -193,7 +193,7 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false, carr
     const found = table && tableSection(capture);
     if (!found) continue;
     const carried = list(carriedFrom).find((each) => each?._template === found.section._template && each?.heading === found.section.heading);
-    placeTable(found.section, table, found.name, { onlyEmpty, carriedCaption: carried?.caption });
+    placeTable(found.section, table, found.name, { onlyEmpty, carried });
   }
   return sections;
 }

@@ -491,13 +491,14 @@ describe("captured tables", () => {
       assert.deepEqual(tableNotes(report.notes), []);
     });
 
-    it("replaces a caption still as carried from last Sprint when a later run brings the capture", async () => {
+    it("replaces a caption and headings still as carried from last Sprint when a later run brings the capture", async () => {
       const site = makeSite(previousSprints);
       await write(site, { extras: variant("extras.json", (data) => delete data.tables) });
       assert.equal(demo(readSite(site, REVIEW)).caption, "Booked demos\n");
-      const report = await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ caption: "From the capture" })])) });
+      const report = await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ columns: ["Customer", "Day", "Who"], caption: "From the capture" })])) });
       assert.deepEqual(demo(readSite(site, REVIEW)).tableRows, cells(ROWS));
       assert.equal(demo(readSite(site, REVIEW)).caption, "From the capture\n");
+      assert.deepEqual(demo(readSite(site, REVIEW)).columns, ["Customer", "Day", "Who"]);
       assert.deepEqual(tableNotes(report.notes), []);
     });
 

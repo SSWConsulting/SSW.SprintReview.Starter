@@ -200,14 +200,14 @@ that has nothing to add leaves the file out.
 | `rows` | array | Required. One array of cells per row, left to right. A cell is a string or a number, and a number is written as its text. A cell keeps a link as typed (`web#42`, `[text](https://...)`), as a Tina cell does. A `null` cell is empty. A row with more or fewer cells than the Table has columns is still written, with a note. An entry with no row to write is skipped, with a note. |
 | `columns` | array of strings | The column headings. |
 | `caption` | string or `{ "markdown": string }` | The takeaway under the table. Plain text is escaped so it shows as typed. Use `{ "markdown": ... }` for formatting. The page adds `Table:`, so leave it out. |
-| `sourceLabel`, `sourceUrl` | string | The dashboard's name and link, ending the caption's first paragraph as ` - label`, linked, as for a figure. They do not carry between Sprints. |
+| `sourceLabel`, `sourceUrl` | string | The dashboard's name and link, ending the caption's first paragraph as ` - label`, linked, as for a figure. They carry only as part of the caption, which carries word for word. |
 | `in` | `"review"`, `"forecast"` or `"both"` | `review` when missing. |
 
 In a new document the rows, the caption and the columns replace the carried ones, because a carried caption holds last
 Sprint's numbers. A capture with no caption and no source link keeps the carried caption, and one with only a source link
 gets the link alone. Columns the capture leaves out keep what was carried. In an existing document the capture only fills
 blanks: the rows when the Table has none (a row of blank cells counts as none), the caption when it is blank or still the
-one carried from the earlier document, and the columns when the Table has none. A Table that already has rows is left as it is, and a note says the capture was
+one carried from the earlier document, and the columns when the Table has none or still has the carried ones. A Table that already has rows is left as it is, and a note says the capture was
 not placed. A run that finds the rows it wrote last time says nothing.
 
 `review`:
