@@ -455,7 +455,7 @@ A document:
 | `exists` | boolean | `false` when the site has no such file. |
 | `attendees` | array of strings | The names on the Attendees line. |
 | `goals` | array | One entry for each goal with a title or text: `number`, `title`, `text`, `status` and `fromCall`. `number` counts those goals from 1, as the page does, and a call file names a goal by it. `status` is `suggested`, `done`, `partial` or `missed`, and reads `suggested` when the file holds none. `fromCall` is the goal's FROM CALL note, or an empty string. |
-| `items` | array | One entry for each row of the first Sprint Backlog section: `id`, `title`, `url` and `status`. `id`, `url` and `status` are `null` when the row has none. |
+| `items` | array | One entry for each row of the first Sprint Backlog section: `id`, `title`, `url` and `status`. `id` is the one the page's ID column shows: the stored one, else one read from the link, as the text listing names the row. It is `null` only for a row with neither an ID nor a link. `url` and `status` are `null` when the row has none. |
 | `sections` | array | The places a FROM CALL note can go, in page order: `id`, `heading` and `fromCall`. Sprint Details comes first, then each section except a Call notes block, and a review ends with the Sprint Retrospective. `id` is the profile id (`sprint_details`, `sprint_backlog`, `forecast_the_team`) and `null` for a section a person added. `fromCall` is the note, or an empty string. |
 | `callNotes` | array | One entry for each Call notes block: `heading`, `label`, `top` and `body`, the stored markdown. |
 | `retro` | object | Review only. `wentWell`, `didntGoWell` and `improvements`, the stored markdown of each column. |
@@ -539,6 +539,37 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | `label` | string | The label on the block. The page shows FROM CALL when it is blank. |
 | `top` | boolean | `true` draws the block above Sprint Goals. |
 | `placement` | string | `after:<profile section id>`, read as `custom_sections[].placement` is, so the block goes after that section's subsections too. The id finds the section whose heading is the profile's, ignoring case and spacing, as the list does. It also takes the heading of a section the document holds. |
+
+An example call file:
+
+```json
+{
+  "format": 1,
+  "sprint": 9,
+  "statusMap": { "UAT": "inReview" },
+  "review": {
+    "attendees": ["Mei Tanaka"],
+    "goals": [
+      { "number": 1, "status": "done", "fromCall": "Shipped on Tuesday." },
+      { "title": "Billing queue", "text": "Move billing to the new queue", "status": "partial" }
+    ],
+    "items": [
+      { "item": "https://github.com/ExampleOrg/Example.Web/issues/103", "status": "done" },
+      { "item": "Example.Api#106", "status": "UAT" }
+    ],
+    "notes": [{ "section": "sprint_details", "text": "Priya was out on Monday." }],
+    "callNotes": [{ "heading": "Decisions", "body": "We decided Example.Web#101 ships first.", "top": true, "placement": "after:sprint_backlog" }],
+    "retro": { "wentWell": ["Pairing worked", { "markdown": "**Fast** reviews" }], "didntGoWell": ["Flaky CI"], "improvements": ["Raise vendor risk early"] },
+    "snapshot": { "open_items": 41, "committed": "37" }
+  },
+  "forecast": {
+    "goals": [{ "text": "Customers can invite a teammate (web#104)", "fromCall": "Confirmed in planning." }, { "title": "Audit trail", "text": "Record who changed a setting" }],
+    "items": [{ "item": "Example.Web#120", "status": "inProgress" }],
+    "notes": [{ "section": "sprint_details", "text": "Planning ran twenty minutes over." }],
+    "callNotes": [{ "heading": "Capacity", "body": "Sam is out on Friday." }]
+  }
+}
+```
 
 ### What a call writes
 
@@ -635,37 +666,6 @@ update`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout l
 steps in process and return the list and this report. A failed `writeCall` rejects with the error, and the error's
 `lines` are those of the steps it finished.
 
-An example:
-
-```json
-{
-  "format": 1,
-  "sprint": 9,
-  "statusMap": { "UAT": "inReview" },
-  "review": {
-    "attendees": ["Mei Tanaka"],
-    "goals": [
-      { "number": 1, "status": "done", "fromCall": "Shipped on Tuesday." },
-      { "title": "Billing queue", "text": "Move billing to the new queue", "status": "partial" }
-    ],
-    "items": [
-      { "item": "https://github.com/ExampleOrg/Example.Web/issues/103", "status": "done" },
-      { "item": "Example.Api#106", "status": "UAT" }
-    ],
-    "notes": [{ "section": "sprint_details", "text": "Priya was out on Monday." }],
-    "callNotes": [{ "heading": "Decisions", "body": "We decided Example.Web#101 ships first.", "top": true, "placement": "after:sprint_backlog" }],
-    "retro": { "wentWell": ["Pairing worked", { "markdown": "**Fast** reviews" }], "didntGoWell": ["Flaky CI"], "improvements": ["Raise vendor risk early"] },
-    "snapshot": { "open_items": 41, "committed": "37" }
-  },
-  "forecast": {
-    "goals": [{ "text": "Customers can invite a teammate (web#104)", "fromCall": "Confirmed in planning." }, { "title": "Audit trail", "text": "Record who changed a setting" }],
-    "items": [{ "item": "Example.Web#120", "status": "inProgress" }],
-    "notes": [{ "section": "sprint_details", "text": "Planning ran twenty minutes over." }],
-    "callNotes": [{ "heading": "Capacity", "body": "Sam is out on Friday." }]
-  }
-}
-```
-
 ## Changing this contract
 
 A change to what a Sprint file stores updates `scripts/write-sprint.mjs` and `scripts/write-sprint/`, its fixtures and
@@ -684,5 +684,5 @@ and a schema change commits, and fail when it and the writer disagree. A new sec
 A new, renamed or relabelled goal outcome or retro column updates `GOAL_LABELS` or `RETRO_COLUMNS` in
 `scripts/write-sprint/call-view.mjs` and the `call` tables above. `call.test.mjs` reads the schema from
 `tina/tina-lock.json` and fails when those, the `fromCall` fields, the Call notes fields or the snapshot card fields no
-longer match it. `listedId` in the same file copies `itemId` in `lib/refs.tsx`, which draws the ID column, so a change
-to one changes both.
+longer match it. `listedId` in the same file and `displayId` in `scripts/write-sprint/rows.mjs` copy `itemId` in
+`lib/refs.tsx`, which draws the ID column, so a change to one changes all three.

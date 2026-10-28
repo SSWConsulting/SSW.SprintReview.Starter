@@ -5,6 +5,7 @@ import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { parseMDX } from "@tinacms/mdx";
+import { GOAL_ORDER } from "./call-apply.mjs";
 import { listCall, writeCall } from "./call.mjs";
 import { GOAL_LABELS, RETRO_COLUMNS } from "./call-view.mjs";
 import { cleanUp, jsonFile, makeSite, oldShapeSprints, previousSprints, readSite, resave, run, scratch, sectionOf, sectionTemplates, snapshot, tinaCollection, variant, write } from "./helpers.mjs";
@@ -149,8 +150,9 @@ describe("call, listed", () => {
       doc.retro = { wentWell: "* Pairing worked\n* Fast reviews\n", didntGoWell: "Flaky CI\n", fromCall: "Short retro." };
     });
     const { review: view, lines } = listed(site);
-    assert.deepEqual(view.items.at(-1), { id: null, title: "Link only", url: "https://github.com/ExampleOrg/Example.Web/issues/130", status: "ready" });
+    assert.deepEqual(view.items.at(-1), { id: "Example.Web#130", title: "Link only", url: "https://github.com/ExampleOrg/Example.Web/issues/130", status: "ready" });
     assert.ok(lines.includes("  Item Example.Web#130, Ready: Link only"));
+    for (const row of view.items) assert.ok(lines.some((line) => line.startsWith(`  Item ${row.id ?? "(no id)"}, `) && line.endsWith(`: ${row.title}`)), `the text lists ${row.title} under the id --json gives it`);
     assert.ok(lines.includes("  Section: Heads up (FROM CALL note)"));
     assert.ok(lines.includes("  Section sprint_details: Sprint Details (FROM CALL note)"));
     assert.ok(lines.includes("  Section sprint_retrospective: Sprint Retrospective (FROM CALL note)"));
@@ -1379,7 +1381,7 @@ describe("call and the Tina schema", () => {
     for (const collection of ["sprintReview", "sprintForecast"]) {
       const status = fieldsOf(collection, "goals").find((field) => field.name === "status");
       assert.deepEqual(Object.fromEntries(status.options.map(({ value, label }) => [value, label])), GOAL_LABELS, collection);
-      assert.deepEqual(["status", "title", "text", "fromCall"], fieldsOf(collection, "goals").map((field) => field.name), collection);
+      assert.deepEqual(fieldsOf(collection, "goals").map((field) => field.name), GOAL_ORDER, collection);
     }
   });
 

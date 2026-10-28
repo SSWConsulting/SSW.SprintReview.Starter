@@ -23,7 +23,8 @@ const quoted = (text) => `"${String(text).replace(/\s+/g, " ").trim()}"`;
 const textOf = (value) => (typeof value === "string" ? value.trim() : "");
 
 // Names the goals' fields in the order the form shows them, so a field added here lands where Tina would put it.
-const GOAL_ORDER = ["status", "title", "text", "fromCall"];
+// call.test.mjs compares it with the form in tina/tina-lock.json, so a new goal field in the schema fails there until it is listed.
+export const GOAL_ORDER = ["status", "title", "text", "fromCall"];
 function setGoal(goal, key, value) {
   const next = { ...goal, [key]: value };
   const keys = [...GOAL_ORDER.filter((each) => each in next), ...Object.keys(next).filter((each) => !GOAL_ORDER.includes(each))];

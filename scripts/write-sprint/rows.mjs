@@ -70,6 +70,8 @@ export const keyOf = (row) => row?.url || `title:${plainTitle(row?.title)}`;
 
 // What the starter's ID column derives from a link (lib/refs.tsx): a GitHub repo without its SSW. prefix,
 // or the bare number for Azure DevOps. A key such as OPS-12 stays as typed.
+// NOTE: [28 Oct 2026] EK - Same id format as itemId() in lib/refs.tsx and listedId() in call-view.mjs. Change all three together,
+// or a row is stored under one id and the page and the call command show another.
 function displayId(item, provider) {
   const id = String(item.id ?? "").trim();
   if (!id) return null;

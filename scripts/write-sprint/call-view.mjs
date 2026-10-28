@@ -27,8 +27,8 @@ export const goalStatus = (goal) => goal.status || "suggested";
 
 export const backlogRows = (doc) => list(firstBacklog(doc)?.items).filter(isObject);
 
-// NOTE: [22 Oct 2026] EK - Copy of itemId() in lib/refs.tsx, which draws the backlog's ID column. Change both together, or a
-// row is listed under one id on the page and the call command looks for another. See lib/refs.tsx.
+// NOTE: [22 Oct 2026] EK - Copy of itemId() in lib/refs.tsx, which draws the backlog's ID column, and the same id format as displayId()
+// in rows.mjs. Change all three together, or a row is listed under one id on the page and the call command looks for another.
 const TRACKER_KEY = /\b[A-Z][A-Z0-9]+-\d+\b/;
 export function listedId(row) {
   if (String(row.id ?? "").trim()) return String(row.id).trim();
@@ -91,7 +91,7 @@ export function viewOf(doc, kind, file) {
     exists: true,
     attendees: attendeeNames(asText(doc.details?.attendees)),
     goals: numberedGoals(doc).map(({ goal, number }) => ({ number, title: asText(goal.title), text: asText(goal.text), status: goalStatus(goal), fromCall: asText(goal.fromCall) })),
-    items: backlogRows(doc).map((row) => ({ id: row.id ?? null, title: asText(row.title), url: row.url ?? null, status: row.status ?? null })),
+    items: backlogRows(doc).map((row) => ({ id: listedId(row), title: asText(row.title), url: row.url ?? null, status: row.status ?? null })),
     sections: sectionEntries(doc, kind).map(({ id, heading, fromCall }) => ({ id, heading, fromCall })),
     callNotes: callNotesBlocks(doc).map((block) => ({ heading: asText(block.heading), label: asText(block.label), top: block.top === true, body: asText(block.body) })),
   };
@@ -112,7 +112,7 @@ export function viewLines(view, kind, number) {
   const lines = [`${name} ${number} (${view.file}):`];
   if (view.attendees.length) lines.push(`  Attendees: ${view.attendees.join(", ")}`);
   for (const goal of view.goals) lines.push(`  Goal ${goal.number}, ${GOAL_LABELS[goal.status] ?? goal.status}: ${[goal.title, goal.text].filter(Boolean).join(" - ")}${noted(goal.fromCall)}`);
-  for (const item of view.items) lines.push(`  Item ${item.id || listedId(item) || "(no id)"}, ${statusLabel(item.status)}: ${item.title}`);
+  for (const item of view.items) lines.push(`  Item ${item.id ?? "(no id)"}, ${statusLabel(item.status)}: ${item.title}`);
   for (const section of view.sections) lines.push(`  Section${section.id ? ` ${section.id}` : ""}: ${section.heading || "(no heading)"}${noted(section.fromCall)}`);
   for (const block of view.callNotes) lines.push(`  Call notes: ${block.heading || "(no heading)"}${block.top ? " (above Sprint Goals)" : ""}`);
   for (const [column, label] of Object.entries(RETRO_COLUMNS)) {
