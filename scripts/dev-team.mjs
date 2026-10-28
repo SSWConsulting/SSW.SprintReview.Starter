@@ -40,7 +40,7 @@ export function parseArgs(argv, cwd = process.cwd()) {
     const key = FLAGS[flag];
     if (!key) throw new UsageError(`Unknown option ${argv[i]}.`);
     const value = inline ?? argv[++i];
-    if (value === undefined || (inline === undefined && value.startsWith("--"))) throw new UsageError(`${flag} needs a value.`);
+    if (!value || (inline === undefined && value.startsWith("--"))) throw new UsageError(`${flag} needs a value.`);
     if (key === "content") options.content = resolve(cwd, value);
     else {
       if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 65535) throw new UsageError(`${flag} needs a port from 1 to 65535, not "${value}".`);
@@ -71,11 +71,24 @@ export function teamEnv(root, folder) {
   };
 }
 
-export function devCommand(root, { port, tinaPort, datalayerPort }) {
+export function devCommand(root, { port, tinaPort, datalayerPort }, platform = process.platform) {
+  const windows = platform === "win32";
+  const tinacms = join(root, "node_modules", ".bin", windows ? "tinacms.cmd" : "tinacms");
+  const next = `next dev -p ${port}`;
   return {
-    command: join(root, "node_modules", ".bin", "tinacms"),
-    args: ["dev", "-p", String(tinaPort), "--datalayer-port", String(datalayerPort), "-c", `next dev -p ${port}`],
+    command: windows ? `"${tinacms}"` : tinacms,
+    args: ["dev", "-p", String(tinaPort), "--datalayer-port", String(datalayerPort), "-c", windows ? `"${next}"` : next],
+    // Windows runs a .cmd only through a shell, and a detached child there gets a console of its own that Ctrl-C never reaches.
+    options: { shell: windows, detached: !windows },
   };
+}
+
+// Windows has no process groups, so taskkill /T stops the shell and everything it started.
+export function stopTree(pid, signal, platform = process.platform, run = spawnSync) {
+  if (platform === "win32") return run("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
+  try {
+    process.kill(-pid, signal);
+  } catch {}
 }
 
 // The GraphQL port tinacms dev last wrote into the generated client, or null.
@@ -95,8 +108,18 @@ const alive = (pid) => {
 
 const LAUNCHER_SCRIPT = "scripts/dev-team.mjs";
 
-// The command line of a process: "" when it is gone, null when this machine has no `ps`.
+// tasklist names only the image, so a node.exe stays unknown (null) and any other program is not a launcher ("").
+export const windowsCommand = (tasklistRow) => (/^"node(\.exe)?"/i.test(tasklistRow.trim()) ? null : "");
+
+// The command line of a process: "" when it is gone, null when this machine cannot say.
 const psCommand = (pid) => {
+  if (process.platform === "win32") {
+    try {
+      return windowsCommand(execFileSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    } catch {
+      return null;
+    }
+  }
   try {
     return execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   } catch (error) {
@@ -238,6 +261,7 @@ export function parsePrepareArgs(argv, cwd = process.cwd()) {
     if (!key) throw new UsageError(`Unknown option ${argv[i]}.`);
     const value = inline ?? argv[++i];
     if (!value || (inline === undefined && value.startsWith("--"))) throw new UsageError(`${flag} needs a value.`);
+    if (key === "since" && value.startsWith("-")) throw new UsageError(`--since needs a commit, not "${value}".`);
     options[key] = key === "content" ? resolve(cwd, value) : value;
   }
   return options;
@@ -339,12 +363,12 @@ async function main() {
   );
   // The publicFolder override makes tinacms dev rewrite one field of the committed lock.
   copyFileSync(join(starterRoot, LOCK), join(starterRoot, LOCK_BACKUP));
-  const { command, args } = devCommand(starterRoot, options);
+  const { command, args, options: spawnOptions } = devCommand(starterRoot, options);
   const child = spawn(command, args, {
     cwd: starterRoot,
     env: { ...process.env, ...teamEnv(starterRoot, options.content) },
     stdio: "inherit",
-    detached: true,
+    ...spawnOptions,
   });
   console.log(`Serving ${options.content} at http://localhost:${options.port} (editor at /admin).`);
 
@@ -352,18 +376,12 @@ async function main() {
   const cleanUp = () => {
     if (cleaned) return;
     cleaned = true;
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {}
+    stopTree(child.pid, "SIGTERM");
     restoreLock(starterRoot);
     rmSync(join(starterRoot, STATE_FILE), { force: true });
   };
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    process.on(signal, () => {
-      try {
-        process.kill(-child.pid, signal);
-      } catch {}
-    });
+    process.on(signal, () => stopTree(child.pid, signal));
   }
   process.on("exit", cleanUp);
   child.on("error", (error) => {

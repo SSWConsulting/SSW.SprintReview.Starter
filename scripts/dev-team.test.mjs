@@ -8,7 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, teamEnv, validateContentFolder } from "./dev-team.mjs";
+import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -38,6 +38,7 @@ describe("parseArgs", () => {
   for (const [name, argv] of [
     ["a missing --content", ["--port", "3000"]],
     ["a flag with no value", ["--content"]],
+    ["an empty --content=", ["--content="]],
     ["a flag followed by another flag", ["--content", "--port", "3000"]],
     ["an unknown option", ["--content", "/t", "--colour"]],
     ["a port that is not a number", ["--content", "/t", "--port", "abc"]],
@@ -83,6 +84,40 @@ describe("devCommand", () => {
     const { command, args } = devCommand("/s", { port: 3641, tinaPort: 4641, datalayerPort: 9641 });
     assert.equal(command, "/s/node_modules/.bin/tinacms");
     assert.deepEqual(args, ["dev", "-p", "4641", "--datalayer-port", "9641", "-c", "next dev -p 3641"]);
+  });
+
+  it("starts a process group of its own outside Windows", () => {
+    assert.deepEqual(devCommand("/s", { port: 3641, tinaPort: 4641, datalayerPort: 9641 }, "darwin").options, { shell: false, detached: true });
+  });
+
+  it("runs the .cmd shim through a shell on Windows, quoting the next command, in the same console", () => {
+    const { command, args, options } = devCommand("/s", { port: 3641, tinaPort: 4641, datalayerPort: 9641 }, "win32");
+    assert.equal(command, `"${join("/s", "node_modules", ".bin", "tinacms.cmd")}"`);
+    assert.equal(args.at(-1), '"next dev -p 3641"');
+    assert.deepEqual(options, { shell: true, detached: false });
+  });
+});
+
+describe("stopTree", () => {
+  it("stops the whole tree with taskkill on Windows", () => {
+    const calls = [];
+    stopTree(4242, "SIGINT", "win32", (...call) => calls.push(call));
+    assert.deepEqual(calls, [["taskkill", ["/pid", "4242", "/T", "/F"], { stdio: "ignore" }]]);
+  });
+
+  it("ignores a group that is already gone elsewhere", () => {
+    assert.doesNotThrow(() => stopTree(2 ** 22 + 12345, "SIGTERM", "darwin"));
+  });
+});
+
+describe("windowsCommand", () => {
+  it("cannot tell one node.exe from another", () => {
+    assert.equal(windowsCommand('"node.exe","4242","Console","1","52,000 K"\r\n'), null);
+  });
+
+  it("is not a launcher when the pid now runs another program or none", () => {
+    assert.equal(windowsCommand('"chrome.exe","4242","Console","1","52,000 K"'), "");
+    assert.equal(windowsCommand("INFO: No tasks are running which match the specified criteria."), "");
   });
 });
 
@@ -355,6 +390,7 @@ describe("parsePrepareArgs", () => {
     ["a flag with no value", ["--since"]],
     ["a flag followed by another flag", ["--content", "--since", "abc"]],
     ["an empty value", ["--since="]],
+    ["a --since that git would read as an option", ["--since=--output=/tmp/x"]],
   ]) {
     it(`refuses ${name}`, () => assert.throws(() => parsePrepareArgs(argv), UsageError));
   }
