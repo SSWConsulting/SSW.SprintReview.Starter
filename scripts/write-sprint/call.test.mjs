@@ -362,7 +362,7 @@ describe("call, goals", () => {
     assert.equal(goals.length, 6);
     assert.deepEqual(goals[4], { status: "partial", title: "Billing queue", text: "Move billing to the new queue", fromCall: "Agreed on the call." });
     assert.deepEqual(Object.keys(goals[4]), ["status", "title", "text", "fromCall"]);
-    assert.deepEqual(goals[5], { status: "suggested", text: "Only some words" });
+    assert.deepEqual(goals[5], { text: "Only some words" });
     assert.deepEqual(report.review.changes, ["2 goals added"]);
   });
 
@@ -419,10 +419,10 @@ describe("call, goals", () => {
     const site = await goalsSite();
     const report = await call(site, { review: { goals: [{ number: 1, status: "finished" }, { title: "New goal", status: "nearly" }, {}, "text"] } });
     assert.equal(review(site).goals[0].status, "suggested");
-    assert.equal(review(site).goals[4].status, "suggested");
+    assert.equal(review(site).goals[4].status, undefined);
     assert.deepEqual(report.notes, [
       'review.goals[0].status is "finished", which is not one of suggested, done, partial, missed, so it was ignored.',
-      'review.goals[1].status is "nearly", which is not one of suggested, done, partial, missed, so the goal was added as suggested.',
+      'review.goals[1].status is "nearly", which is not one of suggested, done, partial, missed, so the goal was added with no outcome.',
       "review.goals[2] names no goal and has no title or text, so it was skipped.",
       "review.goals[3] is not an object, so it was skipped.",
     ]);
@@ -456,7 +456,8 @@ describe("call, goals", () => {
     const report = await call(site, { forecast: { goals: [{ text: "Customers can invite a teammate (web#104)", fromCall: "Confirmed in planning." }, { title: "New goal", text: "Something new" }] } });
     assert.deepEqual(forecast(site).goals.map((goal) => goal.title ?? goal.text), ["Customers can invite a teammate (web#104)", "Old idea", "Carried", "Pinned", "New goal"]);
     assert.equal(forecast(site).goals[0].fromCall, "Confirmed in planning.");
-    assert.deepEqual(report.forecast.changes, ["1 goal added", "1 goal removed", "1 FROM CALL note"]);
+    assert.deepEqual(forecast(site).goals.map((goal) => goal.status), [undefined, undefined, "partial", "suggested", undefined]);
+    assert.deepEqual(report.forecast.changes, ["1 goal chosen", "1 goal added", "1 goal removed", "1 FROM CALL note"]);
     assert.deepEqual(report.notes, ['Forecast 10: removed the suggested goal "Audit log - Record who changed what", which the call did not name.']);
   });
 
@@ -469,6 +470,23 @@ describe("call, goals", () => {
     const again = await call(site, parts);
     assert.deepEqual(snapshot(site), before);
     assert.equal(again.forecast.action, "keep");
+    assert.deepEqual(again.notes, []);
+  });
+
+  it("keeps a goal the call chose or added after someone rewords it at /admin, when the same file runs again", async () => {
+    const site = await sprintSite();
+    edit(site, FORECAST, (doc) => (doc.goals = ["A", "B"].map((name) => ({ status: "suggested", title: name, text: `Suggested goal ${name}` }))));
+    const parts = { forecast: { goals: [{ text: "Suggested goal A" }, { text: "Ship single sign-on" }] } };
+    const first = await call(site, parts);
+    assert.deepEqual(forecast(site).goals, [{ title: "A", text: "Suggested goal A" }, { text: "Ship single sign-on" }]);
+    assert.deepEqual(first.forecast.changes, ["1 goal chosen", "1 goal added", "1 goal removed"]);
+    edit(site, FORECAST, (doc) => {
+      doc.goals[0].text = "Suggested goal A, for Azure AD";
+      doc.goals[1].text = "Ship single sign-on for Azure AD";
+    });
+    const again = await call(site, parts);
+    assert.deepEqual(forecast(site).goals.map((goal) => goal.text), ["Suggested goal A, for Azure AD", "Ship single sign-on for Azure AD", "Suggested goal A", "Ship single sign-on"]);
+    assert.deepEqual(again.forecast.changes, ["2 goals added"]);
     assert.deepEqual(again.notes, []);
   });
 
@@ -495,7 +513,7 @@ describe("call, goals", () => {
       const parts = { forecast: { goals: [{ number: 3, text: "Suggested goal C", fromCall: "About C." }, { number: 2, title: "B" }] } };
       const first = await call(site, parts);
       assert.deepEqual(stored(site), [["B", undefined], ["C", "About C."]]);
-      assert.deepEqual(first.forecast.changes, ["1 goal removed", "1 FROM CALL note"]);
+      assert.deepEqual(first.forecast.changes, ["2 goals chosen", "1 goal removed", "1 FROM CALL note"]);
       const before = snapshot(site);
       const second = await call(site, parts);
       assert.deepEqual(snapshot(site), before);
@@ -528,7 +546,7 @@ describe("call, goals", () => {
       const site = await suggestions();
       const report = await call(site, { forecast: { goals: [{ title: "B", fromCall: "About B." }, { number: 3 }] } });
       assert.deepEqual(stored(site), [["A", undefined], ["B", "About B."], ["C", undefined]]);
-      assert.deepEqual(report.forecast.changes, ["1 FROM CALL note"]);
+      assert.deepEqual(report.forecast.changes, ["1 goal chosen", "1 FROM CALL note"]);
       assert.equal(report.notes.length, 1);
     });
 
@@ -548,19 +566,20 @@ describe("call, goals", () => {
 
     it("skips a goal whose title matches one suggestion and text another, and removes none, on every run", async () => {
       const site = await suggestions();
-      const before = snapshot(site);
       const parts = { forecast: { goals: [{ title: "A", text: "Suggested goal B", fromCall: "Which one?" }, { title: "C" }] } };
-      for (const run of ["first", "second"]) {
-        const report = await call(site, parts);
-        assert.deepEqual(snapshot(site), before, `${run} run`);
-        assert.deepEqual(report.notes, ["forecast.goals[0] matches goals 1 and 2 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. To choose one of them, give its words as the list shows them, and to add a new goal, give words no goal has."]);
-      }
+      const note = "forecast.goals[0] matches goals 1 and 2 of Forecast 10 by its words, so it was skipped and this run removed no suggested goals. To choose one of them, give its words as the list shows them, and to add a new goal, give words no goal has.";
+      const first = await call(site, parts);
+      assert.deepEqual(forecast(site).goals.map((goal) => [goal.title, goal.status]), [["A", "suggested"], ["B", "suggested"], ["C", undefined]]);
+      assert.deepEqual(first.notes, [note]);
+      const before = snapshot(site);
+      const second = await call(site, parts);
+      assert.deepEqual(snapshot(site), before);
+      assert.deepEqual(second.notes, [note]);
     });
 
     it("skips a goal whose words a suggestion holds only some of, and adds and removes none, on every run", async () => {
       const site = await suggestions();
       edit(site, FORECAST, (doc) => doc.goals.push({ status: "suggested", title: "Audit" }));
-      const before = snapshot(site);
       const goals = [
         { title: "A", text: "Record every settings change", status: "done" },
         { title: "Billing", text: "Suggested goal B" },
@@ -569,11 +588,14 @@ describe("call, goals", () => {
       ];
       const skippedFor = (index, part, number, other) =>
         `forecast.goals[${index}]'s ${part} matches goal ${number} of Forecast 10 but its ${other} does not, so it was skipped and this run removed no suggested goals. To choose goal ${number}, give its words as the list shows them, and to add a new goal, give words no goal has.`;
-      for (const run of ["first", "second"]) {
-        const report = await call(site, { forecast: { goals } });
-        assert.deepEqual(snapshot(site), before, `${run} run`);
-        assert.deepEqual(report.notes, [skippedFor(0, "title", 1, "text"), skippedFor(1, "text", 2, "title"), skippedFor(2, "title", 4, "text")]);
-      }
+      const notes = [skippedFor(0, "title", 1, "text"), skippedFor(1, "text", 2, "title"), skippedFor(2, "title", 4, "text")];
+      const first = await call(site, { forecast: { goals } });
+      assert.deepEqual(forecast(site).goals.map((goal) => [goal.title, goal.status]), [["A", "suggested"], ["B", "suggested"], ["C", undefined], ["Audit", "suggested"]]);
+      assert.deepEqual(first.notes, notes);
+      const before = snapshot(site);
+      const second = await call(site, { forecast: { goals } });
+      assert.deepEqual(snapshot(site), before);
+      assert.deepEqual(second.notes, notes);
     });
 
     it("names the one goal holding every word given when goals share a title, and skips words that fit them all", async () => {
@@ -612,9 +634,9 @@ describe("call, goals", () => {
 
     it("removes no suggestion when it skips a goal entry for any reason, because the entry may name one of them", async () => {
       const site = await suggestions();
-      const before = snapshot(site);
       const report = await call(site, { forecast: { goals: [{ title: "A" }, "B", { name: "C" }] } });
-      assert.deepEqual(snapshot(site), before);
+      assert.deepEqual(forecast(site).goals.map((goal) => [goal.title, goal.status]), [["A", undefined], ["B", "suggested"], ["C", "suggested"]]);
+      assert.deepEqual(report.forecast.changes, ["1 goal chosen"]);
       assert.deepEqual(report.notes, [
         "forecast.goals[1] is not an object, so it was skipped and this run removed no suggested goals.",
         'The call file\'s "forecast.goals[2].name" is not a field the writer reads, so it was ignored.',
@@ -1315,11 +1337,11 @@ describe("call, a second run, a dry run and the migrations", () => {
       number: 9,
       changes: ["1 attendee", "1 goal outcome", "1 goal added", "2 item statuses", "4 retro entries", "2 snapshot cards", "4 FROM CALL notes", "1 Call notes block", "Sprint 9 Delivered 10 -> 18"],
     });
-    assert.deepEqual(first.forecast, { action: "update", number: 10, changes: ["1 attendee", "1 goal added", "1 item status", "2 FROM CALL notes", "1 Call notes block"] });
+    assert.deepEqual(first.forecast, { action: "update", number: 10, changes: ["1 attendee", "1 goal chosen", "1 goal added", "1 item status", "2 FROM CALL notes", "1 Call notes block"] });
     assert.deepEqual(first.notes, []);
     assert.deepEqual(first.lines, [
       "Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block, Sprint 9 Delivered 10 -> 18.",
-      "Updated forecast 10: 1 attendee, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
+      "Updated forecast 10: 1 attendee, 1 goal chosen, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
     ]);
     const written = snapshot(site);
     const second = await call(site, FULL);
@@ -1369,7 +1391,7 @@ describe("call, a second run, a dry run and the migrations", () => {
     assert.deepEqual(report.lines.slice(0, 3), [
       "Dry run: nothing is written.",
       "Would update review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 4 FROM CALL notes, 1 Call notes block, Sprint 9 Delivered 10 -> 18.",
-      "Would update forecast 10: 1 attendee, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
+      "Would update forecast 10: 1 attendee, 1 goal chosen, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.",
     ]);
     assert.deepEqual(snapshot(site), before);
     assert.equal(report.review.action, "update");

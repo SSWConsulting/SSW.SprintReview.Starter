@@ -147,7 +147,8 @@ function goals(doc, given, ctx) {
     const fromCall = textOf(call.fromCall);
     const wanted = typeof call.status === "string" ? call.status.trim().toLowerCase() : null;
     const valid = Object.hasOwn(GOAL_LABELS, wanted);
-    const goal = { status: valid ? wanted : "suggested", ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
+    // A goal it adds holds a status only for an outcome, as a goal typed in Tina holds none, so a forecast's removal never takes it.
+    const goal = { ...(valid && wanted !== "suggested" ? { status: wanted } : {}), ...(title ? { title } : {}), ...(text ? { text } : {}), ...(fromCall ? { fromCall } : {}) };
     adds.set(index, { goal, valid, numbered: goalNumbered(existing, call.number) });
     doc.goals = [...list(doc.goals), goal];
     // Later entries find it, so a goal the file names twice is added once.
@@ -167,7 +168,7 @@ function goals(doc, given, ctx) {
     const added = adds.get(index);
     if (added) {
       named.add(added.goal);
-      if (call.status != null && !added.valid) note(`${at}.status is ${JSON.stringify(call.status)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so the goal was added as suggested.`);
+      if (call.status != null && !added.valid) note(`${at}.status is ${JSON.stringify(call.status)}, which is not one of ${Object.keys(GOAL_LABELS).join(", ")}, so the goal was added with no outcome.`);
       if (added.numbered) note(`${at} names goal ${added.numbered.number}, but a forecast finds goals by their words and none matches, so it was added as a new goal. To name goal ${added.numbered.number}, use the title or text it has.`);
       ctx.counts.goalsAdded++;
       return;
@@ -180,6 +181,11 @@ function goals(doc, given, ctx) {
     }
     named.add(target.goal);
     if (call.status != null && outcome(target.goal, call.status, at, target.number, ctx)) ctx.counts.outcomes++;
+    // Planning chose a goal the forecast part names, so it loses the status the removal reads, and a later run keeps it once reworded.
+    if (ctx.kind === "forecast" && target.goal.status === "suggested") {
+      delete target.goal.status;
+      ctx.counts.goalsChosen++;
+    }
     const fromCall = textOf(call.fromCall);
     if (fromCall && fromCallNote(target.goal.fromCall, fromCall, `goal ${target.number}`, ctx)) {
       setGoal(target.goal, "fromCall", fromCall);
@@ -188,8 +194,8 @@ function goals(doc, given, ctx) {
   });
   // A skipped entry may name one of the suggestions, so a file with one removes none.
   if (ctx.kind !== "forecast" || !named.size || skippedOne) return;
-  // Planning decides the forecast's goals, so a suggestion it did not name goes. Only the status the writer sets counts: a goal typed
-  // in Tina has none, and a goal with an outcome or a FROM CALL note is someone's.
+  // Planning decides the forecast's goals, so a suggestion it did not name goes. Only the status `write` gives its suggestions counts: a
+  // goal typed in Tina or chosen by a call has none, and a goal with an outcome or a FROM CALL note is someone's.
   const dropped = numberedGoals(doc).map((each) => each.goal).filter((goal) => goal.status === "suggested" && !named.has(goal) && !asText(goal.fromCall).trim());
   if (!dropped.length) return;
   doc.goals = doc.goals.filter((goal) => !dropped.includes(goal));
@@ -399,6 +405,7 @@ export function changesOf(counts) {
   return [
     ...phrase(counts.attendees, "attendee", "attendees"),
     ...phrase(counts.outcomes, "goal outcome", "goal outcomes"),
+    ...phrase(counts.goalsChosen, "goal chosen", "goals chosen"),
     ...phrase(counts.goalsAdded, "goal added", "goals added"),
     ...phrase(counts.goalsRemoved, "goal removed", "goals removed"),
     ...phrase(counts.statuses, "item status", "item statuses"),
@@ -413,7 +420,7 @@ export function changesOf(counts) {
 // what changed in it, and whether anything did. Nothing is written.
 export function applyCall(doc, given, { kind, number, place }) {
   const next = structuredClone(doc);
-  const counts = { attendees: 0, outcomes: 0, goalsAdded: 0, goalsRemoved: 0, statuses: 0, retro: 0, snapshot: 0, notes: 0, blocks: 0 };
+  const counts = { attendees: 0, outcomes: 0, goalsChosen: 0, goalsAdded: 0, goalsRemoved: 0, statuses: 0, retro: 0, snapshot: 0, notes: 0, blocks: 0 };
   const ctx = { kind, part: kind, number, place, counts, label: `${kind === "review" ? "Review" : "Forecast"} ${number}` };
   unknownFields(given, CALL_FIELDS[kind], kind);
   attendees(next, list(given.attendees), ctx);

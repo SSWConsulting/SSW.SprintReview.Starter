@@ -590,16 +590,19 @@ figure. Nothing else people typed is replaced.
   numbers the document has, and the goal is skipped. So does a `number` that lands on a goal another entry of the same
   file names by its words (for example one that entry adds). On a named goal, it sets `status` while the goal is blank
   or `suggested`. A goal that holds a different outcome keeps it, and a note says so. `title` and `text` never change.
-  It adds a call goal whose words no goal holds at the end, as `suggested` when it gives no `status`. A goal the
-  file names twice is added once, because the second call goal names the goal the first one added.
+  It adds a call goal whose words no goal holds at the end, with its `status` when that is an outcome and no `status`
+  otherwise, as Tina saves a goal a person adds. A goal the file names twice is added once, because the second call goal
+  names the goal the first one added.
   A forecast names goals only by their words: a call goal with a `title` or `text` names a goal by them and its `number`
   is ignored. When the words match no goal, the call goal is added, and a note says so when its `number` names a goal.
   A call goal with only a `number` is skipped with a note, because removing the goals Planning did not name (below)
   renumbers the rest, so the same file run again would give its outcome to another goal.
 - `goals` in a forecast: Planning decides a forecast's goals. Once a call has named or added a goal, it removes each
-  goal the call did not name whose stored `status` is `suggested` (what `write` and `call` set) and that has no FROM
-  CALL note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no `status`,
-  which is how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves it alone.
+  goal the call did not name whose stored `status` is `suggested` (what `write` gives its suggestions) and that has no
+  FROM CALL note, and a note quotes it. A goal with an outcome or a FROM CALL note stays, and so does one with no
+  `status`, which is how Tina saves a goal a person adds. The list shows that goal as `suggested` too, but a call leaves
+  it alone. A goal the forecast part names loses a stored `suggested`, which the report counts as a goal chosen, and one
+  it adds has no `status`, so a later run keeps both even after someone changes their words at `/admin`.
   A goal a person set to Suggested at `/admin` looks like one `write` set, so a call removes it as well. A call that
   names no goal removes none, and neither does a call that skipped any of the forecast's call goals (only a `number`,
   words that name no single goal, nothing to name a goal by, or not an object), because the skipped goal may be one
@@ -662,16 +665,17 @@ retro entry or a FROM CALL note on the retro gives the review its sign.
 One line for each document, then the migration lines when any file was brought up to date, then the `NOTE:` lines:
 
 ```text
-Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 2 FROM CALL notes, 1 Call notes block.
-Updated forecast 10: 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.
+Updated review 9: 1 attendee, 1 goal outcome, 1 goal added, 2 item statuses, 4 retro entries, 2 snapshot cards, 2 FROM CALL notes, 1 Call notes block, Sprint 9 Delivered 10 -> 18.
+Updated forecast 10: 1 goal chosen, 1 goal added, 1 item status, 2 FROM CALL notes, 1 Call notes block.
 ```
 
-A line names only the counts that changed, in this order: attendees, goal outcomes, goals added, goals removed, item
-statuses, retro entries, snapshot cards, FROM CALL notes, Call notes blocks. A review whose Delivered moved with the done
-points ends its line with the move, such as `Sprint 9 Delivered 10 -> 18`. A document the call changes nothing in
-prints `Kept review 9 as it is: the call file changes nothing in it.` A document the file does not name prints `Left
-review 9 alone: the call file has no "review".` `--dry-run` starts with `Dry run: nothing is written.` and says `Would
-update`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout lines of the steps it finished.
+A line names only the counts that changed, in this order: attendees, goal outcomes, goals chosen, goals added, goals
+removed, item statuses, retro entries, snapshot cards, FROM CALL notes, Call notes blocks. A review whose Delivered
+moved with the done points ends its line with the move, such as `Sprint 9 Delivered 10 -> 18`. A document the call
+changes nothing in prints `Kept review 9 as it is: the call file changes nothing in it.` A document the file does not
+name prints `Left review 9 alone: the call file has no "review".` `--dry-run` starts with `Dry run: nothing is written.`
+and says `Would update`. A failure prints `ERROR: ...` on stderr and exits 1, after the stdout lines of the steps it
+finished.
 
 | JSON field with `--file` | Type | Meaning |
 | ------------------------ | ---- | ------- |
