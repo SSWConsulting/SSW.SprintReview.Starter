@@ -4,8 +4,9 @@ import { blank, list, mean, note, toNumber } from "./common.mjs";
 import { aiRowsFrom, teamFrom, velocityRowsFrom } from "./extras.mjs";
 import { placeFigure } from "./figures.mjs";
 import { markdownFrom } from "./markdown.mjs";
+import { snapshotSection } from "./sections.mjs";
 import { firstBacklog } from "./rows.mjs";
-import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue, customFigures, knownSectionIds, profileId, snapshotKey, snapshotSection } from "./sections.mjs";
+import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue, customFigures, knownSectionIds, profileId, snapshotKey } from "./sections.mjs";
 
 // The current Sprint's row, with the blanks filled from the board. Rows Claude sent keep their numbers.
 function velocityRows(part, computed, sprint) {
