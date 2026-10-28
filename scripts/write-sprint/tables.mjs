@@ -42,19 +42,28 @@ export function tableFrom(capture) {
 const cellsOf = (rows) => JSON.stringify(rows.map((row) => list(row?.cells).map((cell) => String(cell ?? ""))));
 const hasRows = (section) => list(section.tableRows).some((row) => list(row?.cells).some((cell) => !blank(cell)));
 
-// Fills a Table from a capture. A new document takes the capture's rows, caption and headings over the carried ones, because a carried
-// caption holds last Sprint's numbers. An existing one fills only what is blank or still as carried from `carried`, the same Table in
-// the earlier document, and a Table that has rows is left as it is.
+// Fills a Table from a capture. The rows, caption and headings go in together, because a caption describes the rows under it and a
+// caption left from other rows would state the wrong numbers. A Table that has rows is left as it is. One without takes the whole
+// capture, and a note quotes any caption or headings it replaced that were not blank or still as `carried`, the same Table in the
+// earlier document.
 export function placeTable(section, table, name, { onlyEmpty, carried }) {
   if (onlyEmpty && hasRows(section)) {
     // The rows a run wrote last time are not news, so a second run stays quiet.
     if (cellsOf(section.tableRows) !== cellsOf(table.rows)) note(`"${name}" already has rows, so the captured table was not placed. Delete its rows in Tina and run again to take the capture.`);
     return;
   }
-  const asCarried = (key) => carried != null && JSON.stringify(section[key]) === JSON.stringify(carried[key]);
-  if (table.caption !== undefined && (!onlyEmpty || blank(section.caption) || asCarried("caption"))) section.caption = table.caption;
-  const noHeadings = !list(section.columns).some((heading) => !blank(heading));
-  if (table.columns.length && (!onlyEmpty || noHeadings || asCarried("columns"))) section.columns = table.columns;
+  const kept = (key, value) => !blank(value) && !(carried != null && JSON.stringify(section[key]) === JSON.stringify(carried[key]));
+  const replaced = [];
+  if (table.caption !== undefined && section.caption !== table.caption) {
+    if (onlyEmpty && kept("caption", section.caption)) replaced.push(`caption "${section.caption.trim()}"`);
+    section.caption = table.caption;
+  }
+  const headings = list(section.columns);
+  if (table.columns.length && JSON.stringify(headings) !== JSON.stringify(table.columns)) {
+    if (onlyEmpty && kept("columns", headings.join(""))) replaced.push(`headings ${headings.map((heading) => `"${heading}"`).join(", ")}`);
+    section.columns = table.columns;
+  }
+  if (replaced.length) note(`"${name}" had no rows, so the capture replaced its ${replaced.join(" and its ")}. Put them back in Tina if they were meant to stay.`);
   section.tableRows = table.rows.map(({ cells }) => ({ cells }));
 
   const width = list(section.columns).length;

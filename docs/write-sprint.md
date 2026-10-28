@@ -47,7 +47,8 @@ A command the writer does not know prints this help and an `ERROR: Unknown comma
    nothing in N+1 yet. If it exists, it takes the board's plan once the board has Sprint N+1 items.
 5. Prints `NOTE:` lines for every assumption it made.
 
-The writer never replaces anything people typed. On an existing file the extras only fill blank slots: an empty
+The writer never replaces anything people typed, except the caption or headings of a Table with no rows when a capture
+fills it, and then a note quotes what it replaced. On an existing file the extras only fill blank slots: an empty
 list, an empty Figures body, a Table with no rows, a blank card or caption, a missing detail. A FROM CALL note, a
 recording link and a retro are never written. A second run with the same inputs changes nothing.
 
@@ -205,10 +206,10 @@ that has nothing to add leaves the file out.
 
 In a new document the rows, the caption and the columns replace the carried ones, because a carried caption holds last
 Sprint's numbers. A capture with no caption and no source link keeps the carried caption, and one with only a source link
-gets the link alone. Columns the capture leaves out keep what was carried. In an existing document the capture only fills
-blanks: the rows when the Table has none (a row of blank cells counts as none), the caption when it is blank or still the
-one carried from the earlier document, and the columns when the Table has none or still has the carried ones. A Table that already has rows is left as it is, and a note says the capture was
-not placed. A run that finds the rows it wrote last time says nothing.
+gets the link alone. Columns the capture leaves out keep what was carried. In an existing document a Table that already has rows is left as it is, and a note says the capture was not placed (a row
+of blank cells counts as no rows). A run that finds the rows it wrote last time says nothing. A Table with no rows takes
+the whole capture, its rows, caption and headings together, because a caption describes the rows under it. A note quotes
+any caption or headings it replaced that were not blank or still as carried from the earlier document.
 
 `review`:
 

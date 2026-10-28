@@ -479,16 +479,16 @@ describe("captured tables", () => {
       assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" already has rows, so the captured table was not placed. Delete its rows in Tina and run again to take the capture.']);
     });
 
-    it("fills the rows of an empty Table and keeps the caption and headings people typed", async () => {
+    it("fills an empty Table whole, and quotes a caption people typed that the capture replaced", async () => {
       const { review, report } = await exists((each) => {
         each.tableRows = [];
         each.caption = "Typed caption\n";
         each.columns = ["Who", "When", "What"];
       });
       assert.deepEqual(demo(review).tableRows, cells(ROWS));
-      assert.equal(demo(review).caption, "Typed caption\n");
+      assert.equal(demo(review).caption, "From the capture\n");
       assert.deepEqual(demo(review).columns, ["Who", "When", "What"]);
-      assert.deepEqual(tableNotes(report.notes), []);
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" had no rows, so the capture replaced its caption "Typed caption". Put them back in Tina if they were meant to stay.']);
     });
 
     it("replaces a caption and headings still as carried from last Sprint when a later run brings the capture", async () => {
@@ -522,13 +522,23 @@ describe("captured tables", () => {
       assert.deepEqual(tableNotes(report.notes), []);
     });
 
-    it("measures the rows against the headings the Table keeps", async () => {
+    it("takes the capture's headings over typed ones on an empty Table, and quotes them", async () => {
       const { review, report } = await exists((each) => {
         each.tableRows = [];
+        each.caption = "";
         each.columns = ["Who", "When"];
-      }, [table({ columns: ["A", "B", "C"] })]);
-      assert.deepEqual(demo(review).columns, ["Who", "When"]);
-      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" has 2 columns, but rows 1 and 2 do not have 2 cells. They were written as sent.']);
+      }, [table({ columns: ["A", "B", "C"], caption: "From the capture" })]);
+      assert.deepEqual(demo(review).columns, ["A", "B", "C"]);
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" had no rows, so the capture replaced its headings "Who", "When". Put them back in Tina if they were meant to stay.']);
+    });
+
+    it("takes a new capture whole after people delete the rows the last one wrote", async () => {
+      const site = makeSite();
+      await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ rows: [ROWS[0]], caption: "One demo booked" })])) });
+      edit(site, REVIEW, (review) => (demo(review).tableRows = []));
+      await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ caption: "Two demos booked" })])) });
+      assert.deepEqual(demo(readSite(site, REVIEW)).tableRows, cells(ROWS));
+      assert.equal(demo(readSite(site, REVIEW)).caption, "Two demos booked\n");
     });
   });
 });
