@@ -6,7 +6,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import path, { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
 import { contentFolder } from "./migrate.mjs";
@@ -60,6 +60,10 @@ describe("validateContentFolder", () => {
 
   it("refuses a folder without settings.json", () => {
     assert.match(validateContentFolder(makeFolder("bare", false)), /content\/settings\/settings\.json is missing/);
+  });
+
+  it("refuses a folder on another Windows drive, which Tina cannot reach by a relative path", () => {
+    assert.match(validateContentFolder(makeFolder("drive"), "C:\\starter", { ...path.win32, relative: () => "D:\\team" }), /different drive/);
   });
 });
 
@@ -430,7 +434,7 @@ describe("installReason", () => {
 
 describe("npmCommand", () => {
   it("runs the npm beside node, first on PATH, with no shell off Windows", () => {
-    const { command, args, options } = npmCommand("/n/bin/node", "linux", { PATH: "/usr/bin" });
+    const { command, args, options } = npmCommand("/n/bin/node", "linux", { PATH: "/usr/bin" }, () => true);
     assert.equal(command, "/n/bin/npm");
     assert.deepEqual(args, ["ci"]);
     assert.equal(options.shell, false);
@@ -438,11 +442,16 @@ describe("npmCommand", () => {
   });
 
   it("runs npm.cmd through a shell on Windows, and extends the PATH variable under the name Windows gave it", () => {
-    const { command, options } = npmCommand("/n/bin/node", "win32", { Path: "/windows" });
+    const { command, options } = npmCommand("/n/bin/node", "win32", { Path: "/windows" }, () => true);
     assert.equal(command, '"/n/bin/npm.cmd"');
     assert.equal(options.shell, true);
     assert.equal(options.env.Path, `/n/bin${delimiter}/windows`);
     assert.equal("PATH" in options.env, false);
+  });
+
+  it("falls back to the npm on PATH when node has none beside it", () => {
+    assert.equal(npmCommand("/n/bin/node", "linux", { PATH: "/usr/bin" }, () => false).command, "npm");
+    assert.equal(npmCommand("/n/bin/node", "win32", { Path: "/windows" }, () => false).command, '"npm.cmd"');
   });
 });
 

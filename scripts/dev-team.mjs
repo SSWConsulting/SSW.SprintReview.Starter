@@ -15,7 +15,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
-import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import path, { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const starterRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,10 +54,14 @@ export function parseArgs(argv, cwd = process.cwd()) {
 }
 
 // A wrong path otherwise makes Tina serve the starter's sample content with only a warning.
-export function validateContentFolder(folder) {
+export function validateContentFolder(folder, root = starterRoot, paths = path) {
   if (!existsSync(folder)) return `${folder} does not exist.`;
   if (!existsSync(join(folder, "content", "settings", "settings.json"))) {
     return `${folder} is not a team content folder: content/settings/settings.json is missing.`;
+  }
+  // Tina joins a relative path onto tina/, and on Windows there is none from one drive to another.
+  if (paths.isAbsolute(paths.relative(paths.join(root, "tina"), folder))) {
+    return `${folder} is on a different drive from the starter at ${root}, so Tina cannot reach it. Move the folder onto the starter's drive.`;
   }
   return null;
 }
@@ -287,11 +291,13 @@ const lockChangedSince = (root, since) => {
 };
 
 // The npm beside the running node, so the install runs on the Node this launcher runs on. Node refuses to run a .cmd without a shell.
-export function npmCommand(execPath = process.execPath, platform = process.platform, env = process.env) {
+export function npmCommand(execPath = process.execPath, platform = process.platform, env = process.env, exists = existsSync) {
   const bin = dirname(execPath);
   const windows = platform === "win32";
   const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
-  const command = join(bin, windows ? "npm.cmd" : "npm");
+  const beside = join(bin, windows ? "npm.cmd" : "npm");
+  // A bare node build, such as the one npx fetches, ships no npm, so the npm on PATH runs instead.
+  const command = exists(beside) ? beside : windows ? "npm.cmd" : "npm";
   return {
     command: windows ? `"${command}"` : command,
     args: ["ci"],
