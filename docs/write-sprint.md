@@ -617,10 +617,12 @@ figure. Nothing else people typed is replaced.
   block with no `placement`, or with one the document lacks (which gets a note), goes after the last section. New blocks
   placed in the same spot keep the file's order. It skips a block with no body, with a note.
 - `retro`: It adds each entry as a bullet after what the column holds. A column that ends in a list takes the entries
-  straight under its last item, in that list's own mark, and numbers carry on. Any other column starts a list after a
-  blank line. It skips an entry the column already holds, ignoring case, spacing and markup, and escapes plain text so
-  it shows as typed. A column's entries are its top-level list items and its paragraphs. A list nested under an item
-  belongs to that item, so an entry with one is skipped on a second run, and `call --sprint` counts it as one entry.
+  straight under its last item, in that list's own mark, and numbers carry on, even when that item runs to a second
+  paragraph. Any other column starts a list after a blank line. A `{ markdown }` entry that starts with a list mark
+  loses the mark, because the entry becomes an item of that list. It skips an entry the column already holds, ignoring
+  case, spacing and markup, and escapes plain text so it shows as typed. A column's entries are its top-level list items
+  and its paragraphs. A list nested under an item belongs to that item, so an entry with one is skipped on a second run,
+  and `call --sprint` counts it as one entry.
 - `snapshot`: The value replaces the card's and is written as `write` writes a card, so a number rounds to one decimal.
   The cards are those of the Cards section headed Overall Project Snapshot, the one `write` fills, so a snapshot renamed
   in Tina has none and the call skips its keys. It skips a key that names no card, with a note that lists the cards.

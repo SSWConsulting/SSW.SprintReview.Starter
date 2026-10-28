@@ -992,6 +992,29 @@ describe("call, the retro", () => {
     assert.deepEqual(snapshot(site), saved);
   });
 
+  it("adds a { markdown } entry that starts with a list mark as one item of the column's list, once, after Tina saves it too", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.retro = { improvements: "1. Write the plan first\n\n   It saved a day.\n" }));
+    const parts = { review: { retro: { wentWell: [{ markdown: "- Pairing worked" }, { markdown: "> Fast reviews" }], improvements: [{ markdown: "1. Pair more" }] } } };
+    const report = await call(site, parts);
+    const { retro } = review(site);
+    assert.equal(retro.wentWell, "* Pairing worked\n* > Fast reviews\n");
+    assert.equal(retro.improvements, "1. Write the plan first\n\n   It saved a day.\n2. Pair more\n");
+    assert.deepEqual(blocksOf(retro.wentWell).map((block) => [block.type, block.children.length]), [["ul", 2]]);
+    assert.deepEqual(blocksOf(retro.improvements).map((block) => [block.type, block.children.length]), [["ol", 2]]);
+    assert.deepEqual(report.review.changes, ["3 retro entries"]);
+    const first = snapshot(site);
+    assert.equal((await call(site, parts)).review.action, "keep");
+    assert.deepEqual(snapshot(site), first);
+    edit(site, REVIEW, (doc) => {
+      doc.retro.wentWell = resave(doc.retro.wentWell);
+      doc.retro.improvements = resave(doc.retro.improvements);
+    });
+    const saved = snapshot(site);
+    assert.equal((await call(site, parts)).review.action, "keep");
+    assert.deepEqual(snapshot(site), saved);
+  });
+
   it("recognises an entry and a Call notes body that hold a web address with underscores after Tina links it", async () => {
     const site = await sprintSite();
     const url = "https://dev.azure.com/acme/web/_workitems/edit/412";

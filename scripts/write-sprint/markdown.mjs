@@ -88,8 +88,9 @@ export const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim().t
 // What can trail a web address: punctuation, and the marks that close an emphasis around it.
 const ADDRESS_TAIL = /[?!.,:;*_~`'")]+$/;
 
-// Markdown as the words it shows: escapes, link wrappers, list marks and emphasis marks gone. A field Tina has saved again
-// then still compares equal to the text it was written from. An escaped character is kept, as it is literal.
+// Markdown as the words it shows: escapes, link wrappers, the list, quote and heading marks a line starts with (nested ones
+// too) and emphasis marks gone. A field Tina has saved again then still compares equal to the text it was written from. An
+// escaped character is kept, as it is literal.
 export function plainText(markdown) {
   const escaped = [];
   const restore = (text) => text.replace(/\u0000(\d+)\u0000/g, (_, index) => escaped[index]);
@@ -98,7 +99,7 @@ export function plainText(markdown) {
     .replace(/\\([!-/:-@[-`{-~])/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
     .replace(/!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, "$1")
     .replace(/<((?:https?:\/\/|mailto:)[^>\s]*)>/gi, "$1")
-    .replace(/^[ \t]*(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+/gm, "")
+    .replace(/^[ \t]*(?:(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+)+/gm, "")
     // Tina escapes the marks inside a web address it links, so the address keeps its marks. Its trailing run loses them and keeps its punctuation.
     .split(WEB_ADDRESS)
     .map((part, index) => (index % 2 ? restore(part).replace(ADDRESS_TAIL, (tail) => tail.replace(/[*_~`]+/g, "")) : part.replace(/[*_~`]+/g, "")))
@@ -170,16 +171,16 @@ export function appendBullets(column, entries) {
   const known = new Set(markdownUnits(held).map(bare));
   const fresh = [];
   for (const entry of entries) {
-    const text = String(entry).trim();
+    // An entry becomes an item of the column's list, so a list mark it starts with is dropped rather than nested in the bullet.
+    const text = String(entry).trim().replace(/^(?:[-+*]|\d+[.)])[ \t]+/, "");
     if (!text || known.has(bare(text))) continue;
     known.add(bare(text));
     fresh.push(text);
   }
   if (!fresh.length) return { markdown: column, added: 0 };
   const body = held.trimEnd();
-  const chunk = body.split(/\n[ \t]*\n/).pop().split("\n");
-  const marks = chunk.map((line) => MARKER.exec(line)).filter(Boolean);
-  const top = marks.length ? marks.filter((mark) => mark[1].length === Math.min(...marks.map((each) => each[1].length))).pop() : null;
+  // The column's last block read whole, so a last item that runs to a second paragraph still gives the list's mark.
+  const top = MARKER.exec(markdownUnits(body).at(-1) ?? "");
   const ordered = top ? /^(\d+)([.)])$/.exec(top[2]) : null;
   const mark = (index) => (ordered ? `${Number(ordered[1]) + index + 1}${ordered[2]}` : top ? top[2] : "*");
   const bullets = fresh.map((text, index) => {

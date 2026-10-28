@@ -35,6 +35,8 @@ describe("markdown read as the words it shows", () => {
     assert.equal(plainText("Shipped\\\nthe fix"), "Shipped the fix");
     assert.equal(plainText("<https://example.com/x> and ![alt](/a.png)"), "https://example.com/x and alt");
     assert.equal(plainText("## Heading\n> quote\n1. one"), "Heading quote one");
+    assert.equal(plainText("* - a\n  > > b\n3. # c"), "a b c");
+    assert.equal(plainText("* \\- a literal dash"), "- a literal dash");
   });
 
   it("reads a nested list as the same words after Tina saves it again, however deep it goes", () => {
@@ -123,6 +125,18 @@ describe("bullets appended to a rich-text column", () => {
     assert.equal(appendBullets("", ["line one\nline two"]).markdown, "* line one\n  line two\n");
   });
 
+  it("drops a list mark an entry starts with, so the entry is an item of the list and a second run finds it", () => {
+    const entries = ["- Pairing worked", "1. Fast reviews", "> Quoted"];
+    const once = appendBullets("", entries);
+    assert.equal(once.markdown, "* Pairing worked\n* Fast reviews\n* > Quoted\n");
+    assert.deepEqual(appendBullets(once.markdown, entries), { markdown: once.markdown, added: 0 });
+  });
+
+  it("goes on in the list's own mark under a last item that runs to a second paragraph", () => {
+    assert.equal(appendBullets("1. First\n\n   more on first\n", ["Second"]).markdown, "1. First\n\n   more on first\n2. Second\n");
+    assert.equal(appendBullets("- a\n\n  more\n", ["b"]).markdown, "- a\n\n  more\n- b\n");
+  });
+
   it("returns the column as it was when every entry is already there, in any case, spacing or markup", () => {
     const column = "* **A** b\n* [Link text](https://example.com)\n";
     assert.deepEqual(appendBullets(column, ["a b", "LINK   text", "  "]), { markdown: column, added: 0 });
@@ -136,6 +150,8 @@ describe("bullets appended to a rich-text column", () => {
       ["Just words\n", ["c"], ["p", "ul"], ["c"]],
       ["- a\n  - nested\n", ["b"], ["ul"], ["a", "b"]],
       ["* a\n\n* b\n", ["c"], ["ul"], ["a", "b", "c"]],
+      ["", ["- Pairing worked"], ["ul"], ["Pairing worked"]],
+      ["1. First\n\n   more on first\n", ["Second"], ["ol"], ["First", "Second"]],
     ];
     for (const [column, entries, types, items] of cases) {
       const { markdown } = appendBullets(column, entries);
