@@ -5,8 +5,8 @@ import { blank, isObject, list, note } from "./common.mjs";
 import { hasOutcome, setDetail } from "./details.mjs";
 import { addAttendees, appendBullets, bare, markdownFrom, squash } from "./markdown.mjs";
 import { STATUSES, UNFINISHED, firstBacklog, inScriptOrder, sortRows } from "./rows.mjs";
-import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey } from "./sections.mjs";
-import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, numberedGoals, rowsNamed, sectionEntries, snapshotSection } from "./call-view.mjs";
+import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, cardValue, placementIndex, snapshotKey, snapshotSection } from "./sections.mjs";
+import { GOAL_LABELS, RETRO_COLUMNS, asText, backlogRows, callNotesBlocks, numberedGoals, rowsNamed, sectionEntries } from "./call-view.mjs";
 
 // The fields each document of the call file may carry. Anything else is named in a note and ignored.
 const DOCUMENT_FIELDS = ["attendees", "goals", "items", "notes", "callNotes"];
@@ -283,7 +283,7 @@ function retro(doc, given, ctx) {
 
 // A card's value is replaced, because the call's figure is the later one.
 function snapshot(doc, given, ctx) {
-  const section = snapshotSection(doc);
+  const section = snapshotSection(list(doc.sections).filter(isObject));
   const cards = list(section?.items).filter(isObject);
   for (const [name, value] of Object.entries(given)) {
     if (value == null || value === "") continue;

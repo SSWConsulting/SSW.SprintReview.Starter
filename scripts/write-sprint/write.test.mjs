@@ -263,6 +263,17 @@ describe("figures and snapshot cards named by id", () => {
     assert.deepEqual(sections.slice(at, at + 5).map((section) => [section.heading, Boolean(section.subsection)]), [["Sprint Backlog", false], ["Carried over", true], ["Also carried", true], ["Funnel", false], [undefined, true]]);
   });
 
+  it("finds the section a placement names when the team changed its heading's case or spacing", async () => {
+    const site = makeSite(previousSprints);
+    edit(site, "content/sprint-review/sprint-8.json", (doc) => {
+      const backlog = doc.sections.find((section) => section.heading === "Sprint Backlog");
+      backlog.heading = "Sprint  backlog";
+    });
+    await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "funnel", title: "Funnel", type: "editable_table", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" })) });
+    const headings = readSite(site, REVIEW).sections.map((section) => section.heading);
+    assert.equal(headings[headings.indexOf("Sprint  backlog") + 1], "Funnel");
+  });
+
   it("keeps a custom section of an unknown type as a Text section and says so, and a missing type quietly", async () => {
     const { review, notes } = await written((data) => {
       data.custom_sections.push({ id: "risks", title: "Risks", type: "chart", content_hint: "Add the risks" }, { id: "wins", title: "Wins" });

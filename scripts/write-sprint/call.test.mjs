@@ -757,6 +757,15 @@ describe("call, Call notes blocks", () => {
     assert.deepEqual(found.slice(at, at + 5), ["Sprint Backlog", "Carried over", "Also carried", "Decisions", "Demo Schedule"]);
   });
 
+  it("finds the section a profile id names when the team changed its heading's case or spacing, as the list names it", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (doc.sections.find((section) => section.heading === "Sprint Backlog").heading = "Sprint  backlog"));
+    assert.equal(listed(site).review.sections.find((section) => section.heading === "Sprint  backlog").id, "sprint_backlog");
+    await call(site, { review: { callNotes: [{ heading: "Decisions", body: "We decided web#101 ships first.", placement: "after:sprint_backlog" }] } });
+    const found = headings(review(site));
+    assert.equal(found[found.indexOf("Sprint  backlog") + 1], "Decisions");
+  });
+
   it("goes below the figures a table_and_image section keeps under its table", async () => {
     const site = makeSite(previousSprints);
     await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "load-test", title: "Load test", type: "table_and_image", columns: ["Run", "p95"], placement: "after:sprint_backlog" })) });
@@ -974,6 +983,17 @@ describe("call, the snapshot", () => {
       'Review 9 has no snapshot card "unknown_card", so its value was skipped. Its cards are: Open Items, Committed (S10), Avg Velocity, Backlog Ready. The starter\'s cards are open_items, committed, avg_velocity, backlog_ready.',
       'review.snapshot["open_items"] must be a number or text, so it was skipped.',
     ]);
+  });
+
+  it("fills the Cards section write fills and no other, so a snapshot renamed in Tina is skipped by both", async () => {
+    const site = await sprintSite();
+    edit(site, REVIEW, (doc) => (sectionOf(doc, "Overall Project Snapshot").heading = "Project health"));
+    assert.deepEqual(listed(site).review.snapshot, {});
+    const report = await call(site, { review: { snapshot: { open_items: 41 } } });
+    assert.equal(report.review.action, "keep");
+    assert.match(report.notes[0], /^Review 9 has no snapshot card "open_items", so its value was skipped\. It has no snapshot cards\./);
+    await write(site);
+    assert.deepEqual(sectionOf(review(site), "Project health").items.map((card) => card.value), ["40", "36", "21.5", "134"]);
   });
 
   it("says a review with no cards has none", async () => {

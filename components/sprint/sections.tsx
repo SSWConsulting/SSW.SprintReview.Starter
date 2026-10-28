@@ -414,6 +414,8 @@ export type Group = { main: SectionBlock; subsections: SectionBlock[] };
 
 // A subsection joins the cell of the section above it, so their margins collapse as one section's.
 // A top Call notes block always starts a group, so it never joins the section above it.
+// NOTE: [28 Oct 2026] EK - scripts/write-sprint/sections.mjs copies this rule as joinsAbove() in placementIndex, because the writer
+// cannot import TypeScript. Change both together, or a section the writer places lands between a section and the subsections drawn with it.
 const grouped = (sections: Maybe<Maybe<SectionBlock>[]>) =>
   (sections ?? []).reduce<Group[]>((groups, section) => {
     if (!section || !rendererFor(section)) return groups;

@@ -5,7 +5,7 @@ import { aiRowsFrom, teamFrom, velocityRowsFrom } from "./extras.mjs";
 import { placeFigure } from "./figures.mjs";
 import { markdownFrom } from "./markdown.mjs";
 import { firstBacklog } from "./rows.mjs";
-import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue, customFigures, knownSectionIds, profileId, snapshotKey } from "./sections.mjs";
+import { CARD_IDS, FORECAST_IDS, H, REVIEW_IDS, cardKey, cardLabels, cardValue, customFigures, knownSectionIds, profileId, snapshotKey, snapshotSection } from "./sections.mjs";
 
 // The current Sprint's row, with the blanks filled from the board. Rows Claude sent keep their numbers.
 function velocityRows(part, computed, sprint) {
@@ -112,7 +112,7 @@ export function fill(sections, extras, kind, computed, { onlyEmpty = false } = {
     const values = new Map(Object.entries({ ...computed.snapshot, ...(average != null ? { "avg velocity": average } : {}) }).filter(([, value]) => value != null));
     const explicit = Object.entries(part.snapshot ?? {}).filter(([, value]) => value != null && value !== "");
     for (const [given, value] of explicit) values.set(snapshotKey(given), value);
-    const snapshot = find(H.snapshot, "cards");
+    const snapshot = snapshotSection(sections);
     if (!snapshot) {
       if (explicit.length) placed("the snapshot values", H.snapshot, "cards");
     } else {

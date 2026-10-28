@@ -538,7 +538,7 @@ The call file is one JSON object. A part it leaves out stays as it is.
 | `body` | string or `{ "markdown": string }` | Required. Plain text is escaped so it shows as typed. Use `{ "markdown": ... }` for formatting. |
 | `label` | string | The label on the block. The page shows FROM CALL when it is blank. |
 | `top` | boolean | `true` draws the block above Sprint Goals. |
-| `placement` | string | `after:<profile section id>`, read as `custom_sections[].placement` is, so the block goes after that section's subsections too. It also takes the heading of a section the document holds. |
+| `placement` | string | `after:<profile section id>`, read as `custom_sections[].placement` is, so the block goes after that section's subsections too. The id finds the section whose heading is the profile's, ignoring case and spacing, as the list does. It also takes the heading of a section the document holds. |
 
 ### What a call writes
 
@@ -584,8 +584,8 @@ figure. Nothing else people typed is replaced.
   it shows as typed. A column's entries are its top-level list items and its paragraphs. A list nested under an item
   belongs to that item, so an entry with one is skipped on a second run, and `call --sprint` counts it as one entry.
 - `snapshot`: The value replaces the card's and is written as `write` writes a card, so a number rounds to one decimal.
-  The cards are those of the Overall Project Snapshot, or of the first Cards section when the review has none by that
-  name. It skips a key that names no card, with a note that lists the cards.
+  The cards are those of the Cards section headed Overall Project Snapshot, the one `write` fills, so a snapshot renamed
+  in Tina has none and the call skips its keys. It skips a key that names no card, with a note that lists the cards.
 
 The run as a whole:
 

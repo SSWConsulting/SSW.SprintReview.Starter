@@ -1,7 +1,7 @@
 // The sections of a Sprint file: the layout carried from last Sprint, the default layouts, and the profile's custom sections.
 
 import { isObject, keep, list, note, oneDecimal } from "./common.mjs";
-import { bodyFrom } from "./markdown.mjs";
+import { bodyFrom, squash } from "./markdown.mjs";
 import { figureTitles, figuresPlaceholder } from "./figures.mjs";
 import { memberFromLine } from "./extras.mjs";
 import { words } from "./rows.mjs";
@@ -39,6 +39,11 @@ export const FORECAST_IDS = {
 // Parts of the page the starter always draws, so a profile switch cannot hide them.
 export const FIXED_IDS = ["sprint_details", "sprint_retrospective", "references", "forecast_sprint_details", "forecast_references"];
 
+// Whether two headings are the same section's, ignoring case and spacing. The call list names a section by its profile id on this
+// rule, so a placement that names that id must find the section by it too.
+export const sameHeading = (a, b) => squash(a) === squash(b);
+export const idOfHeading = (ids, heading) => Object.entries(ids).find(([, name]) => sameHeading(name, heading))?.[0] ?? null;
+
 // The profile id a figure's `section` names in a document. A forecast also reads `ai_stats` as `forecast_ai_stats`.
 export const profileId = (id, ids) => [id, `forecast_${id}`].find((each) => Object.hasOwn(ids, each));
 export const knownSectionIds = (customs) => [...Object.keys(REVIEW_IDS), ...Object.keys(FORECAST_IDS), ...list(customs).map((custom) => custom?.id).filter(Boolean)];
@@ -66,6 +71,8 @@ export const CARD_IDS = { open_items: "open items", committed: "committed", avg_
 // The card key for a key of review.snapshot: a card id, else a label spelling the writer has seen.
 export const snapshotKey = (given) => (Object.hasOwn(CARD_IDS, given) ? CARD_IDS[given] : cardKey(given));
 export const cardValue = (value) => (typeof value === "number" ? String(oneDecimal(value)) : String(value));
+// The Cards section write fills with the snapshot values, and the one call fills. A snapshot renamed in Tina is neither.
+export const snapshotSection = (sections) => sections.find((section) => section?.heading === H.snapshot && section._template === "cards");
 
 // Last Sprint's section from the older starter, made into the template the SSW starter uses.
 function modernise(section) {
@@ -224,13 +231,14 @@ export function placementIndex(sections, placement, { what, kind, ids, byHeading
   if (/^(forecast_)?sprint_(goals|details)$/.test(after ?? "")) return 0;
   if (/sprint_retrospective$|references$/.test(after ?? "")) return sections.length;
   const anchor = after ? ids[after] ?? ids[`forecast_${after}`] : null;
-  let index = anchor ? sections.findIndex((section) => section.heading === anchor) : -1;
-  if (index === -1 && after && byHeading) index = sections.findIndex((section) => String(section.heading ?? "").trim().toLowerCase() === after.trim().toLowerCase());
+  let index = anchor ? sections.findIndex((section) => sameHeading(section.heading, anchor)) : -1;
+  if (index === -1 && after && byHeading) index = sections.findIndex((section) => sameHeading(section.heading, after));
   if (index === -1) {
     if (after) note(`${what} asked to go after "${after}", which this ${kind} does not have, so it went at the end.`);
     index = sections.length - 1;
   }
-  // A subsection draws with the section above it (a top Call notes block never does), so a section put between them would take it.
+  // NOTE: [28 Oct 2026] EK - Copy of grouped() in components/sprint/sections.tsx, which draws a subsection with the section above it
+  // except a top Call notes block. Change both together, or a section placed here takes the subsection that follows it on the page.
   const joinsAbove = (section) => section?.subsection && !(section._template === "callNotes" && section.top);
   let next = index + 1;
   while (joinsAbove(sections[next])) next += 1;

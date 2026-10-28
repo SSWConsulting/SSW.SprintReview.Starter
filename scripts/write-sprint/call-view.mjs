@@ -4,7 +4,7 @@
 import { isObject, list } from "./common.mjs";
 import { attendeeNames, markdownUnits, squash } from "./markdown.mjs";
 import { firstBacklog } from "./rows.mjs";
-import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, H, cardKey } from "./sections.mjs";
+import { CARD_IDS, FORECAST_IDS, REVIEW_IDS, cardKey, idOfHeading, snapshotSection } from "./sections.mjs";
 import { SITE_STATUSES } from "./statuses.mjs";
 
 // NOTE: [22 Oct 2026] EK - The outcomes of GOAL_STATUSES in tina/collections/shared.ts. call.test.mjs checks them against
@@ -63,10 +63,9 @@ export function rowsNamed(rows, given) {
 // has none, because the file stores none, so it is named by its heading.
 export function sectionEntries(doc, kind) {
   const ids = kind === "review" ? REVIEW_IDS : FORECAST_IDS;
-  const idOf = (heading) => Object.entries(ids).find(([, name]) => squash(name) === squash(heading))?.[0] ?? null;
   const entries = [{ id: kind === "review" ? "sprint_details" : "forecast_sprint_details", heading: "Sprint Details", where: "details", fromCall: isObject(doc.details) ? asText(doc.details.fromCall) : "" }];
   for (const section of sections(doc).filter((each) => each._template !== "callNotes")) {
-    entries.push({ id: idOf(section.heading), heading: asText(section.heading), where: "section", section, fromCall: asText(section.fromCall) });
+    entries.push({ id: idOfHeading(ids, section.heading), heading: asText(section.heading), where: "section", section, fromCall: asText(section.fromCall) });
   }
   if (kind === "review") entries.push({ id: "sprint_retrospective", heading: "Sprint Retrospective", where: "retro", fromCall: isObject(doc.retro) ? asText(doc.retro.fromCall) : "" });
   return entries;
@@ -74,16 +73,10 @@ export function sectionEntries(doc, kind) {
 
 export const callNotesBlocks = (doc) => sections(doc).filter((section) => section._template === "callNotes");
 
-// The Overall Project Snapshot, else the first Cards section.
-export const snapshotSection = (doc) => {
-  const cards = sections(doc).filter((section) => section._template === "cards");
-  return cards.find((section) => squash(section.heading) === squash(H.snapshot)) ?? cards[0];
-};
-
 // The snapshot's values by card id, for the cards that are one of the starter's.
 function snapshotOf(doc) {
   const values = {};
-  for (const card of list(snapshotSection(doc)?.items).filter(isObject)) {
+  for (const card of list(snapshotSection(sections(doc))?.items).filter(isObject)) {
     const id = Object.entries(CARD_IDS).find(([, key]) => key === cardKey(card.label))?.[0];
     if (id) values[id] = asText(card.value);
   }
