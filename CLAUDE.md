@@ -13,7 +13,7 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 ## Where a change goes
 
 - A team's changes go in the files its site owns. A team served from a content folder (by `dev:team`, or as a TinaCloud
-  content repo) owns only that folder: `content/`, `public/uploads/` and `.claude/`, so a change to the colours or the
+  content repo) owns only that folder: `content/`, `public/uploads/` and `.claude/CLAUDE.md`, so a change to the colours or the
   custom section types reaches every team. A standalone site, a team's own copy of this repo, also owns
   `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx` and the colours in
   `components/email/theme.ts`. Everything else is starter code. Fix it in this repo
