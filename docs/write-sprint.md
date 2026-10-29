@@ -71,8 +71,8 @@ Every file a caller hands the writer carries `"format": 1`: the cache, the extra
 
 - A file with no `format`, or one that is not a whole number, is refused.
 - A file with a format newer than the writer reads is refused, and the message names it: `... is input format 2,
-  and this writer reads format 1`. The fix is to merge the starter's latest changes into the site (`git merge
-  starter/main`, then `npm ci`) and run again.
+  and this writer reads format 1`. The fix is to merge a reviewed starter commit into the site (`CLAUDE.md`,
+  Pulling starter changes) and run again.
 - A field of the cache or the extras typed as an array in the tables below that holds an object, a string or a number is
   refused, and the message names the field: `... has "items" as an object, and it must be an array`. `null` reads as left
   out.

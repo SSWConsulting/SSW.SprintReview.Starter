@@ -344,9 +344,13 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 
 ## Pulling starter changes
 
-A site made from this starter takes updates with `git merge starter/main`, then `npm ci` and `npm run migrate`,
-and commits what the migration changed with the merge. `scripts/migrate.mjs` runs every file in
-`scripts/migrations/` in name order over the folders each one names. It reads every file before it writes any, so a
-broken file stops the run with nothing changed. `--dry-run` writes nothing, and `--json` prints the result for
-scripts. `npm run write-sprint` runs the same migrations before each write and stops if one does not settle. Captions
-and Text bodies were strings and stay as they are, now read as markdown, so they need no migration.
+Anyone can push this repo's main, so a site made from this starter merges one reviewed commit, never `starter/main`
+itself. Fetch, read the sha with `git rev-parse starter/main`, and show the person every file `git diff --raw
+--no-renames "$(git merge-base HEAD <sha>)" <sha>` lists outside `content/` and `public/`, plus every agent file,
+`HEAD` file and link. Once they approve, `git merge <sha>`, then `npm ci` and `npm run migrate`, and commit what the
+migration changed with the merge. The prepare-sprint-review skill's tina-site.md, "Update a site from the starter",
+has the full steps. `scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders
+each one names. It reads every file before it writes any, so a broken file stops the run with nothing changed.
+`--dry-run` writes nothing, and `--json` prints the result for scripts. `npm run write-sprint` runs the same
+migrations before each write and stops if one does not settle. Captions and Text bodies were strings and stay as
+they are, now read as markdown, so they need no migration.

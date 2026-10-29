@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Brings every saved document up to the starter's current schema by running each migration in scripts/migrations,
-// in name order. Run it after every `git merge starter/main`. A migration only changes what is still in an older
+// in name order. Run it after every starter merge. A migration only changes what is still in an older
 // shape, so running it again changes nothing. `npm run write-sprint` runs it before every write.
 //
 //   npm run migrate                convert every file in place

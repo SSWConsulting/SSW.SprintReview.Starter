@@ -199,7 +199,7 @@ describe("the Settings patch's format", () => {
   });
 
   it("is refused when it is newer than the writer reads, and the message names it", async () => {
-    await assert.rejects(patch({ format: 2, teamName: "X" }), /input\.json is input format 2, and this writer reads format 1\. Merge the starter's latest changes into the site/);
+    await assert.rejects(patch({ format: 2, teamName: "X" }), /input\.json is input format 2, and this writer reads format 1\. Merge a reviewed starter commit into the site/);
   });
 
   it("must be a whole number of 1 or more", async () => {

@@ -297,8 +297,9 @@ ones included.
 
 ## Pulling starter changes
 
-A site made from this starter takes an update with `git merge starter/main`, then `npm ci`, then
-`npm run migrate`. Commit what the migration changed together with the merge, and run `npm run dev` once to
+Anyone can push this repo's main, so a site made from this starter merges one commit someone has reviewed. Read
+its sha with `git rev-parse starter/main` after a fetch, check the files it changes, then `git merge <sha>`,
+`npm ci` and `npm run migrate`. `CLAUDE.md` lists the files to check. Commit what the migration changed together with the merge, and run `npm run dev` once to
 commit `tina/tina-lock.json` if it changed. `npm run write-sprint` runs the same migrations before it writes.
 
 Some updates change the shape of what a Sprint file stores. Each of those ships a migration in

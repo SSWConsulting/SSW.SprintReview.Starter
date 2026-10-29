@@ -649,7 +649,7 @@ describe("a bad input", () => {
     const cache = variant("cache.json", (data) => (data.format = 2));
     const result = untouched(makeSite(oldShapeSprints), ["--cache", cache], /input format 2, and this writer reads format 1/);
     assert.match(result.stderr, /^ERROR: /);
-    assert.match(result.stderr, /git merge starter\/main/);
+    assert.match(result.stderr, /reviewed starter commit/);
   });
 
   it("refuses a newer extras format", () => {
