@@ -283,22 +283,25 @@ export function parsePrepareArgs(argv, cwd = process.cwd()) {
   return options;
 }
 
+const MANIFESTS = ["package.json", "package-lock.json"];
+
 // Why the checkout needs `npm ci`, or null. npm writes node_modules/.package-lock.json when an install finishes, so a folder
-// without one, or with one older than package-lock.json, holds an install that stopped or that predates the lock.
-export function installReason(root, lockChanged) {
+// without one, or with one older than package.json or package-lock.json, holds an install that stopped or that predates them.
+export function installReason(root, manifestsChanged) {
   const modules = join(root, "node_modules");
   if (!existsSync(modules)) return "node_modules is missing";
-  if (lockChanged) return "package-lock.json changed";
+  if (manifestsChanged) return "package.json or package-lock.json changed";
   try {
-    if (statSync(join(modules, ".package-lock.json")).mtimeMs >= statSync(join(root, "package-lock.json")).mtimeMs) return null;
+    const installed = statSync(join(modules, ".package-lock.json")).mtimeMs;
+    if (MANIFESTS.every((file) => installed >= statSync(join(root, file)).mtimeMs)) return null;
   } catch {}
-  return "the last install did not finish, or predates package-lock.json";
+  return "the last install did not finish, or predates package.json or package-lock.json";
 }
 
-// Whether package-lock.json differs between `since` and HEAD. A commit git cannot compare counts as changed.
-const lockChangedSince = (root, since) => {
+// Whether package.json or package-lock.json differs between `since` and HEAD. A commit git cannot compare counts as changed.
+const manifestsChangedSince = (root, since) => {
   if (!since) return false;
-  const diff = spawnSync("git", ["diff", "--name-only", since, "HEAD", "--", "package-lock.json"], { cwd: root, encoding: "utf8" });
+  const diff = spawnSync("git", ["diff", "--name-only", since, "HEAD", "--", ...MANIFESTS], { cwd: root, encoding: "utf8" });
   return diff.status !== 0 || diff.stdout.trim() !== "";
 };
 
@@ -324,7 +327,7 @@ async function prepare(root, { content, since }) {
     const problem = validateContentFolder(content);
     if (problem) fail(problem);
   }
-  const reason = installReason(root, lockChangedSince(root, since));
+  const reason = installReason(root, manifestsChangedSince(root, since));
   if (reason) {
     console.log(`Running npm ci (${reason}).`);
     const { command, args, options } = npmCommand();

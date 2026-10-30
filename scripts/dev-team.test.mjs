@@ -411,11 +411,13 @@ describe("parsePrepareArgs", () => {
 });
 
 describe("installReason", () => {
-  const install = (name, { modules = true, marker = true, markerAge = 0 } = {}) => {
+  const install = (name, { modules = true, marker = true, markerAge = 0, manifestAge = 0 } = {}) => {
     const root = join(base, name);
     mkdirSync(join(root, "node_modules"), { recursive: true });
     writeFileSync(join(root, "package-lock.json"), "{}");
     utimesSync(join(root, "package-lock.json"), 1000, 1000);
+    writeFileSync(join(root, "package.json"), "{}");
+    utimesSync(join(root, "package.json"), 1000 + manifestAge, 1000 + manifestAge);
     if (marker) {
       writeFileSync(join(root, "node_modules/.package-lock.json"), "{}");
       utimesSync(join(root, "node_modules/.package-lock.json"), 1000 + markerAge, 1000 + markerAge);
@@ -424,7 +426,7 @@ describe("installReason", () => {
     return root;
   };
 
-  it("is null when the install is newer than the lock and the lock did not change", () => {
+  it("is null when the install is newer than package.json and the lock, and neither changed", () => {
     assert.equal(installReason(install("install-fresh"), false), null);
   });
 
@@ -432,13 +434,17 @@ describe("installReason", () => {
     assert.equal(installReason(install("install-missing", { modules: false }), false), "node_modules is missing");
   });
 
-  it("names a lock that changed since the commit the caller started from", () => {
-    assert.equal(installReason(install("install-lock", { markerAge: 10 }), true), "package-lock.json changed");
+  it("names package.json or the lock changing since the commit the caller started from", () => {
+    assert.equal(installReason(install("install-lock", { markerAge: 10 }), true), "package.json or package-lock.json changed");
   });
 
   it("names an install that never finished or is older than the lock", () => {
     assert.match(installReason(install("install-no-marker", { marker: false }), false), /did not finish/);
     assert.match(installReason(install("install-old", { markerAge: -10 }), false), /did not finish/);
+  });
+
+  it("names an install older than package.json, even when the lock is older still", () => {
+    assert.match(installReason(install("install-old-manifest", { markerAge: 5, manifestAge: 10 }), false), /predates package\.json/);
   });
 });
 
