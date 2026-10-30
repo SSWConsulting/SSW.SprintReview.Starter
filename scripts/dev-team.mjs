@@ -67,6 +67,9 @@ export function validateContentFolder(folder, root = starterRoot, paths = path) 
   return null;
 }
 
+// Windows names the variable Path.
+const pathKey = (env) => Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+
 // Tina joins SPRINT_CONTENT_TINA_PATH onto tina/ and SPRINT_CONTENT_PUBLIC_PATH onto the starter root.
 export function teamEnv(root, folder) {
   return {
@@ -74,6 +77,12 @@ export function teamEnv(root, folder) {
     SPRINT_CONTENT_TINA_PATH: relative(join(root, "tina"), folder),
     SPRINT_CONTENT_PUBLIC_PATH: relative(root, join(folder, "public")),
   };
+}
+
+// The environment tinacms dev runs in. Only npm puts node_modules/.bin on PATH, and `next` is found there.
+export function devEnv(root, folder, env = process.env) {
+  const key = pathKey(env);
+  return { ...env, [key]: `${join(root, "node_modules", ".bin")}${delimiter}${env[key] ?? ""}`, ...teamEnv(root, folder) };
 }
 
 export function devCommand(root, { port, tinaPort, datalayerPort }, platform = process.platform) {
@@ -334,14 +343,14 @@ const manifestsChangedSince = (root, since) => {
 export function npmCommand(execPath = process.execPath, platform = process.platform, env = process.env, exists = existsSync) {
   const bin = dirname(execPath);
   const windows = platform === "win32";
-  const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+  const key = pathKey(env);
   const beside = join(bin, windows ? "npm.cmd" : "npm");
   // A bare node build, such as the one npx fetches, ships no npm, so the npm on PATH runs instead.
   const command = exists(beside) ? beside : windows ? "npm.cmd" : "npm";
   return {
     command: windows ? `"${command}"` : command,
     args: ["ci"],
-    options: { shell: windows, env: { ...env, [pathKey]: `${bin}${delimiter}${env[pathKey] ?? ""}` } },
+    options: { shell: windows, env: { ...env, [key]: `${bin}${delimiter}${env[key] ?? ""}` } },
   };
 }
 
@@ -410,11 +419,11 @@ async function main() {
   const { command, args, options: spawnOptions } = devCommand(starterRoot, options);
   const child = spawn(command, args, {
     cwd: starterRoot,
-    env: { ...process.env, ...teamEnv(starterRoot, options.content) },
+    env: devEnv(starterRoot, options.content),
     stdio: "inherit",
     ...spawnOptions,
   });
-  console.log(`Serving ${options.content} at http://localhost:${options.port} (editor at /admin).`);
+  console.log(`Starting ${options.content} at http://localhost:${options.port} (editor at /admin).`);
 
   let cleaned = false;
   const cleanUp = () => {

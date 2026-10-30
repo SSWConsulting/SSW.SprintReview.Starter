@@ -8,7 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path, { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, writeState, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
+import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, writeState, detectRunning, devCommand, devEnv, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
 import { contentFolder, runMigrations } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
@@ -80,6 +80,21 @@ describe("teamEnv", () => {
     const env = teamEnv("/work/starter", "/work/starter/.claude/teams/a");
     assert.equal(env.SPRINT_CONTENT_TINA_PATH, "../.claude/teams/a");
     assert.equal(env.SPRINT_CONTENT_PUBLIC_PATH, ".claude/teams/a/public");
+  });
+});
+
+describe("devEnv", () => {
+  it("puts node_modules/.bin first on PATH, so next is found without npm", () => {
+    const env = devEnv("/s", "/t/a", { PATH: "/usr/bin", HOME: "/h" });
+    assert.equal(env.PATH, `${join("/s", "node_modules", ".bin")}${delimiter}/usr/bin`);
+    assert.equal(env.HOME, "/h");
+    assert.equal(env.SPRINT_CONTENT_DIR, "/t/a");
+  });
+
+  it("extends the PATH variable under the name Windows gave it", () => {
+    const env = devEnv("/s", "/t/a", { Path: "/windows" });
+    assert.equal(env.Path, `${join("/s", "node_modules", ".bin")}${delimiter}/windows`);
+    assert.equal("PATH" in env, false);
   });
 });
 
@@ -614,6 +629,8 @@ describe("the launcher from the command line", { skip: process.platform === "win
       assert.equal(readFileSync(file(LOCK_BACKUP), "utf8"), ORIGINAL_LOCK);
       assert.equal(fake.env.SPRINT_CONTENT_DIR, team);
       assert.equal(fake.cwd, file());
+      assert.equal(fake.env.PATH.split(delimiter)[0], file("node_modules/.bin"));
+      assert.match(await waitFor("the first line", () => served.stdout()), /^Starting /);
       assert.deepEqual(fake.args, ["dev", "-p", String(tinaPort), "--datalayer-port", String(datalayerPort), "-c", `next dev -p ${port}`]);
       const status = JSON.parse(run(file(), ["status", "--json"]).stdout);
       assert.deepEqual(status, { running: true, contentDir: team, port, pid: served.launcher.pid, reason: status.reason });
