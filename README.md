@@ -299,7 +299,7 @@ ones included.
 
 Anyone can push this repo's main, so a site made from this starter merges one commit someone has reviewed, never
 `starter/main` itself, and never pulls from the starter. After a fetch, read its sha with `git rev-parse starter/main`
-and show the files it changes. `CLAUDE.md` lists the ones to check. Once that sha is approved, run
+and show the files it changes. `CLAUDE.md` lists the ones to check and points to the full steps. Once that sha is approved, run
 `git merge --no-ff <sha>`, `npm ci`, `npm run migrate` and `npm run dev`. A clean merge commits itself, so commit what the
 migration changed, and `tina/tina-lock.json` if it changed, as a second commit. `npm run write-sprint` runs the same
 migrations before it writes.

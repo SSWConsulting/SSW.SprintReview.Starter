@@ -350,8 +350,10 @@ person every path `git diff --raw --no-renames --ignore-submodules=none "$(git m
 outside `content/` (`public/` counts, because the dev server serves it beside `/admin`), plus every agent file, `HEAD`
 file and link. Once they approve that sha, `git merge --no-ff <sha>`, then `npm ci`, `npm run migrate` and `npm run dev`.
 A clean merge commits itself, so commit what the migration changed, and `tina/tina-lock.json` if it changed, as a second
-commit. The prepare-sprint-review skill's tina-site.md, "Update a site from the starter", has the full steps. `scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders
-each one names. It reads every file before it writes any, so a broken file stops the run with nothing changed.
+commit. A merge that stops on a conflict commits once the conflicts are settled, with the migration's changes in it.
+The prepare-sprint-review skill's tina-site.md, "Update a site from the starter", has the full steps.
+`scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders each one names.
+It reads every file before it writes any, so a broken file stops the run with nothing changed.
 `--dry-run` writes nothing, and `--json` prints the result for scripts. `npm run write-sprint` runs the same
 migrations before each write and stops if one does not settle. Captions and Text bodies were strings and stay as
 they are, now read as markdown, so they need no migration.
