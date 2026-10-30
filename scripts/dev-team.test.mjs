@@ -348,6 +348,16 @@ describe("gitHeadLock", () => {
   });
 });
 
+describe("the committed tina-lock.json", () => {
+  const committed = gitHeadLock(join(import.meta.dirname, ".."));
+
+  // A SIGKILLed launcher leaves tinacms free to rewrite the lock with a team's publicFolder. Anyone who commits that breaks
+  // TinaCloud media, so this fails on HEAD, which a running dev:team never changes.
+  it("keeps the media publicFolder at public", { skip: !committed }, () => {
+    assert.equal(JSON.parse(committed).schema.config.media.tina.publicFolder, "public");
+  });
+});
+
 describe("migrate --content", () => {
   it("is null without the flag", () => assert.equal(contentFolder(["--dry-run"]), null));
 
