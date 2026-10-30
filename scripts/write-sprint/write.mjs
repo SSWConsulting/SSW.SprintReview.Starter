@@ -266,7 +266,7 @@ function writeReview(plan) {
   const delivered = followDelivered(existingReview, sprint, doneBefore, points(firstBacklog(existingReview)?.items ?? [], "done"));
   if (delivered) changes.push(delivered);
   fillDetails(existingReview, reviewDetails, reviewReferences, `Review ${sprint}`);
-  fill(existingReview.sections ?? [], extras, "review", computed, { onlyEmpty: true });
+  fill(existingReview.sections ?? [], extras, "review", computed, { onlyEmpty: true, carriedFrom: previousReview?.doc?.sections });
   const changed = JSON.stringify(existingReview) !== before;
   if (changed) save(here.review, existingReview);
   return { number: sprint, action: changed ? "refresh" : "check", changes, filled: changed && !changes.length };
@@ -322,7 +322,7 @@ function writeForecast(plan) {
     changes.push(...refreshRows(existingForecast, forecastRows, "forecast", { number: sprint + 1, knownTitles, knownLinks }));
   }
   fillDetails(existingForecast, forecastDetails, forecastReferences, `Forecast ${sprint + 1}`);
-  fill(existingForecast.sections ?? [], extras, "forecast", computed, { onlyEmpty: true });
+  fill(existingForecast.sections ?? [], extras, "forecast", computed, { onlyEmpty: true, carriedFrom: previousForecast?.sections });
   const changed = JSON.stringify(existingForecast) !== before;
   if (changed) save(next.forecast, existingForecast);
   if (!nextItems.length) return { number: sprint + 1, action: changed ? "fill" : "keep" };

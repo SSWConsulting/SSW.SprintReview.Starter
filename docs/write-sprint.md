@@ -54,9 +54,10 @@ A command the writer does not know prints this help and an `ERROR: Unknown comma
    nothing in N+1 yet. If it exists, it takes the board's plan once the board has Sprint N+1 items.
 5. Prints `NOTE:` lines for every assumption it made.
 
-The writer never replaces anything people typed. On an existing file the extras only fill blank slots: an empty
-list, an empty Figures body, a blank card or caption, a missing detail. A FROM CALL note, a recording link and a
-retro are never written. A second run with the same inputs changes nothing.
+The writer never replaces anything people typed, except the caption or headings of a Table with no rows when a capture
+fills it, and then a note quotes what it replaced. On an existing file the extras only fill blank slots: an empty
+list, an empty Figures body, a Table with no rows, a blank card or caption, a missing detail. A FROM CALL note, a
+recording link and a retro are never written. A second run with the same inputs changes nothing.
 
 `call` is the one command that writes a FROM CALL note or a retro. It runs after the meeting and writes them from the
 call's own notes, and a person adds the recording link in Tina.
@@ -180,6 +181,7 @@ that has nothing to add leaves the file out.
 | `references` | array of `{ label, url }` | Links beyond the SSW rule and the Project Portal, which the page draws itself. A link either of those already holds is dropped. A link that is not http, https, mailto, tel or a path on the site is left out, with a note. |
 | `custom_sections` | array | The profile's extra sections (below). |
 | `figures` | array | Captured figures (below). |
+| `tables` | array | Captured tables (below). |
 | `review` | object | Values for the review (below). |
 | `forecast` | object | Values for the forecast (below). |
 
@@ -187,7 +189,7 @@ that has nothing to add leaves the file out.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
-| `id` | string | Names the section when `title` is missing. A figure's `section` names the section by this id. |
+| `id` | string | Names the section when `title` is missing. A figure's or table's `section` names the section by this id. |
 | `title` | string | The heading. A section whose heading is already there is not added twice. |
 | `type` | string | `image_zone` is a Figures section. `editable_table` is a Table. `table_and_image` is a Table followed by a Figures section drawn as its subsection. A missing `type` is a Text section. Any other value is a Text section too, with a note. |
 | `columns` | array of strings | The Table's column headings. Each entry is a string, or an object with `label`, `title` or `name`. None means no header row. |
@@ -206,6 +208,24 @@ that has nothing to add leaves the file out.
 | `caption` | string or `{ "markdown": string }` | Plain text is escaped so it shows as typed. Use `{ "markdown": ... }` for formatting. The first paragraph sits in the figure's frame, so leave `Figure:` out. |
 | `sourceLabel`, `sourceUrl` | string | The dashboard's name and link, ending the caption as ` - label`, linked. They do not carry between Sprints. |
 | `in` | `"review"`, `"forecast"` or `"both"` | `review` when missing. |
+
+`tables[]`, one per captured table:
+
+| Field | Type | Meaning |
+| ----- | ---- | ------- |
+| `section` | string | Required. The Table it fills: the `id` of an `editable_table` or `table_and_image` custom section (for a `table_and_image`, its Table), or the heading of a Table the document holds, matched ignoring case, for a Table a team added in Tina. A section the document does not have is reported as not placed, unless the profile switched it off. An id the writer does not know is reported, with the table ids it does. |
+| `rows` | array | Required. One array of cells per row, left to right. A cell is a string or a number, and a number is written as its text. A cell keeps a link as typed (`web#42`, `[text](https://...)`), as a Tina cell does. A `null` cell is empty. A row with more or fewer cells than the Table has columns is still written, with a note. An entry with no row to write is skipped, with a note. |
+| `columns` | array of strings | The column headings. |
+| `caption` | string or `{ "markdown": string }` | The takeaway under the table. Plain text is escaped so it shows as typed. Use `{ "markdown": ... }` for formatting. The page adds `Table:`, so leave it out. |
+| `sourceLabel`, `sourceUrl` | string | The dashboard's name and link, ending the caption's first paragraph as ` - label`, linked, as for a figure. They carry only as part of the caption, which carries word for word. |
+| `in` | `"review"`, `"forecast"` or `"both"` | `review` when missing. |
+
+In a new document the rows, the caption and the columns replace the carried ones, because a carried caption holds last
+Sprint's numbers. A capture with no caption and no source link keeps the carried caption, and one with only a source link
+gets the link alone. Columns the capture leaves out keep what was carried. In an existing document a Table that already has rows is left as it is, and a note says the capture was not placed (a row
+of blank cells counts as no rows). A run that finds the rows it wrote last time says nothing. A Table with no rows takes
+the whole capture, its rows, caption and headings together, because a caption describes the rows under it. A note quotes
+any caption or headings it replaced that were not blank or still as carried from the earlier document.
 
 `review`:
 
@@ -244,6 +264,7 @@ that has nothing to add leaves the file out.
   "meeting": { "productOwner": "Sam Lee", "attendees": ["Sam Lee", "Priya Nair"], "to": "sam.lee@example.com", "cc": "" },
   "custom_sections": [{ "id": "demo-schedule", "title": "Demo Schedule", "type": "editable_table", "columns": ["Client", "Date"], "email": "both", "placement": "after:sprint_backlog" }],
   "figures": [{ "section": "ai_stats", "match": "Claude", "image": "/uploads/sprint-9/claude-stats.png", "caption": "Claude Code usage this Sprint", "in": "both" }],
+  "tables": [{ "section": "demo-schedule", "columns": ["Client", "Date"], "rows": [["Acme", "Mon 12 Jan"], ["Globex", "Thu 15 Jan"]], "caption": "Two demos booked", "sourceLabel": "Demo tracker", "sourceUrl": "https://example.com/demos" }],
   "review": { "velocity": [{ "sprint": 8, "committed": 26, "delivered": 24, "workingDays": 10 }], "aiTools": [{ "member": "Priya Nair", "tools": "Claude Code", "planUsed": 62 }], "snapshot": { "backlog_ready": 134 } },
   "forecast": { "capacity": "~27 pts", "publicHolidays": [{ "date": "2026-01-26", "name": "Example Day" }] }
 }
@@ -258,7 +279,8 @@ section keeps its heading, look and placeholder. A Table also keeps its column h
 block its label and `top`. The content starts empty: backlog rows, Figures bodies, Table rows, Call notes bodies, list
 entries, card values, velocity and Team rows, and the body of a Text section unless it is small print. Metrics and
 Progress sections keep their rows, with last Sprint's figure as the baseline. When the cache names the team, the new AI
-Tool Usage rows start from the tools each person had last Sprint.
+Tool Usage rows start from the tools each person had last Sprint. A Table's rows start empty, and `tables` (above)
+fills them, replacing the carried headings and caption as that section says.
 
 The Product Owner, the attendees, the email's To and Cc, the References and a forecast's scope wording carry too.
 A FROM CALL note, a recording link and a retro never do.
@@ -268,14 +290,15 @@ A FROM CALL note, a recording link and a retro never do.
 `node scripts/write-sprint.mjs inspect --json` reads the site and prints one JSON object. It writes nothing. The
 skill's `status` uses it, so no other script needs to read the shape of a Sprint file.
 
-A caller reads `inputFormats`, `commands`, `samples` and `lines`. The other fields are for a person reading the output,
-and they can change without a new input format.
+A caller reads `inputFormats`, `commands`, `extras`, `samples` and `lines`. The other fields are for a person reading
+the output, and they can change without a new input format.
 
 | Field | Type | Meaning |
 | ----- | ---- | ------- |
 | `root` | string | The site folder. |
 | `inputFormats` | array of integers | The input formats this writer reads. |
 | `commands` | array of strings | The commands this writer runs. A caller checks it holds every command it calls, and tells the person to update the site when one is missing. |
+| `extras` | array of strings | The top-level extras fields this writer reads. A caller that sends a field missing from it tells the person to update the site, because an older writer ignores a field it does not know. |
 | `teamName` | string or null | From Settings. |
 | `reviews`, `forecasts` | array of integers | The Sprint numbers on disk, oldest first. |
 | `samples` | `{ settings, files }` | `settings` is true while Settings still hold the starter's sample team (`SSW.ExampleApp`). `files` lists the site-relative path of each starter sample file still in `content/` (`content/sprint-review/sprint-12.json`, `content/sprint-forecast/sprint-13.json`), so a caller moves exactly those and holds no path of its own. A file is a sample while it carries the starter's marker: the review its recording link, the forecast a member of its team. A Sprint 12 or 13 the team wrote is not listed. |
@@ -285,7 +308,7 @@ and they can change without a new input format.
 | `migrations.files` | array | The migration report per file: `path`, `changes` and `left`, each a list of `{ migration, message }`. |
 | `newestReview` | object or null | The newest review: `number`, `meetingLooksDone` and `signs`, which lists `a recording link`, `retro entries` and `goal outcomes` as they apply. |
 | `problems` | array of strings | A file `inspect` could not read. The rest of the report is still filled. |
-| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller prints the writer's own wording and reads only `inputFormats`, `commands` and `samples`. |
+| `lines` | array of strings | The report as the lines the command prints without `--json`, so a caller prints the writer's own wording and reads only `inputFormats`, `commands`, `extras` and `samples`. |
 
 Without `--json` it prints those lines.
 

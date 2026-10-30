@@ -25,7 +25,10 @@ function checkInput(data, name) {
 // changed the site, so the cache and extras readers refuse it first. null reads as left out.
 const CACHE_ARRAYS = ["items", "next_sprint_items", "ready_backlog_items", "team"];
 const ITEM_ARRAYS = ["assignees", "labels_or_tags"];
-const EXTRAS_ARRAYS = ["references", "custom_sections", "figures"];
+const EXTRAS_ARRAYS = ["references", "custom_sections", "figures", "tables"];
+// Every top-level field of the extras file, in the order docs/write-sprint.md lists them. `inspect` reports it, so a caller can tell a
+// writer too old to read a field it sends. A field the writer starts reading goes here, and inspect.test.mjs fails until it does.
+export const EXTRAS_FIELDS = ["format", "statusMap", "sections", "simple", "meeting", ...EXTRAS_ARRAYS, "review", "forecast"];
 const REVIEW_ARRAYS = ["goals", "committed", "velocity", "aiTools", "publicHolidays"];
 const FORECAST_ARRAYS = ["goals", "publicHolidays", "team", "addFromReady"];
 const KINDS = { object: "an object", string: "a string", number: "a number", boolean: "true or false" };
@@ -117,6 +120,7 @@ function checkExtras(extras, name) {
   checkArrays(extras.review, REVIEW_ARRAYS, "review.", name);
   checkArrays(extras.forecast, FORECAST_ARRAYS, "forecast.", name);
   list(extras.custom_sections).forEach((section, index) => checkArrays(section, ["columns"], `custom_sections[${index}].`, name));
+  list(extras.tables).forEach((table, index) => checkArrays(table, ["rows", "columns"], `tables[${index}].`, name));
   return extras;
 }
 

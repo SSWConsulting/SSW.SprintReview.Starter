@@ -10,7 +10,7 @@ const oldFigures = (section) =>
 // heading for the title, the picture, and the paragraph straight under it as the caption. Change this writer with that reader.
 // See lib/figures.ts.
 
-const joinWords = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0] ?? "");
+export const joinWords = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0] ?? "");
 
 // What an empty Figures section says on the page. Titles name what to paste, so a team that titles its figures keeps seeing them.
 export const figuresPlaceholder = (heading, titles) =>
@@ -29,14 +29,20 @@ function figureTitle(capture) {
   return /^(claude|copilot)$/i.test(match) ? `${match[0].toUpperCase()}${match.slice(1).toLowerCase()} Stats` : "";
 }
 
-// One captured figure as markdown blocks: the title, the picture, and the caption with the source link after its first paragraph.
-function figureMarkdown({ title, image, caption, sourceLabel, sourceUrl }) {
+// A caption with its source link ending the first paragraph as ` - label`, linked. With no paragraph to end, the link stands alone.
+// A Table capture's caption is built the same way.
+export function captionWithSource({ caption, sourceLabel, sourceUrl }) {
   const label = typeof sourceLabel === "string" ? sourceLabel.trim() : "";
   const url = typeof sourceUrl === "string" ? sourceUrl.trim() : "";
   const source = label ? (url && safeLink(url) ? `[${escapePlain(label).replace(/]/g, "\\]")}](${destination(url)})` : escapePlain(label)) : "";
   const rest = caption.trim() ? caption.trim().split(/\n{2,}/) : [];
   const first = rest.length && isParagraph(rest[0]) ? rest.shift().trim() : "";
-  return [title && `### ${escapePlain(title).replace(/(\s)(#+)$/, "$1\\$2")}`, `![](${destination(image)})`, first && source ? `${first} - ${source}` : first || source, ...rest].filter(Boolean).join("\n\n");
+  return [first && source ? `${first} - ${source}` : first || source, ...rest].filter(Boolean).join("\n\n");
+}
+
+// One captured figure as markdown blocks: the title, the picture, and the caption with the source link after its first paragraph.
+function figureMarkdown({ title, image, caption, sourceLabel, sourceUrl }) {
+  return [title && `### ${escapePlain(title).replace(/(\s)(#+)$/, "$1\\$2")}`, `![](${destination(image)})`, captionWithSource({ caption, sourceLabel, sourceUrl })].filter(Boolean).join("\n\n");
 }
 
 // Adds a capture to a Figures section's body. A body that already holds the figure, by its image or its title, is left as

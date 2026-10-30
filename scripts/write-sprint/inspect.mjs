@@ -5,7 +5,7 @@ import { loadMigrations, runMigrations } from "../migrate.mjs";
 import { COMMANDS } from "./commands.mjs";
 import { list, readIfExists } from "./common.mjs";
 import { docFile, docPaths, requireSite, sprintNumbers } from "./files.mjs";
-import { INPUT_FORMATS } from "./input.mjs";
+import { EXTRAS_FIELDS, INPUT_FORMATS } from "./input.mjs";
 import { leftLines } from "./migrate-site.mjs";
 import { meetingSigns, recordingUrlOf } from "./details.mjs";
 
@@ -71,7 +71,7 @@ export async function inspectSite(root) {
           null
         );
 
-  const result = { root, inputFormats: INPUT_FORMATS, commands: COMMANDS, teamName: settings?.teamName ?? null, reviews, forecasts, samples, migrations, newestReview, problems };
+  const result = { root, inputFormats: INPUT_FORMATS, commands: COMMANDS, extras: EXTRAS_FIELDS, teamName: settings?.teamName ?? null, reviews, forecasts, samples, migrations, newestReview, problems };
   return { ...result, lines: inspectLines(result) };
 }
 
