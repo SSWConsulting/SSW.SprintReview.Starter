@@ -44,4 +44,5 @@ yarn-error.log*
 
 # written by `npm run dev:team` while it runs
 /.dev-team.json
+/.dev-team.json.*.tmp
 /.dev-team-tina-lock.json

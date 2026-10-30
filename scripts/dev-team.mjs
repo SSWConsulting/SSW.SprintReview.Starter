@@ -13,7 +13,8 @@
 // then migrates the content folder.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { copyFileSync, existsSync, linkSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import path, { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -182,12 +183,30 @@ export function listenerRunsFrom(root, port, lsof = runLsof) {
   });
 }
 
-const readState = (root) => {
+const readRawState = (root) => {
   try {
-    return JSON.parse(readFileSync(join(root, STATE_FILE), "utf8"));
+    return readFileSync(join(root, STATE_FILE));
   } catch {
     return null;
   }
+};
+
+// null for a missing, empty or unparseable state file.
+const parseState = (raw) => {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+const readState = (root) => parseState(readRawState(root));
+
+// A launcher that read a stale file must not delete the fresh one another launcher wrote in its place.
+const removeStateIfUnchanged = (root, raw) => {
+  try {
+    if (readFileSync(join(root, STATE_FILE)).equals(raw)) rmSync(join(root, STATE_FILE), { force: true });
+  } catch {}
 };
 
 const restoreLock = (root) => {
@@ -219,22 +238,28 @@ const recoverLock = (root, headLock, log) => {
 // A state file whose launcher died (SIGKILL, power cut) left the lock rewritten: put it back before anything else.
 // Returns the folder a live launcher is still serving, or null.
 export function claimCheckout(root, isAlive = launcherRunning, { headLock = gitHeadLock, log = console.log } = {}) {
-  const state = readState(root);
+  const raw = readRawState(root);
+  const state = parseState(raw);
   if (state && isAlive(state.pid)) return state.contentDir;
-  if (state) rmSync(join(root, STATE_FILE), { force: true });
+  // An unreadable file counts as stale too, or writeState would refuse to claim the checkout for good.
+  if (raw) removeStateIfUnchanged(root, raw);
   recoverLock(root, headLock, log);
   return null;
 }
 
-// Takes the checkout for this launcher. The state file is created only if absent, so of two launchers started at once
-// past refuseIfRunning, the second gets false instead of overwriting the first's claim.
+// Takes the checkout for this launcher. The file is written whole beside the state file and linked into place, so it is
+// never seen partial, and of two launchers started at once past refuseIfRunning the second gets false instead of overwriting.
 export function writeState(root, state) {
+  const temp = join(root, `${STATE_FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`);
   try {
-    writeFileSync(join(root, STATE_FILE), `${JSON.stringify(state, null, 2)}\n`, { flag: "wx" });
+    writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`);
+    linkSync(temp, join(root, STATE_FILE));
     return true;
   } catch (error) {
     if (error.code === "EEXIST") return false;
     throw error;
+  } finally {
+    rmSync(temp, { force: true });
   }
 }
 

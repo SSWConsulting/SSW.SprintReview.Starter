@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path, { delimiter, join } from "node:path";
@@ -143,6 +143,14 @@ describe("writeState", () => {
     assert.equal(writeState(root, { contentDir: "/t/b", pid: 2 }), false);
     assert.equal(JSON.parse(readFileSync(join(root, STATE_FILE), "utf8")).contentDir, "/t/a");
   });
+
+  it("leaves only the state file behind, whether it claimed the checkout or not", () => {
+    const root = join(base, "state-tidy");
+    mkdirSync(root, { recursive: true });
+    writeState(root, { pid: 1 });
+    writeState(root, { pid: 2 });
+    assert.deepEqual(readdirSync(root), [STATE_FILE]);
+  });
 });
 
 describe("claimCheckout", () => {
@@ -192,6 +200,25 @@ describe("claimCheckout", () => {
     assert.equal(claimCheckout(root, () => false, { headLock: () => null, log: () => {} }), null);
     assert.equal(readFileSync(join(root, "tina/tina-lock.json"), "utf8"), "rewritten");
     assert.equal(existsSync(join(root, LOCK_BACKUP)), false);
+  });
+
+  for (const [name, content] of [["empty", ""], ["not JSON", '{"pid": 1, "contentD']]) {
+    it(`treats a ${name} state file as stale, so the next launcher can claim the checkout`, () => {
+      const root = site(`unreadable-${name.replace(" ", "-")}`);
+      writeFileSync(join(root, STATE_FILE), content);
+      assert.equal(claimCheckout(root, () => true, { headLock: () => null, log: () => {} }), null);
+      assert.equal(existsSync(join(root, STATE_FILE)), false);
+      assert.equal(writeState(root, { pid: 2 }), true);
+    });
+  }
+
+  it("keeps a state file another launcher wrote after this one read the stale one", () => {
+    const root = site("replaced");
+    writeFileSync(join(root, STATE_FILE), JSON.stringify({ pid: 1, contentDir: "/t/a" }));
+    const fresh = JSON.stringify({ pid: 2, contentDir: "/t/b" });
+    // The liveness check runs between the read and the removal, where the other launcher gets in.
+    assert.equal(claimCheckout(root, () => (writeFileSync(join(root, STATE_FILE), fresh), false), { headLock: () => null, log: () => {} }), null);
+    assert.equal(readFileSync(join(root, STATE_FILE), "utf8"), fresh);
   });
 
   it("stays quiet when there is no backup", () => {
