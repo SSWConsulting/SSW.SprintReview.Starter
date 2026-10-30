@@ -297,10 +297,12 @@ ones included.
 
 ## Pulling starter changes
 
-Anyone can push this repo's main, so a site made from this starter merges one commit someone has reviewed. Read
-its sha with `git rev-parse starter/main` after a fetch, check the files it changes, then `git merge <sha>`,
-`npm ci` and `npm run migrate`. `CLAUDE.md` lists the files to check. Commit what the migration changed together with the merge, and run `npm run dev` once to
-commit `tina/tina-lock.json` if it changed. `npm run write-sprint` runs the same migrations before it writes.
+Anyone can push this repo's main, so a site made from this starter merges one commit someone has reviewed, never
+`starter/main` itself, and never pulls from the starter. After a fetch, read its sha with `git rev-parse starter/main`
+and show the files it changes. `CLAUDE.md` lists the ones to check. Once that sha is approved, run
+`git merge --no-ff <sha>`, `npm ci`, `npm run migrate` and `npm run dev`. A clean merge commits itself, so commit what the
+migration changed, and `tina/tina-lock.json` if it changed, as a second commit. `npm run write-sprint` runs the same
+migrations before it writes.
 
 Some updates change the shape of what a Sprint file stores. Each of those ships a migration in
 `scripts/migrations/`, and `npm run migrate` runs every one in order. A migration only touches a file still

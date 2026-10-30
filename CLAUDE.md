@@ -345,11 +345,12 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 ## Pulling starter changes
 
 Anyone can push this repo's main, so a site made from this starter merges one reviewed commit, never `starter/main`
-itself. Fetch, read the sha with `git rev-parse starter/main`, and show the person every file `git diff --raw
---no-renames "$(git merge-base HEAD <sha>)" <sha>` lists outside `content/` and `public/`, plus every agent file,
-`HEAD` file and link. Once they approve, `git merge <sha>`, then `npm ci` and `npm run migrate`, and commit what the
-migration changed with the merge. The prepare-sprint-review skill's tina-site.md, "Update a site from the starter",
-has the full steps. `scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders
+itself, and never runs `git pull` from the starter. Fetch, read the sha with `git rev-parse starter/main`, and show the
+person every path `git diff --raw --no-renames --ignore-submodules=none "$(git merge-base HEAD <sha>)" <sha>` lists
+outside `content/` (`public/` counts, because the dev server serves it beside `/admin`), plus every agent file, `HEAD`
+file and link. Once they approve that sha, `git merge --no-ff <sha>`, then `npm ci`, `npm run migrate` and `npm run dev`.
+A clean merge commits itself, so commit what the migration changed, and `tina/tina-lock.json` if it changed, as a second
+commit. The prepare-sprint-review skill's tina-site.md, "Update a site from the starter", has the full steps. `scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders
 each one names. It reads every file before it writes any, so a broken file stops the run with nothing changed.
 `--dry-run` writes nothing, and `--json` prints the result for scripts. `npm run write-sprint` runs the same
 migrations before each write and stops if one does not settle. Captions and Text bodies were strings and stay as
