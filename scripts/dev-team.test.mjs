@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path, { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { EXIT, LOCK_BACKUP, STATE_FILE, UsageError, claimCheckout, writeState, detectRunning, devCommand, gitHeadLock, graphqlPort, installReason, launcherRunning, listenerFolders, listening, listenerRunsFrom, npmCommand, parseArgs, parsePrepareArgs, stopTree, teamEnv, validateContentFolder, windowsCommand } from "./dev-team.mjs";
-import { contentFolder } from "./migrate.mjs";
+import { contentFolder, runMigrations } from "./migrate.mjs";
 
 const base = mkdtempSync(join(tmpdir(), "dev-team-"));
 after(() => rmSync(base, { recursive: true, force: true }));
@@ -332,6 +332,25 @@ describe("migrate --content", () => {
   it("refuses a flag with no folder", () => {
     assert.throws(() => contentFolder(["--content"]), /needs a folder/);
     assert.throws(() => contentFolder(["--content", "--dry-run"]), /needs a folder/);
+  });
+
+  it("never reads or writes through a symlink that leaves the folder", async () => {
+    const team = makeFolder("migrate-links");
+    const outside = join(base, "migrate-outside");
+    mkdirSync(join(outside, "notes"), { recursive: true });
+    writeFileSync(join(outside, "victim.json"), '{"old":true}\n');
+    writeFileSync(join(outside, "secret.txt"), "not json");
+    writeFileSync(join(outside, "notes/other.json"), '{"old":true}\n');
+    mkdirSync(join(team, "content/sprint-review"));
+    writeFileSync(join(team, "content/sprint-review/own.json"), '{"old":true}\n');
+    symlinkSync(join(outside, "victim.json"), join(team, "content/sprint-review/victim.json"));
+    symlinkSync(join(outside, "secret.txt"), join(team, "content/sprint-review/secret.json"));
+    symlinkSync(join(outside, "notes"), join(team, "content/sprint-forecast"));
+    const migrations = [{ name: "001-test", collections: ["sprint-review", "sprint-forecast"], migrate: (doc) => (doc.old ? (delete doc.old, { changes: ["moved"], left: [] }) : { changes: [], left: [] }) }];
+    const report = await runMigrations(team, { migrations });
+    assert.deepEqual(report.changed, ["content/sprint-review/own.json"]);
+    assert.equal(readFileSync(join(outside, "victim.json"), "utf8"), '{"old":true}\n');
+    assert.equal(readFileSync(join(outside, "notes/other.json"), "utf8"), '{"old":true}\n');
   });
 });
 

@@ -9,7 +9,7 @@
 //   npm run migrate -- --content <folder>   migrate a team's content folder instead of this site
 
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,9 +29,18 @@ export async function loadMigrations(folder = join(here, "migrations")) {
   return Promise.all(names.map(async (name) => ({ name: name.replace(/\.mjs$/, ""), ...(await import(pathToFileURL(join(folder, name)).href)) })));
 }
 
+// A team's content repo can commit a symlink, so a file whose real path leaves the folder is skipped, never read or written.
 const jsonFiles = (root, collection) => {
+  const top = realpathSync(root) + sep;
+  const inside = (name) => {
+    try {
+      return realpathSync(join(root, "content", collection, name)).startsWith(top);
+    } catch {
+      return false;
+    }
+  };
   try {
-    return readdirSync(join(root, "content", collection)).filter((name) => name.endsWith(".json")).sort();
+    return readdirSync(join(root, "content", collection)).filter((name) => name.endsWith(".json") && inside(name)).sort();
   } catch {
     return [];
   }
