@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path, { delimiter, join } from "node:path";
@@ -527,27 +527,161 @@ describe("npmCommand", () => {
   });
 });
 
-describe("status and prepare from the command line", () => {
-  const launcher = join(import.meta.dirname, "dev-team.mjs");
-  const run = (...args) => spawnSync(process.execPath, [launcher, ...args], { encoding: "utf8" });
+// A copy of the launcher and what it runs, in a root of its own: the real checkout may be serving a dev server, and these
+// tests start, stop and recover launchers. tinacms is a stand-in that records how it was called and stays up until `stop` holds an exit code.
+const ORIGINAL_LOCK = '{"original":true}\n';
+const FAKE_TINACMS = `#!${process.execPath}
+const fs = require("node:fs");
+fs.writeFileSync("tina/tina-lock.json", "rewritten by tinacms");
+fs.writeFileSync("fake-tinacms.json", JSON.stringify({ pid: process.pid, args: process.argv.slice(2), cwd: process.cwd(), env: process.env }));
+setInterval(() => fs.existsSync("stop") && process.exit(Number(fs.readFileSync("stop", "utf8"))), 20);
+`;
+
+const scratchRoot = (name, { installed = true } = {}) => {
+  const root = join(realpathSync(base), name);
+  const here = import.meta.dirname;
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  for (const file of ["dev-team.mjs", "migrate.mjs"]) copyFileSync(join(here, file), join(root, "scripts", file));
+  cpSync(join(here, "migrations"), join(root, "scripts", "migrations"), { recursive: true });
+  mkdirSync(join(root, "tina"));
+  writeFileSync(join(root, "tina/tina-lock.json"), ORIGINAL_LOCK);
+  for (const file of ["package.json", "package-lock.json"]) {
+    writeFileSync(join(root, file), "{}");
+    utimesSync(join(root, file), 1000, 1000);
+  }
+  mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
+  writeFileSync(join(root, "node_modules/.bin/tinacms"), FAKE_TINACMS, { mode: 0o755 });
+  if (installed) {
+    writeFileSync(join(root, "node_modules/.package-lock.json"), "{}");
+    utimesSync(join(root, "node_modules/.package-lock.json"), 2000, 2000);
+  }
+  // npmCommand takes the npm beside process.execPath, so the preload points execPath at this folder to run a failing npm.
+  mkdirSync(join(root, "bin"));
+  writeFileSync(join(root, "bin/npm"), '#!/bin/sh\necho "$@" > npm-args\nexit "${FAKE_NPM_EXIT:-0}"\n', { mode: 0o755 });
+  writeFileSync(join(root, "preload.mjs"), 'process.execPath = process.env.FAKE_EXEC_PATH;\n');
+  return root;
+};
+
+const waitFor = async (what, ready) => {
+  for (let i = 0; i < 500; i++) {
+    const value = ready();
+    if (value) return value;
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  throw new Error(`Timed out waiting for ${what}.`);
+};
+
+describe("the launcher from the command line", { skip: process.platform === "win32" }, () => {
+  const run = (root, args, { fakeNpm = false, env = {} } = {}) =>
+    spawnSync(process.execPath, [...(fakeNpm ? ["--import", join(root, "preload.mjs")] : []), join(root, "scripts/dev-team.mjs"), ...args], {
+      encoding: "utf8",
+      env: { ...process.env, FAKE_EXEC_PATH: join(root, "bin/node"), ...env },
+    });
+
+  let ports = 55000;
+  // Starts the launcher with tinacms faked, waits until the stand-in is up, and kills both whatever the test does.
+  const serve = async (name, test) => {
+    const root = scratchRoot(name);
+    const team = makeFolder(`${name}-team`);
+    const [port, tinaPort, datalayerPort] = [ports++, ports++, ports++];
+    const launcher = spawn(process.execPath, [join(root, "scripts/dev-team.mjs"), "--content", team, "--port", port, "--tina-port", tinaPort, "--datalayer-port", datalayerPort], { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    launcher.stdout.on("data", (chunk) => (stdout += chunk));
+    const exited = new Promise((done) => launcher.once("exit", (code, signal) => done({ code, signal })));
+    const file = (...parts) => join(root, ...parts);
+    try {
+      const fake = await waitFor("tinacms to start", () => existsSync(file("fake-tinacms.json")) && JSON.parse(readFileSync(file("fake-tinacms.json"), "utf8")));
+      await test({ root, team, port, tinaPort, datalayerPort, launcher, exited, fake, stdout: () => stdout, file });
+    } finally {
+      launcher.kill("SIGKILL");
+      try {
+        process.kill(-JSON.parse(readFileSync(file("fake-tinacms.json"), "utf8")).pid, "SIGKILL");
+      } catch {}
+    }
+  };
+
+  const assertCleanedUp = ({ file }) => {
+    assert.equal(readFileSync(file("tina/tina-lock.json"), "utf8"), ORIGINAL_LOCK);
+    assert.equal(existsSync(file(LOCK_BACKUP)), false);
+    assert.equal(existsSync(file(STATE_FILE)), false);
+  };
+
+  it("claims the checkout, hands Tina the folder and the ports, and cleans up when tinacms exits, passing its exit code on", async () => {
+    await serve("serve-exit", async (served) => {
+      const { file, team, port, tinaPort, datalayerPort, fake } = served;
+      const state = JSON.parse(readFileSync(file(STATE_FILE), "utf8"));
+      assert.deepEqual(state, { ...state, contentDir: team, port, tinaPort, datalayerPort, pid: served.launcher.pid });
+      assert.equal(readFileSync(file(LOCK_BACKUP), "utf8"), ORIGINAL_LOCK);
+      assert.equal(fake.env.SPRINT_CONTENT_DIR, team);
+      assert.equal(fake.cwd, file());
+      assert.deepEqual(fake.args, ["dev", "-p", String(tinaPort), "--datalayer-port", String(datalayerPort), "-c", `next dev -p ${port}`]);
+      const status = JSON.parse(run(file(), ["status", "--json"]).stdout);
+      assert.deepEqual(status, { running: true, contentDir: team, port, pid: served.launcher.pid, reason: status.reason });
+      writeFileSync(file("stop"), "7");
+      assert.deepEqual(await served.exited, { code: 7, signal: null });
+      assertCleanedUp(served);
+    });
+  });
+
+  it("stops tinacms, restores the lock and exits 143 on SIGTERM", async () => {
+    await serve("serve-term", async (served) => {
+      served.launcher.kill("SIGTERM");
+      assert.deepEqual(await served.exited, { code: 143, signal: null });
+      assertCleanedUp(served);
+      assert.throws(() => process.kill(served.fake.pid, 0), { code: "ESRCH" });
+    });
+  });
 
   it("prints one JSON object for status --json and exits 0", () => {
-    const result = run("status", "--json");
+    const result = run(scratchRoot("status-idle"), ["status", "--json"]);
     assert.equal(result.status, 0);
-    const state = JSON.parse(result.stdout);
-    assert.deepEqual(Object.keys(state), ["running", "contentDir", "port", "pid", "reason"]);
-    assert.equal(typeof state.running, "boolean");
+    assert.deepEqual(JSON.parse(result.stdout), { running: false, contentDir: null, port: null, pid: null, reason: null });
   });
 
   it("refuses status without --json and prepare with an unknown option", () => {
-    assert.equal(run("status").status, EXIT.usage);
-    assert.equal(run("prepare", "--port", "3000").status, EXIT.usage);
+    const root = scratchRoot("usage");
+    assert.equal(run(root, ["status"]).status, EXIT.usage);
+    assert.equal(run(root, ["prepare", "--port", "3000"]).status, EXIT.usage);
   });
 
   it("refuses a content folder that is not one before it installs anything", () => {
-    const result = run("prepare", "--content", join(base, "no-such-folder"));
+    const root = scratchRoot("prepare-no-folder", { installed: false });
+    const result = run(root, ["prepare", "--content", join(base, "no-such-folder")], { fakeNpm: true });
     assert.equal(result.status, EXIT.usage);
     assert.match(result.stderr, /does not exist/);
+    assert.equal(existsSync(join(root, "npm-args")), false);
+  });
+
+  it("runs npm ci for an install that did not finish, and exits 0 when it works", () => {
+    const root = scratchRoot("prepare-install", { installed: false });
+    const result = run(root, ["prepare"], { fakeNpm: true });
+    assert.equal(result.status, 0);
+    assert.equal(readFileSync(join(root, "npm-args"), "utf8"), "ci\n");
+  });
+
+  it(`exits ${EXIT.install} when npm ci fails`, () => {
+    const root = scratchRoot("prepare-install-fails", { installed: false });
+    const result = run(root, ["prepare", "--content", makeFolder("prepare-install-fails-team")], { fakeNpm: true, env: { FAKE_NPM_EXIT: "1" } });
+    assert.equal(result.status, EXIT.install);
+    assert.match(result.stderr, /npm ci failed/);
+  });
+
+  it("migrates the content folder and exits 0", () => {
+    const root = scratchRoot("prepare-migrates");
+    const result = run(root, ["prepare", "--content", makeFolder("prepare-migrates-team")]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Skipped npm ci/);
+    assert.match(result.stdout, /Nothing to change/);
+  });
+
+  it(`exits ${EXIT.migrate} when a content file is not valid JSON`, () => {
+    const root = scratchRoot("prepare-migrate-fails");
+    const team = makeFolder("prepare-migrate-fails-team");
+    mkdirSync(join(team, "content/sprint-review"));
+    writeFileSync(join(team, "content/sprint-review/bad.json"), "{ not json");
+    const result = run(root, ["prepare", "--content", team]);
+    assert.equal(result.status, EXIT.migrate);
+    assert.match(result.stderr, /Nothing was changed/);
   });
 
   it("keeps the exit codes a caller tells failures apart by", () => {
