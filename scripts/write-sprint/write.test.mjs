@@ -90,7 +90,10 @@ describe("a first run", () => {
       "### Claude Stats\n\n![](/uploads/sprint-9/claude-stats.png)\n\nClaude Code usage this Sprint, 214 sessions - [Claude Code dashboard](https://example.com/claude)\n"
     );
     assert.deepEqual(sectionOf(review, "Demo Schedule").columns, ["Client", "Date", "Owner"]);
-    assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, []);
+    assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, [
+      { cells: ["Acme", "Mon 12 Jan", "Priya (web#101)"] },
+      { cells: ["Globex", "Thu 15 Jan", "[Jordan](https://example.com/people/jordan)"] },
+    ]);
     assert.deepEqual(
       sectionOf(review, "Recent Velocity").items.map(({ sprint, committed, delivered }) => [sprint, committed, delivered]),
       [[9, 24, 10], [8, 26, 24], [7, 20, 19]]
@@ -251,6 +254,49 @@ describe("figures and snapshot cards named by id", () => {
     assert.match(review.sections[at + 1].body, /^### Conversion\n\n!\[\]\(\/uploads\/sprint-9\/shot\.png\)/);
   });
 
+  it("places a custom section after the subsections of the section it follows, so the new section takes none of them", async () => {
+    const site = makeSite(previousSprints);
+    edit(site, "content/sprint-review/sprint-8.json", (doc) => {
+      const at = doc.sections.findIndex((section) => section.heading === "Sprint Backlog");
+      doc.sections.splice(at + 1, 0, { _template: "text", heading: "Carried over", subsection: true, body: "" }, { _template: "text", heading: "Also carried", subsection: true, body: "" });
+    });
+    await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" })) });
+    const { sections } = readSite(site, REVIEW);
+    const at = sections.findIndex((section) => section.heading === "Sprint Backlog");
+    assert.deepEqual(sections.slice(at, at + 5).map((section) => [section.heading, Boolean(section.subsection)]), [["Sprint Backlog", false], ["Carried over", true], ["Also carried", true], ["Funnel", false], [undefined, true]]);
+  });
+
+  it("keeps the profile's order for custom sections placed in the same spot", async () => {
+    const site = makeSite(previousSprints);
+    await write(site, {
+      extras: variant("extras.json", (data) =>
+        data.custom_sections.push(
+          { id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" },
+          { id: "churn", title: "Churn", type: "editable_table", columns: ["Month", "Rate"], email: "review_retro", placement: "after:sprint_backlog" },
+          { id: "intro", title: "Intro", email: "review_retro", placement: "after:sprint_goals" },
+          { id: "context", title: "Context", email: "review_retro", placement: "after:sprint_goals" }
+        )
+      ),
+    });
+    const { sections } = readSite(site, REVIEW);
+    const at = sections.findIndex((section) => section.heading === "Sprint Backlog");
+    const backlogSubsections = sections.slice(at + 1).findIndex((section) => !section.subsection);
+    const after = sections.slice(at + 1 + backlogSubsections, at + 4 + backlogSubsections);
+    assert.deepEqual(after.map((section) => [section.heading, Boolean(section.subsection)]), [["Funnel", false], [undefined, true], ["Churn", false]]);
+    assert.deepEqual(sections.slice(0, 2).map((section) => section.heading), ["Intro", "Context"]);
+  });
+
+  it("finds the section a placement names when the team changed its heading's case or spacing", async () => {
+    const site = makeSite(previousSprints);
+    edit(site, "content/sprint-review/sprint-8.json", (doc) => {
+      const backlog = doc.sections.find((section) => section.heading === "Sprint Backlog");
+      backlog.heading = "Sprint  backlog";
+    });
+    await write(site, { extras: variant("extras.json", (data) => data.custom_sections.push({ id: "funnel", title: "Funnel", type: "editable_table", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" })) });
+    const headings = readSite(site, REVIEW).sections.map((section) => section.heading);
+    assert.equal(headings[headings.indexOf("Sprint  backlog") + 1], "Funnel");
+  });
+
   it("keeps a custom section of an unknown type as a Text section and says so, and a missing type quietly", async () => {
     const { review, notes } = await written((data) => {
       data.custom_sections.push({ id: "risks", title: "Risks", type: "chart", content_hint: "Add the risks" }, { id: "wins", title: "Wins" });
@@ -262,7 +308,10 @@ describe("figures and snapshot cards named by id", () => {
   });
 
   it("says a custom section of another type holds no figure", async () => {
-    const { review, notes } = await written((data) => (data.figures = [{ section: "demo-schedule", ...shot() }]));
+    const { review, notes } = await written((data) => {
+      delete data.tables;
+      data.figures = [{ section: "demo-schedule", ...shot() }];
+    });
     assert.deepEqual(sectionOf(review, "Demo Schedule").tableRows, []);
     assert.ok(notes.some((note) => note.startsWith('Custom section "demo-schedule" holds no figure (its type is editable_table)')));
   });
@@ -324,6 +373,225 @@ describe("figures and snapshot cards named by id", () => {
     const cards = sectionOf(review, "Overall Project Snapshot").items;
     assert.equal(cards.length, 4);
     assert.deepEqual([cards[2], cards[3]], [{ label: "Avg Velocity", value: "20" }, { label: "Backlog Ready", value: "150" }]);
+  });
+});
+
+describe("captured tables", () => {
+  const ROWS = [["Acme", "Mon 12 Jan", "Priya (web#101)"], ["Globex", "Thu 15 Jan", "[Jordan](https://example.com/people/jordan)"]];
+  const cells = (rows) => rows.map((row) => ({ cells: row }));
+  const demo = (doc) => sectionOf(doc, "Demo Schedule");
+  const table = (extra) => ({ section: "demo-schedule", rows: ROWS, ...extra });
+  // Writes a new Sprint 9 (and 10) from the fixture extras with `tables` set to `tables`, unless `edit` is given.
+  const written = async (tables, { site = makeSite(), edit = () => {} } = {}) => {
+    const report = await write(site, {
+      extras: variant("extras.json", (data) => {
+        data.tables = tables;
+        edit(data);
+      }),
+    });
+    return { site, review: readSite(site, REVIEW), forecast: readSite(site, FORECAST), notes: report.notes };
+  };
+  const tableNotes = (notes) => notes.filter((each) => /table|tables\[\]|Demo Schedule/i.test(each));
+
+  it("fills a custom editable_table's rows, caption and source link in a new review, and leaves the forecast's alone", async () => {
+    const { review, forecast, notes } = await written([table({ caption: "Two demos booked", sourceLabel: "Demo tracker", sourceUrl: "https://example.com/demos" })]);
+    assert.deepEqual(demo(review).tableRows, cells(ROWS));
+    assert.equal(demo(review).caption, "Two demos booked - [Demo tracker](https://example.com/demos)\n");
+    assert.deepEqual(demo(review).columns, ["Client", "Date", "Owner"]);
+    assert.deepEqual(demo(forecast).tableRows, []);
+    assert.deepEqual(tableNotes(notes), []);
+  });
+
+  it("writes a number as its text, a null cell as an empty one, and a caption as typed", async () => {
+    const { review, notes } = await written([table({ rows: [["Acme", 12, null], ["Globex", 0.5, "web#42"]], caption: "Up 5% *so far*" })]);
+    assert.deepEqual(demo(review).tableRows, cells([["Acme", "12", ""], ["Globex", "0.5", "web#42"]]));
+    assert.equal(demo(review).caption, "Up 5% \\*so far\\*\n");
+    assert.deepEqual(tableNotes(notes), []);
+  });
+
+  it("keeps a markdown caption as written, and ends a source-only caption with the link alone", async () => {
+    const markdown = await written([table({ caption: { markdown: "**Two** demos" }, sourceLabel: "Demo tracker" })]);
+    assert.equal(demo(markdown.review).caption, "**Two** demos - Demo tracker\n");
+    const source = await written([table({ sourceLabel: "Demo tracker", sourceUrl: "https://example.com/demos" })]);
+    assert.equal(demo(source.review).caption, "[Demo tracker](https://example.com/demos)\n");
+  });
+
+  it("fills the Table half of a table_and_image and leaves its figures alone", async () => {
+    const { review } = await written([{ section: "funnel", columns: ["Step", "Rate"], rows: [["Visit", "100%"], ["Buy", "4%"]] }], {
+      edit: (data) => data.custom_sections.push({ id: "funnel", title: "Funnel", type: "table_and_image", columns: ["Step", "Rate"], email: "review_retro", placement: "after:sprint_backlog" }),
+    });
+    const at = review.sections.findIndex((section) => section.heading === "Funnel");
+    assert.deepEqual(review.sections[at].tableRows, cells([["Visit", "100%"], ["Buy", "4%"]]));
+    assert.equal(review.sections[at + 1]._template, "figures");
+    assert.equal(review.sections[at + 1].body, "");
+  });
+
+  it("takes a Table by its heading, ignoring case, when it is not in custom_sections", async () => {
+    const { review, notes } = await written([table({ section: "  demo SCHEDULE " })], { site: makeSite(previousSprints), edit: (data) => delete data.custom_sections });
+    assert.deepEqual(demo(review).tableRows, cells(ROWS));
+    assert.deepEqual(tableNotes(notes), []);
+  });
+
+  it("replaces the carried headings and caption on a new review, and keeps them when the capture has none", async () => {
+    const replaced = await written([table({ columns: ["Customer", "Day", "Who"], caption: "This Sprint's demos" })], { site: makeSite(previousSprints) });
+    assert.deepEqual(demo(replaced.review).columns, ["Customer", "Day", "Who"]);
+    assert.equal(demo(replaced.review).caption, "This Sprint's demos\n");
+    const kept = await written([table()], { site: makeSite(previousSprints) });
+    assert.deepEqual(demo(kept.review).columns, ["Client", "Date", "Owner"]);
+    assert.equal(demo(kept.review).caption, "Booked demos\n");
+    assert.deepEqual(demo(kept.review).tableRows, cells(ROWS));
+  });
+
+  it("puts a table for the forecast in the forecast only, and one for both in both", async () => {
+    const forecast = await written([table({ in: "forecast" })]);
+    assert.deepEqual(demo(forecast.review).tableRows, []);
+    assert.deepEqual(demo(forecast.forecast).tableRows, cells(ROWS));
+    const both = await written([table({ in: "both" })]);
+    assert.deepEqual(demo(both.review).tableRows, cells(ROWS));
+    assert.deepEqual(demo(both.forecast).tableRows, cells(ROWS));
+  });
+
+  it("writes a row with the wrong number of cells and names the table", async () => {
+    const { review, notes } = await written([table({ rows: [["Acme", "Mon 12 Jan"], ["Globex", "Thu 15 Jan", "Jordan"], ["Initech", "Fri 16 Jan", "Sam", "extra"]] })]);
+    assert.equal(demo(review).tableRows.length, 3);
+    assert.deepEqual(tableNotes(notes), ['"Demo Schedule" has 3 columns, but rows 1 and 3 do not have 3 cells. They were written as sent.']);
+  });
+
+  it("skips an entry with no usable rows, with a note", async () => {
+    const { review, notes } = await written([table({ rows: [] }), table({ rows: [{ not: "a list" }, []] })]);
+    assert.deepEqual(demo(review).tableRows, []);
+    assert.deepEqual(tableNotes(notes), [
+      "The demo-schedule table has no rows to place, so it was not placed.",
+      "The demo-schedule table has 2 row(s) that are empty or not a list of cells, so they were left out. tables[].rows takes one list of cells per row.",
+    ]);
+    assert.deepEqual((await written([{ section: "demo-schedule" }])).notes.filter((each) => each.includes("no rows")), ["The demo-schedule table has no rows to place, so it was not placed."]);
+  });
+
+  it("says when a table names a section it cannot place it in", async () => {
+    const { review, notes } = await written([
+      table({ section: "demo-schedul" }),
+      table({ section: "ai_stats" }),
+      table({ section: "forecast_the_team" }),
+      { rows: ROWS },
+      "not an object",
+    ]);
+    assert.deepEqual(demo(review).tableRows, []);
+    assert.deepEqual(tableNotes(notes), [
+      'tables[].section "demo-schedul" is not the id of an editable_table or table_and_image section, and this review holds no Table with that heading, so the demo-schedul table was not placed. The ids are: demo-schedule.',
+      'tables[].section "ai_stats" is not the id of an editable_table or table_and_image section, and this review holds no Table with that heading, so the ai_stats table was not placed. The ids are: demo-schedule.',
+      'tables[].section "forecast_the_team" names a section of the forecast, so the forecast_the_team table was not placed in this review.',
+      'A tables[] entry has no "section", so it was not placed. Name its section by id or heading (docs/write-sprint.md).',
+      "tables[] takes one object per table, so an entry that is not one was left out.",
+    ]);
+  });
+
+  it("says a custom section of another type holds no table", async () => {
+    const { notes } = await written([table({ section: "kpi-shots" })], { edit: (data) => data.custom_sections.push({ id: "kpi-shots", title: "KPI Screenshots", type: "image_zone" }) });
+    assert.ok(notes.includes('Custom section "kpi-shots" holds no table (its type is image_zone), so the kpi-shots table was not placed. Use type editable_table or table_and_image.'));
+  });
+
+  it("says when a custom table is not in the document the capture is for", async () => {
+    const { notes } = await written([table({ in: "both" })], { edit: (data) => (data.custom_sections[0].email = "review_retro") });
+    assert.deepEqual(tableNotes(notes), ['There is no "Demo Schedule" section in this forecast, so the demo-schedule table was not placed. Add the section in Tina if you want it.']);
+  });
+
+  it("stays quiet about a table for a section the profile switched off or a simple review left out", async () => {
+    const off = await written([table()], { edit: (data) => (data.sections = { ...data.sections, "demo-schedule": false }) });
+    assert.deepEqual(tableNotes(off.notes), []);
+    const simple = await written([table(), table({ section: "Demo Schedule" })], { edit: (data) => (data.simple = true) });
+    assert.deepEqual(tableNotes(simple.notes), []);
+  });
+
+  describe("on a review that exists", () => {
+    const TYPED = [["Typed", "Mon 1 Jan", "Sam"]];
+    const exists = async (change, tables = [table({ caption: "From the capture" })]) => {
+      const site = makeSite();
+      await write(site);
+      edit(site, REVIEW, (review) => change(demo(review)));
+      const report = await write(site, { extras: variant("extras.json", (data) => (data.tables = tables)) });
+      return { site, review: readSite(site, REVIEW), report };
+    };
+
+    it("leaves a Table that has rows as it is, and says the capture was not placed", async () => {
+      const { review, report } = await exists((each) => {
+        each.tableRows = cells(TYPED);
+        each.caption = "Typed caption\n";
+      });
+      assert.deepEqual(demo(review).tableRows, cells(TYPED));
+      assert.equal(demo(review).caption, "Typed caption\n");
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" already has rows, so the captured table was not placed. Delete its rows in Tina and run again to take the capture.']);
+    });
+
+    it("fills an empty Table whole, and quotes a caption people typed that the capture replaced", async () => {
+      const { review, report } = await exists((each) => {
+        each.tableRows = [];
+        each.caption = "Typed caption\n";
+        each.columns = ["Who", "When", "What"];
+      });
+      assert.deepEqual(demo(review).tableRows, cells(ROWS));
+      assert.equal(demo(review).caption, "From the capture\n");
+      assert.deepEqual(demo(review).columns, ["Who", "When", "What"]);
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" had no rows, so the capture replaced its caption "Typed caption". Put them back in Tina if they were meant to stay.']);
+    });
+
+    it("replaces a caption and headings still as carried from last Sprint when a later run brings the capture", async () => {
+      const site = makeSite(previousSprints);
+      await write(site, { extras: variant("extras.json", (data) => delete data.tables) });
+      assert.equal(demo(readSite(site, REVIEW)).caption, "Booked demos\n");
+      const report = await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ columns: ["Customer", "Day", "Who"], caption: "From the capture" })])) });
+      assert.deepEqual(demo(readSite(site, REVIEW)).tableRows, cells(ROWS));
+      assert.equal(demo(readSite(site, REVIEW)).caption, "From the capture\n");
+      assert.deepEqual(demo(readSite(site, REVIEW)).columns, ["Customer", "Day", "Who"]);
+      assert.deepEqual(tableNotes(report.notes), []);
+    });
+
+    it("fills a blank caption and missing headings, and counts a row of blank cells as no rows", async () => {
+      const { review } = await exists((each) => {
+        each.tableRows = [{ cells: ["", ""] }, {}];
+        each.caption = "";
+        delete each.columns;
+      }, [table({ columns: ["Client", "Date", "Owner"], caption: "From the capture" })]);
+      assert.deepEqual(demo(review).tableRows, cells(ROWS));
+      assert.equal(demo(review).caption, "From the capture\n");
+      assert.deepEqual(demo(review).columns, ["Client", "Date", "Owner"]);
+    });
+
+    it("says nothing on a second run that finds the rows it wrote itself", async () => {
+      const site = makeSite();
+      await write(site);
+      const first = snapshot(site);
+      const report = await write(site);
+      assert.deepEqual(snapshot(site), first);
+      assert.deepEqual(tableNotes(report.notes), []);
+    });
+
+    it("names a caption that is not markdown text without quoting it", async () => {
+      const { review, report } = await exists((each) => {
+        each.tableRows = [];
+        each.caption = { type: "root", children: [{ type: "p", children: [{ type: "text", text: "Typed" }] }] };
+      });
+      assert.equal(demo(review).caption, "From the capture\n");
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" had no rows, so the capture replaced its caption. Put them back in Tina if they were meant to stay.']);
+    });
+
+    it("takes the capture's headings over typed ones on an empty Table, and quotes them", async () => {
+      const { review, report } = await exists((each) => {
+        each.tableRows = [];
+        each.caption = "";
+        each.columns = ["Who", "When"];
+      }, [table({ columns: ["A", "B", "C"], caption: "From the capture" })]);
+      assert.deepEqual(demo(review).columns, ["A", "B", "C"]);
+      assert.deepEqual(tableNotes(report.notes), ['"Demo Schedule" had no rows, so the capture replaced its headings "Who", "When". Put them back in Tina if they were meant to stay.']);
+    });
+
+    it("takes a new capture whole after people delete the rows the last one wrote", async () => {
+      const site = makeSite();
+      await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ rows: [ROWS[0]], caption: "One demo booked" })])) });
+      edit(site, REVIEW, (review) => (demo(review).tableRows = []));
+      await write(site, { extras: variant("extras.json", (data) => (data.tables = [table({ caption: "Two demos booked" })])) });
+      assert.deepEqual(demo(readSite(site, REVIEW)).tableRows, cells(ROWS));
+      assert.equal(demo(readSite(site, REVIEW)).caption, "Two demos booked\n");
+    });
   });
 });
 
@@ -478,7 +746,7 @@ describe("carrying the previous Sprint forward", () => {
   let review;
   let forecast;
   before(async () => {
-    report = await write(site);
+    report = await write(site, { extras: variant("extras.json", (data) => delete data.tables) });
     review = readSite(site, REVIEW);
     forecast = readSite(site, FORECAST);
   });
@@ -649,7 +917,7 @@ describe("a bad input", () => {
     const cache = variant("cache.json", (data) => (data.format = 2));
     const result = untouched(makeSite(oldShapeSprints), ["--cache", cache], /input format 2, and this writer reads format 1/);
     assert.match(result.stderr, /^ERROR: /);
-    assert.match(result.stderr, /git merge starter\/main/);
+    assert.match(result.stderr, /reviewed starter commit/);
   });
 
   it("refuses a newer extras format", () => {
@@ -683,6 +951,9 @@ describe("a bad input", () => {
       references: (data) => (data.references = {}),
       custom_sections: (data) => (data.custom_sections = {}),
       figures: (data) => (data.figures = {}),
+      tables: (data) => (data.tables = {}),
+      "tables[0].rows": (data) => (data.tables[0].rows = "Acme"),
+      "tables[0].columns": (data) => (data.tables[0].columns = {}),
       "review.goals": (data) => (data.review.goals = "Ship it"),
       "review.committed": (data) => (data.review.committed = {}),
       "review.velocity": (data) => (data.review.velocity = {}),
@@ -703,7 +974,7 @@ describe("a bad input", () => {
 
   it("reads an array field that is null as left out", async () => {
     const cache = variant("cache.json", (data) => Object.assign(data, { next_sprint_items: null, ready_backlog_items: null, team: null }));
-    const extras = variant("extras.json", (data) => Object.assign(data, { references: null, figures: null, review: { ...data.review, goals: null }, forecast: { addFromReady: null } }));
+    const extras = variant("extras.json", (data) => Object.assign(data, { references: null, figures: null, tables: null, review: { ...data.review, goals: null }, forecast: { addFromReady: null } }));
     const report = await write(makeSite(), { cache, extras });
     assert.equal(report.review.items, 13);
   });

@@ -70,6 +70,8 @@ export const keyOf = (row) => row?.url || `title:${plainTitle(row?.title)}`;
 
 // What the starter's ID column derives from a link (lib/refs.tsx): a GitHub repo without its SSW. prefix,
 // or the bare number for Azure DevOps. A key such as OPS-12 stays as typed.
+// NOTE: [28 Oct 2026] EK - Same id format as itemId() in lib/refs.tsx and listedId() in call-view.mjs. Change all three together,
+// or a row is stored under one id and the page and the call command show another.
 function displayId(item, provider) {
   const id = String(item.id ?? "").trim();
   if (!id) return null;
@@ -117,8 +119,19 @@ export function sortRows(rows) {
   );
 }
 
+// Rows still in the order sortRows gives them. Rows a person arranged by hand are not, and a refresh or a call leaves their order alone.
+export const inScriptOrder = (rows) => JSON.stringify(sortRows(rows).map(keyOf)) === JSON.stringify(rows.map(keyOf));
+
 export const points = (rows, status) => rows.filter((row) => !status || row.status === status).reduce((sum, row) => sum + (row.estimate ?? 0), 0);
 export const firstBacklog = (doc) => (doc?.sections ?? []).find((section) => section?._template === "backlog");
+
+// Delivered follows the table's done points while it still matches them; a figure someone typed is left alone. Returns the change.
+export function followDelivered(review, sprint, doneBefore, doneNow) {
+  const current = (review.sections ?? []).find((section) => section?._template === "velocity")?.items?.find((row) => row?.isCurrent && row.sprint === sprint);
+  if (!current || current.delivered !== doneBefore || doneNow === doneBefore) return null;
+  current.delivered = doneNow;
+  return `Sprint ${sprint} Delivered ${doneBefore} -> ${doneNow}`;
+}
 
 // Null for a missing or empty plan: it says nothing about what was committed, so no row is bonus.
 export function committedMatcher(rows) {

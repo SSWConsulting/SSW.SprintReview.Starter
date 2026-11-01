@@ -81,3 +81,116 @@ export function attendeesLine(names) {
 
 // Last Sprint's attendees line as it is. A list there is the older shape and is made into a line.
 export const attendeesFrom = (value) => (typeof value === "string" ? value : Array.isArray(value) ? attendeesLine(value) : "");
+
+// Whitespace and case folded away, so two spellings of one name or note compare equal.
+export const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+// What can trail a web address: punctuation, and the marks that close an emphasis around it.
+const ADDRESS_TAIL = /[?!.,:;*_~`'")]+$/;
+
+// Markdown as the words it shows: escapes, link wrappers, the list, quote and heading marks a line starts with (nested ones
+// too) and emphasis marks gone. A field Tina has saved again then still compares equal to the text it was written from. An
+// escaped character is kept, as it is literal.
+export function plainText(markdown) {
+  const escaped = [];
+  const restore = (text) => text.replace(/\u0000(\d+)\u0000/g, (_, index) => escaped[index]);
+  const text = String(markdown ?? "")
+    .replace(/\\\r?\n/g, " ")
+    .replace(/\\([!-/:-@[-`{-~])/g, (_, char) => `\u0000${escaped.push(char) - 1}\u0000`)
+    .replace(/!?\[([^\]]*)\]\((?:<[^>]*>|[^)]*)\)/g, "$1")
+    .replace(/<((?:https?:\/\/|mailto:)[^>\s]*)>/gi, "$1")
+    .replace(/^[ \t]*(?:(?:#{1,6}|>|[-+*]|\d+[.)])[ \t]+)+/gm, "")
+    // Tina escapes the marks inside a web address it links, so the address keeps its marks. Its trailing run loses them and keeps its punctuation.
+    .split(WEB_ADDRESS)
+    .map((part, index) => (index % 2 ? restore(part).replace(ADDRESS_TAIL, (tail) => tail.replace(/[*_~`]+/g, "")) : part.replace(/[*_~`]+/g, "")))
+    .join("");
+  return restore(text).replace(/\s+/g, " ").trim();
+}
+
+export const bare = (markdown) => plainText(markdown).toLowerCase();
+
+// The names on an Attendees line, as people read them. A name on a line of its own is a name too, as people type them in Tina.
+export const attendeeNames = (line) =>
+  String(line ?? "")
+    .split(/\\?\r?\n/)
+    .flatMap((part) => plainText(part).split(/\s*(?:[,;&]|\band\b)\s*/i))
+    .filter(Boolean);
+
+// Adds the names the line does not hold to its end, as attendeesLine() writes them. The line it holds is kept as it is, so a
+// name a person wrote or Tina saved is never rewritten. A name is held when each name it reads back as is, so one with an
+// ampersand or a comma in it is found again on the next run.
+export function addAttendees(line, names) {
+  const held = new Set(attendeeNames(line).map(squash));
+  const added = [];
+  for (const name of names) {
+    const given = typeof name === "string" ? name.replace(/\s+/g, " ").trim() : "";
+    const parts = attendeeNames(attendeesLine([given])).map(squash);
+    if (!parts.length || parts.every((part) => held.has(part))) continue;
+    for (const part of parts) held.add(part);
+    added.push(given);
+  }
+  if (!added.length) return { line, added };
+  const text = typeof line === "string" ? line : "";
+  const kept = text.trimEnd();
+  return { line: `${kept ? `${kept}, ` : ""}${attendeesLine(added)}${text.endsWith("\n") ? "\n" : ""}`, added };
+}
+
+const MARKER = /^( {0,3})([-+*]|\d+[.)])(?: |$)/;
+
+// The column an item's text starts at, as CommonMark has it. A line indented that far is inside the item.
+function textColumn(line) {
+  const [, lead, mark] = MARKER.exec(line);
+  const spaces = /^ */.exec(line.slice(lead.length + mark.length))[0].length;
+  return lead.length + mark.length + (spaces > 0 && spaces < 5 ? spaces : 1);
+}
+
+// The blocks a rich-text column holds: each top-level list item with what continues it, a nested list included, and each paragraph.
+export function markdownUnits(markdown) {
+  const units = [];
+  let current = null;
+  let gap = false;
+  for (const line of String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n")) {
+    if (!line.trim()) {
+      gap = true;
+      continue;
+    }
+    const indent = /^ */.exec(line)[0].length;
+    if (MARKER.test(line) && !(current?.list && indent >= current.column)) current = { list: true, column: textColumn(line), lines: [line] };
+    else if (current && (current.list ? indent >= 2 || !gap : !gap)) {
+      current.lines.push(line);
+      gap = false;
+      continue;
+    } else current = { list: false, lines: [line] };
+    units.push(current);
+    gap = false;
+  }
+  return units.map((unit) => unit.lines.join("\n"));
+}
+
+// Entries as bullets after what a column holds. A column that ends in a list takes them straight under its last item, in
+// that list's own mark, and one that ends in anything else starts a list after a blank line. Nothing already there is
+// rewritten, and an entry the column holds is not added again. `added` is how many were new.
+export function appendBullets(column, entries) {
+  const held = typeof column === "string" ? column.replace(/\r\n?/g, "\n") : "";
+  const known = new Set(markdownUnits(held).map(bare));
+  const fresh = [];
+  for (const entry of entries) {
+    // An entry becomes an item of the column's list, so a list mark it starts with is dropped rather than nested in the bullet.
+    const text = String(entry).trim().replace(/^(?:[-+*]|\d+[.)])[ \t]+/, "");
+    if (!text || known.has(bare(text))) continue;
+    known.add(bare(text));
+    fresh.push(text);
+  }
+  if (!fresh.length) return { markdown: column, added: 0 };
+  const body = held.trimEnd();
+  // The column's last block read whole, so a last item that runs to a second paragraph still gives the list's mark.
+  const top = MARKER.exec(markdownUnits(body).at(-1) ?? "");
+  const ordered = top ? /^(\d+)([.)])$/.exec(top[2]) : null;
+  const mark = (index) => (ordered ? `${Number(ordered[1]) + index + 1}${ordered[2]}` : top ? top[2] : "*");
+  const bullets = fresh.map((text, index) => {
+    const lead = mark(index);
+    return text.split("\n").map((line, at) => (at === 0 ? `${lead} ${line}` : line.trim() ? `${" ".repeat(lead.length + 1)}${line}` : line)).join("\n");
+  });
+  const gap = !body ? "" : top ? "\n" : "\n\n";
+  return { markdown: `${body}${gap}${bullets.join("\n")}\n`, added: fresh.length };
+}

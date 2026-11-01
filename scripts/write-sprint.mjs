@@ -6,6 +6,7 @@
 import { resolve } from "node:path";
 import { INPUT_FORMATS } from "./write-sprint/input.mjs";
 import { COMMANDS, FLAGS } from "./write-sprint/commands.mjs";
+import { listCall, writeCall } from "./write-sprint/call.mjs";
 import { WriterError, fail, wholeNumberFrom } from "./write-sprint/common.mjs";
 import { inspectSite } from "./write-sprint/inspect.mjs";
 import { setLogo } from "./write-sprint/logo.mjs";
@@ -40,8 +41,22 @@ const HELP = `write-sprint.mjs: writes a Sprint's pages into this sprint review 
       read a JSON object ("format": ${Math.max(...INPUT_FORMATS)}, "board": the board's status names, and an optional "statusMap" of board
       status to site status) and report which site status each board status gets, and whether the statusMap or
       the writer's own words place it. A board status with none needs an answer in extras.statusMap.
+  write-sprint.mjs call --sprint <n> [--json]
+      List what review <n> and forecast <n+1> hold that a call can write to: the attendees, the goals by number, the
+      backlog rows, the sections a FROM CALL note can go under, the Call notes blocks, the retro and the snapshot cards.
+      Writes nothing.
+  write-sprint.mjs call [--sprint <n>] --file <call file or -> [--dry-run] [--json]
+      After a Review, Retro or Planning call, write what it decided into review <n> and forecast <n+1> ("format": ${Math.max(...INPUT_FORMATS)}
+      and the review and forecast parts to write; - reads standard input). <n> defaults to the file's "sprint". It adds
+      attendees, goals, FROM CALL notes, Call notes blocks and retro entries, sets goal outcomes, and replaces backlog row
+      statuses and snapshot cards. A row it sets to done or wontDo loses its moved-to Sprint. Words name a goal only when
+      one goal holds them all, and a target that two goals, sections or blocks answer to is skipped with a NOTE. A
+      forecast part that names a goal also removes each other goal still set to Suggested with no FROM CALL note, even one
+      a person set at /admin, unless it skipped one of its goals. The review's Delivered follows the done points unless
+      someone typed it. Anything else people typed stays. A second run with the same file changes nothing. A document the
+      file names must already be on the site, and nothing is written until both are checked.
 
-docs/write-sprint.md lists every field the cache, the extras file, the Settings patch and the board file carry.
+docs/write-sprint.md lists every field the cache, the extras file, the Settings patch, the board file and the call file carry.
 Site statuses: ${STATUSES.join(", ")}.`;
 
 function parseArgs(argv) {
@@ -107,6 +122,15 @@ async function main() {
   if (command === "statuses") {
     const board = text(opts, "board");
     return print(await listStatuses(root, { board: board === undefined || board === "-" ? board : resolve(board) }));
+  }
+  if (command === "call") {
+    const file = text(opts, "file");
+    const sprint = wholeNumber(opts, "sprint");
+    if (file === undefined) {
+      if (opts["dry-run"]) fail("--dry-run needs --file, because listing what a call can write to writes nothing.");
+      return print(await listCall(root, { sprint }));
+    }
+    return print(await writeCall(root, { sprint, file: file === "-" ? file : resolve(file), dry: Boolean(opts["dry-run"]) }));
   }
   const cache = text(opts, "cache") ?? fail("--cache is required.");
   const extras = text(opts, "extras");

@@ -2,7 +2,7 @@
 
 import { isObject, note } from "./common.mjs";
 import { dateFields, setDetail } from "./details.mjs";
-import { firstBacklog, keyOf, plainTitle, sortRows } from "./rows.mjs";
+import { firstBacklog, inScriptOrder, keyOf, plainTitle, sortRows } from "./rows.mjs";
 
 // Updates an existing document's backlog from the board. A review keeps rows the board dropped; a
 // forecast after Planning removes them. Row order is kept when people arranged it by hand.
@@ -11,7 +11,7 @@ export function refreshRows(doc, boardRows, kind, { start, lastDay, number: spri
   const backlog = firstBacklog(doc);
   if (!backlog) return [`no Backlog section to refresh`];
   const rows = backlog.items ?? [];
-  const inScriptOrder = JSON.stringify(sortRows(rows).map(keyOf)) === JSON.stringify(rows.map(keyOf));
+  const scripted = inScriptOrder(rows);
   const byKey = new Map(rows.map((row) => [keyOf(row), row]));
   for (const boardRow of boardRows) {
     let row = byKey.get(keyOf(boardRow));
@@ -59,7 +59,7 @@ export function refreshRows(doc, boardRows, kind, { start, lastDay, number: spri
   } else {
     for (const row of rows.filter((row) => !onBoard.has(keyOf(row)))) note(`Review ${sprint} keeps "${row.title}", which is not in the Sprint on the board any more. Remove it in Tina if it should go.`);
   }
-  backlog.items = inScriptOrder ? sortRows(kept) : kept;
+  backlog.items = scripted ? sortRows(kept) : kept;
   // A forecast's dates are the script's estimate or a person's correction, so only a review follows the board.
   if (kind !== "review") return changes;
   const dates = dateFields(start, lastDay);

@@ -48,6 +48,9 @@ export function linkify(text: string, githubOwner?: string | null) {
 // Jira and Linear style keys: ABC-123.
 const TRACKER_KEY = /\b[A-Z][A-Z0-9]+-\d+\b/;
 
+// NOTE: [22 Oct 2026] EK - The writer cannot import TypeScript, so it copies this format twice: listedId() in
+// scripts/write-sprint/call-view.mjs (how the call command names a row) and displayId() in scripts/write-sprint/rows.mjs (the id it
+// stores). Change all three together, or a row is listed on the page under one id and named by another.
 /** What the backlog ID column shows: a typed ID, else one read from the link, else the word Link. Never the whole URL. */
 export function itemId(item: { id?: string | null; url?: string | null }) {
   if (item.id?.trim()) return item.id.trim();

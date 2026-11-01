@@ -40,7 +40,7 @@ export const meetingDetails = (meeting) => ({ productOwner: meeting.productOwner
 export const emailHeader = (meeting) => ({ subject: "", to: meeting.to, cc: meeting.cc });
 
 // An outcome is done, partial or missed. Suggested is how a goal starts.
-const hasOutcome = (goal) => Boolean(goal?.status) && goal.status !== "suggested";
+export const hasOutcome = (goal) => Boolean(goal?.status) && goal.status !== "suggested";
 
 // The recording link lives in `details`. `inspect` also reads the top level, where a site not yet migrated still keeps it.
 export const recordingUrlOf = (review) => review?.details?.recordingUrl || review?.recordingUrl;

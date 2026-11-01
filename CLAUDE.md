@@ -12,14 +12,22 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 
 ## Where a change goes
 
-- A team's changes go in the files its site owns: `content/`, `public/uploads/`,
-  `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx`, the colours in
-  `components/email/theme.ts`, and `.claude/`. Everything else is starter code. Fix it in this repo
+- A team's changes go in the files its site owns. A team served from a content folder (by `dev:team`, or as a TinaCloud
+  content repo) owns only that folder: `content/`, `public/uploads/` and `.claude/CLAUDE.md`, so a change to the colours or the
+  custom section types reaches every team. A standalone site, a team's own copy of this repo, also owns
+  `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx` and the colours in
+  `components/email/theme.ts`. Everything else is starter code. Fix it in this repo
   (https://github.com/SSWConsulting/SSW.SprintReview.Starter), so every team gets the fix.
 - The `tinacms` remote (tinacms/sprint-review-starter) is for reference only. A merge from it conflicts
   in the email files, so take a functional fix from it by cherry-pick.
 - After a schema change, such as a new custom section, run `npm run dev` once and commit
   `tina/tina-lock.json` with it. The TinaCloud build fails its schema check without it.
+- `npm run dev:team -- --content <folder>` (`scripts/dev-team.mjs`) serves a team's content folder from this checkout
+  through the `SPRINT_CONTENT_*` variables read by `tina/config.ts` and `next.config.js`, and `/uploads` is served by
+  `app/team-uploads`. Run `npm run test:team` after changing any of them.
+- `node scripts/dev-team.mjs status --json` and `prepare` are called by prepare-sprint-review (SSWConsulting/SSW.AISkills,
+  `scripts/tina-site.mjs`), so changing their output or exit codes needs a matching skill change.
+- While `dev:team` runs, `tina/tina-lock.json` holds the team folder's path, so never commit it then.
 - An image a page shows lives under `public/uploads/`. TinaCloud serves image fields from its media
   store, which only holds that folder, so an image anywhere else 404s on a deployed site.
 - The sample content is `content/sprint-review/sprint-12.json` and `content/sprint-forecast/sprint-13.json`.
@@ -34,6 +42,12 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
   shape untouched, because `npm run migrate` runs every migration after every merge. Never rename a published one:
   older copies of prepare-sprint-review check the names. Add its row to the table in the README's Pulling starter
   changes.
+- A schema change must still accept the shape before it. TinaCloud reads each team's content repo with the schema on this
+  repo's main, and a team's files only move to a new shape when its next prepare-sprint-review run migrates them and pushes.
+- On main, never delete or rename a sample file under `content/`, and never change or delete an image under `public/uploads/`.
+  TinaCloud applies a push to this repo's main to the same paths in every team's project, so a removed sample drops that
+  team's document from its index and a changed image replaces the team's image at that path. (Traced in the tinacloud
+  code on 26 Oct 2026, not tested live.)
 - A change to what a Sprint file stores (a field, a block, a default layout) updates `scripts/write-sprint.mjs` and
   `scripts/write-sprint/`, its fixtures and tests, and `docs/write-sprint.md` in the same PR as the schema and the
   migration. The writer is what the prepare-sprint-review skill calls, so the skill holds no knowledge of the shape.
@@ -330,9 +344,16 @@ Outlook web draft with Keep source formatting and compare with the page. Anythin
 
 ## Pulling starter changes
 
-A site made from this starter takes updates with `git merge starter/main`, then `npm ci` and `npm run migrate`,
-and commits what the migration changed with the merge. `scripts/migrate.mjs` runs every file in
-`scripts/migrations/` in name order over the folders each one names. It reads every file before it writes any, so a
-broken file stops the run with nothing changed. `--dry-run` writes nothing, and `--json` prints the result for
-scripts. `npm run write-sprint` runs the same migrations before each write and stops if one does not settle. Captions
-and Text bodies were strings and stay as they are, now read as markdown, so they need no migration.
+Anyone can push this repo's main, so a site made from this starter merges one reviewed commit, never `starter/main`
+itself, and never runs `git pull` from the starter. Fetch, read the sha with `git rev-parse starter/main`, and show the
+person every path `git diff --raw --no-renames --ignore-submodules=none "$(git merge-base HEAD <sha>)" <sha>` lists
+outside `content/` (`public/` counts, because the dev server serves it beside `/admin`), plus every agent file, `HEAD`
+file and link. Once they approve that sha, `git merge --no-ff <sha>`, then `npm ci`, `npm run migrate` and `npm run dev`.
+A clean merge commits itself, so commit what the migration changed, and `tina/tina-lock.json` if it changed, as a second
+commit. A merge that stops on a conflict commits once the conflicts are settled, with the migration's changes in it.
+The prepare-sprint-review skill's tina-site.md, "Update a site from the starter", has the full steps.
+`scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders each one names.
+It reads every file before it writes any, so a broken file stops the run with nothing changed.
+`--dry-run` writes nothing, and `--json` prints the result for scripts. `npm run write-sprint` runs the same
+migrations before each write and stops if one does not settle. Captions and Text bodies were strings and stay as
+they are, now read as markdown, so they need no migration.

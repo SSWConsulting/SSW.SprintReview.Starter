@@ -4,11 +4,14 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, describe, it } from "node:test";
 import { cleanUp, makeSite, mainSamples, oldShapeSprints, previousSprints, readSite, repoRoot, run, scratch, snapshot } from "./helpers.mjs";
 import { attendeesLine } from "./markdown.mjs";
 import { SAMPLE_TEAM_NAME } from "./inspect.mjs";
 import { migrate } from "../migrations/003-sprint-details-group.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 after(cleanUp);
 
@@ -23,9 +26,10 @@ describe("inspect --json", () => {
     const site = makeSite(oldShapeSprints);
     const before = snapshot(site);
     const report = inspect(site);
-    assert.deepEqual(Object.keys(report), ["root", "inputFormats", "commands", "teamName", "reviews", "forecasts", "samples", "migrations", "newestReview", "problems", "lines"]);
+    assert.deepEqual(Object.keys(report), ["root", "inputFormats", "commands", "extras", "teamName", "reviews", "forecasts", "samples", "migrations", "newestReview", "problems", "lines"]);
     assert.equal(report.root, realpathSync(site));
     assert.deepEqual(report.inputFormats, [1]);
+    assert.deepEqual(report.extras, ["format", "statusMap", "sections", "simple", "meeting", "references", "custom_sections", "figures", "tables", "review", "forecast"]);
     assert.equal(report.teamName, "Example Team");
     assert.deepEqual(report.reviews, [8]);
     assert.deepEqual(report.forecasts, [9]);
@@ -38,6 +42,16 @@ describe("inspect --json", () => {
     assert.deepEqual(report.newestReview, { number: 8, meetingLooksDone: true, signs: ["a recording link", "retro entries", "goal outcomes"] });
     assert.deepEqual(report.problems, []);
     assert.deepEqual(snapshot(site), before);
+  });
+
+  it("lists every top-level extras field the writer's code reads", () => {
+    const sources = [join(repoRoot, "scripts/write-sprint.mjs"), ...readdirSync(join(here, ".")).filter((name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs")).map((name) => join(here, name))];
+    const read = new Set(sources.flatMap((path) => [...readFileSync(path, "utf8").matchAll(/\bextras\??\.([A-Za-z_]+)\b/g)].map((match) => match[1])));
+    // "extras.json" and "extras.mjs" are file names, not fields.
+    ["json", "mjs"].forEach((name) => read.delete(name));
+    const listed = inspect(makeSite()).extras;
+    assert.deepEqual([...read].filter((field) => !listed.includes(field)), []);
+    assert.ok(listed.includes("format"));
   });
 
   it("reads the newest review in the shape it is in, and says when its meeting has not happened", () => {

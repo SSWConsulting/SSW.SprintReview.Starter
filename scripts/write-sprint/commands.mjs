@@ -7,6 +7,7 @@ export const FLAGS = {
   settings: ["set", "dry-run", "json"],
   logo: ["file", "width", "json"],
   statuses: ["board", "json"],
+  call: ["sprint", "file", "dry-run", "json"],
 };
 
 export const COMMANDS = Object.keys(FLAGS);

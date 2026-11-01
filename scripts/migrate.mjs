@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Brings every saved document up to the starter's current schema by running each migration in scripts/migrations,
-// in name order. Run it after every `git merge starter/main`. A migration only changes what is still in an older
+// in name order. Run it after every starter merge. A migration only changes what is still in an older
 // shape, so running it again changes nothing. `npm run write-sprint` runs it before every write.
 //
 //   npm run migrate                convert every file in place
 //   npm run migrate -- --dry-run   only say what would change
 //   npm run migrate -- --json      print the result as JSON, for scripts
+//   npm run migrate -- --content <folder>   migrate a team's content folder instead of this site
 
-import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,9 +29,18 @@ export async function loadMigrations(folder = join(here, "migrations")) {
   return Promise.all(names.map(async (name) => ({ name: name.replace(/\.mjs$/, ""), ...(await import(pathToFileURL(join(folder, name)).href)) })));
 }
 
+// A team's content repo can commit a symlink, so a file whose real path leaves the folder is skipped, never read or written.
 const jsonFiles = (root, collection) => {
+  const top = realpathSync(root) + sep;
+  const inside = (name) => {
+    try {
+      return realpathSync(join(root, "content", collection, name)).startsWith(top);
+    } catch {
+      return false;
+    }
+  };
   try {
-    return readdirSync(join(root, "content", collection)).filter((name) => name.endsWith(".json")).sort();
+    return readdirSync(join(root, "content", collection)).filter((name) => name.endsWith(".json") && inside(name)).sort();
   } catch {
     return [];
   }
@@ -93,11 +103,29 @@ export function reportLines(report) {
   return lines;
 }
 
+// The folder `--content <folder>` names, resolved from the working folder (the starter root under `npm run`), or null when the flag is absent.
+export function contentFolder(argv) {
+  const index = argv.findIndex((arg) => arg === "--content" || arg.startsWith("--content="));
+  if (index === -1) return null;
+  const value = argv[index].startsWith("--content=") ? argv[index].slice("--content=".length) : argv[index + 1];
+  if (!value || value.startsWith("--")) throw new Error("--content needs a folder.");
+  return resolve(value);
+}
+
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
+  let root = join(here, "..");
+  try {
+    const team = contentFolder(process.argv.slice(2));
+    if (team && !existsSync(join(team, "content"))) throw new Error(`${team} has no content/ folder.`);
+    root = team ?? root;
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   let report;
   try {
-    report = await runMigrations(join(here, ".."), { dryRun });
+    report = await runMigrations(root, { dryRun });
   } catch (error) {
     if (!(error instanceof BrokenFilesError)) throw error;
     error.lines.forEach((line) => console.error(line));
