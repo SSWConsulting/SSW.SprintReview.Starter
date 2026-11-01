@@ -237,8 +237,12 @@ built so the page and the email cannot drift apart:
   whatever the window width, so a narrow window or a zoomed page cannot bake a wrapped title into the
   email. It never reads styles, so do not add style fix-ups there. Fix the primitive instead.
 - An image is embedded as a data URI. A logo on the band, and any SVG, is redrawn as a PNG; one from
-  another origin is fetched first, because drawing it directly taints the canvas. A URL that is not an
-  image, or that answers with an error, stays linked.
+  another origin is fetched first, because drawing it directly taints the canvas. Any other image goes by the
+  type it is fetched as: PNG, JPEG and GIF are embedded as they are, and anything else (WebP, AVIF, BMP) is
+  redrawn as a PNG no wider than twice its displayed width and no bigger than its own pixels, since only
+  those three are known to show in Outlook. A URL that is not an image, that answers with an error, or that
+  sends no CORS headers stays linked. assets.tina.io sent none on 22 Oct 2026, so on a deployed site the
+  TinaCloud media store's pictures stay linked, whatever their type.
 
 ## Check the email after every change
 
@@ -307,6 +311,12 @@ Then three more, on a copy of a sample under a throwaway name (move it to `junk/
   `public/uploads/`, and the page shows the frame, the title, the caption with Figure: and the list. The parity
   check gives 0 diffs, and the `li`, `p`, `strong`, `em`, `a` and `br` comparison differs only in the masthead date.
   Blank the body: the page shows the placeholder, and the copy leaves the section out.
+- Image types: in a copy of a review, put two WebPs into a Figures body from `public/uploads/`, one narrower and one
+  wider than twice its displayed width, with a PNG, a JPEG and an animated GIF, and a WebP from another origin at a
+  URL with no extension (a server that sends CORS headers). In the copy each WebP is a `data:image/png`, the narrow
+  one at its own size and the wide one at twice its displayed width, and the PNG, JPEG and GIF hash the same as their
+  files. The logo, the title, the dates and an SVG figure are unchanged, and the parity check gives 0 diffs. A picture
+  from a host that sends no CORS headers stays linked.
 - Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
   `npm run migrate` moves both, and the copy of a document before and after it is the same
   (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
