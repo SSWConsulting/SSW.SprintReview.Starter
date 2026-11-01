@@ -230,6 +230,33 @@ format with a message naming it.
 [docs/write-sprint.md](docs/write-sprint.md) lists every field the files carry and how the format number works.
 `npm run test:write` runs the writer's tests.
 
+### Running against a team's content folder
+
+One checkout can serve any team's Sprints from a folder outside it, such as a clone of the team's own content repo:
+
+```bash
+npm run dev:team -- --content ../team-a [--port 3000] [--tina-port 4001] [--datalayer-port 9000]
+npm run migrate -- --content ../team-a
+```
+
+The folder holds the same layout as this repo's own content: `content/settings/settings.json`,
+`content/sprint-review/*.json`, `content/sprint-forecast/*.json` and `public/uploads/**`. The launcher refuses a folder
+without `settings.json`. The site and the editor read and save there, a picture under `/uploads/` comes from the team's
+`public/uploads/` first and this repo's second, and the folder's git status shows exactly what was edited. To write
+into the folder, run `node <this checkout>/scripts/write-sprint.mjs` from inside it. `npm run write-sprint` always runs
+in this checkout, so it writes this repo's own content.
+
+Run one server per checkout: two rewrite the same `tina/__generated__`, `public/admin` and `.next`. While it runs, the
+launcher writes `.dev-team.json` (gitignored) naming the folder and ports, refuses to start over a running server, and
+puts `tina/tina-lock.json` back on exit. Without `--content`, nothing changes.
+
+Two more commands of the same script keep a shared checkout current. `node scripts/dev-team.mjs status --json` prints
+`{"running", "contentDir", "port", "pid", "reason"}` and exits 0. A live launcher gives its pid and web port. When only the
+generated GraphQL port is listening from this checkout, pid is null and port is that GraphQL port. `node scripts/dev-team.mjs prepare [--content <folder>] [--since <commit>]` runs `npm ci` when
+`node_modules` is missing, `package-lock.json` changed since `<commit>` or the last install did not finish, then migrates
+the folder. It refuses while a dev server from the checkout runs, and exits 2 when the install fails and 3 when the migration does. prepare-sprint-review calls both after a
+`git merge --ff-only`.
+
 ## Make it yours
 
 - **Colours** live in `components/email/theme.ts`, as hex values. The page around the card uses the same
@@ -272,9 +299,12 @@ ones included.
 
 ## Pulling starter changes
 
-A site made from this starter takes an update with `git merge starter/main`, then `npm ci`, then
-`npm run migrate`. Commit what the migration changed together with the merge, and run `npm run dev` once to
-commit `tina/tina-lock.json` if it changed. `npm run write-sprint` runs the same migrations before it writes.
+Anyone can push this repo's main, so a site made from this starter merges one commit someone has reviewed, never
+`starter/main` itself, and never pulls from the starter. After a fetch, read its sha with `git rev-parse starter/main`
+and show the files it changes. `CLAUDE.md` lists the ones to check and points to the full steps. Once that sha is approved, run
+`git merge --no-ff <sha>`, `npm ci`, `npm run migrate` and `npm run dev`. A clean merge commits itself, so commit what the
+migration changed, and `tina/tina-lock.json` if it changed, as a second commit. `npm run write-sprint` runs the same
+migrations before it writes.
 
 Some updates change the shape of what a Sprint file stores. Each of those ships a migration in
 `scripts/migrations/`, and `npm run migrate` runs every one in order. A migration only touches a file still

@@ -120,7 +120,7 @@ describe("statuses --board", () => {
   it("checks the format the way the cache and the extras do", async () => {
     const site = makeSite();
     await assert.rejects(listStatuses(site, { board: jsonFile({ board: [] }) }), /input\.json has no "format" field\. Add "format": 1\./);
-    await assert.rejects(listStatuses(site, { board: jsonFile({ format: 2, board: [] }) }), /input\.json is input format 2, and this writer reads format 1\. Merge the starter's latest changes into the site/);
+    await assert.rejects(listStatuses(site, { board: jsonFile({ format: 2, board: [] }) }), /input\.json is input format 2, and this writer reads format 1\. Merge a reviewed starter commit into the site/);
     await assert.rejects(listStatuses(site, { board: join(scratch(), "none.json") }), /The board file .*none\.json not found\./);
   });
 
