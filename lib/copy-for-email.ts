@@ -37,6 +37,11 @@ const loadImage = (src: string) =>
     image.src = src;
   });
 
+// NOTE: [22 Oct 2026] EK - assets.tina.io sends no CORS headers, so its pictures are read back through this site's
+// /tina-media (app/tina-media/[...path]/route.ts). Change one without the other and they silently stay linked.
+const TINA_MEDIA = "https://assets.tina.io/";
+const readable = (src: string) => (src.startsWith(TINA_MEDIA) ? `/tina-media/${src.slice(TINA_MEDIA.length)}` : src);
+
 // Only these types are known to show in Outlook, so any other (WebP, say) is redrawn as a PNG.
 const OUTLOOK_TYPES = /^image\/(png|jpe?g|gif)(;|$)/i;
 
@@ -52,7 +57,7 @@ const toDataUri = async (image: HTMLImageElement, width: number, height: number)
       // below is a blob of this origin, which can.
     }
   }
-  const response = await fetch(image.src);
+  const response = await fetch(readable(image.src));
   const blob = await response.blob();
   // An error page that allows CORS would otherwise be embedded as the picture.
   if (!response.ok || !blob.type.startsWith("image/")) throw new Error(`${image.src} is not an image`);
