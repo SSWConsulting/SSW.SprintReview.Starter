@@ -15,7 +15,7 @@ function checkInput(data, name) {
   if (data.format === undefined) fail(`${name} has no "format" field. Add "format": ${newest}. docs/write-sprint.md lists the fields this writer reads.`);
   if (!Number.isInteger(data.format) || data.format < 1) fail(`${name} has "format": ${JSON.stringify(data.format)}, which is not a whole number of 1 or more.`);
   if (data.format > newest) {
-    fail(`${name} is input format ${data.format}, and this writer reads format ${newest}. Merge the starter's latest changes into the site (git merge starter/main, then npm ci) for a writer that reads format ${data.format}, then run again.`);
+    fail(`${name} is input format ${data.format}, and this writer reads format ${newest}. Merge a reviewed starter commit into the site (CLAUDE.md, Pulling starter changes) for a writer that reads format ${data.format}, then run again.`);
   }
   if (!INPUT_FORMATS.includes(data.format)) fail(`${name} is input format ${data.format}, which this writer no longer reads. It reads ${INPUT_FORMATS.join(", ")}.`);
   return data;

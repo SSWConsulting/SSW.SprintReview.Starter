@@ -1504,7 +1504,7 @@ describe("call, a file it stops on", () => {
     const site = await sprintSite();
     const file = (data) => jsonFile(data, "call.json");
     await assert.rejects(writeCall(site, { sprint: 9, file: file({ review: {} }) }), /call\.json has no "format" field\. Add "format": 1\./);
-    await assert.rejects(writeCall(site, { sprint: 9, file: file({ format: 2, review: {} }) }), /call\.json is input format 2, and this writer reads format 1\. Merge the starter's latest changes into the site/);
+    await assert.rejects(writeCall(site, { sprint: 9, file: file({ format: 2, review: {} }) }), /call\.json is input format 2, and this writer reads format 1\. Merge a reviewed starter commit into the site/);
     await assert.rejects(writeCall(site, { sprint: 9, file: file({ format: "1", review: {} }) }), /"format": "1", which is not a whole number of 1 or more/);
     await assert.rejects(writeCall(site, { sprint: 9, file: file([1]) }), /call\.json must hold one JSON object\./);
     await assert.rejects(writeCall(site, { sprint: 9, file: join(scratch(), "none.json") }), /The call file .*none\.json not found\./);
