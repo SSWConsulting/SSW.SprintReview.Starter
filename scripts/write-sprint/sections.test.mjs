@@ -24,3 +24,33 @@ describe("the section templates and the Tina schema", () => {
     }
   });
 });
+
+describe("carrying the team review's sections", () => {
+  const carry = async (section) => {
+    const { value, notes } = await collectNotes(async () => carrySections([section], [], { sprint: 9 }));
+    assert.deepEqual(notes, []);
+    return value.find((each) => each._template === section._template);
+  };
+
+  it("makes last Sprint's hours this Sprint's baseline and drops the screenshots", async () => {
+    const hours = await carry({
+      _template: "hours",
+      heading: "Hours worked",
+      items: [
+        { team: "Tina", hours: 120, previousHours: 100, body: "![](/uploads/a.png)\n", image: "/uploads/old.png", caption: "Old caption" },
+        { team: "Cloud", hours: 0, previousHours: 40 },
+        { team: "Docs", previousHours: 8 },
+        { team: "Blank" },
+      ],
+    });
+    assert.equal(hours.heading, "Hours worked");
+    assert.deepEqual(hours.items, [{ team: "Tina", previousHours: 120 }, { team: "Cloud", previousHours: 0 }, { team: "Docs", previousHours: 8 }, { team: "Blank" }]);
+  });
+
+  it("starts AI Tools and ADR changes without rows, keeping the placeholder", async () => {
+    for (const template of ["teamAiTools", "adrs"]) {
+      const section = await carry({ _template: template, heading: "A heading", placeholder: "No ADR changes", items: [{ person: "Sam", title: "ADR 7" }] });
+      assert.deepEqual(section, { _template: template, heading: "A heading", placeholder: "No ADR changes", items: [] });
+    }
+  });
+});

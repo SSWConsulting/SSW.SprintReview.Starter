@@ -278,7 +278,9 @@ A new review takes its layout from the newest earlier review, and a new forecast
 section keeps its heading, look and placeholder. A Table also keeps its column headings and caption, and a Call notes
 block its label and `top`. The content starts empty: backlog rows, Figures bodies, Table rows, Call notes bodies, list
 entries, card values, velocity and Team rows, and the body of a Text section unless it is small print. Metrics and
-Progress sections keep their rows, with last Sprint's figure as the baseline. When the cache names the team, the new AI
+Progress sections keep their rows, with last Sprint's figure as the baseline. Hours worked keeps each team's name, and
+its hours become the next Sprint's `previousHours` (a team with no hours keeps the `previousHours` it had), while the
+figures and screenshots do not carry. AI Tools and ADR changes start with no rows. When the cache names the team, the new AI
 Tool Usage rows start from the tools each person had last Sprint. A Table's rows start empty, and `tables` (above)
 fills them, replacing the carried headings and caption as that section says.
 

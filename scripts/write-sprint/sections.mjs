@@ -135,8 +135,18 @@ export function carrySections(previousSections, backlogRows, { sprint }) {
               ...(row.total ? { previousPercent: Math.floor((row.done / row.total) * 100 + 0.5) } : {}),
             })),
           };
+        case "hours":
+          return {
+            ...base,
+            items: (section.items ?? []).map((row) => {
+              const previousHours = row.hours ?? row.previousHours;
+              return { ...keep(row, ["team"]), ...(previousHours != null ? { previousHours } : {}) };
+            }),
+          };
         case "velocity":
         case "team":
+        case "teamAiTools":
+        case "adrs":
           return { ...base, items: [] };
         case "aiTools":
           return { ...base, items: [], caption: "" };

@@ -11,7 +11,7 @@ import { CallNotes, isCallNotesEmpty } from "./call-notes";
 import { CUSTOM_EMPTY, CUSTOM_RENDERERS } from "./custom-sections";
 import { Figures, isFiguresEmpty } from "./figures";
 import { FromCall, FromCalls, type FromCallNote } from "./from-call";
-import { AiTools, Cards, Team, Velocity } from "./ssw-sections";
+import { Adrs, AiTools, Cards, Hours, Team, TeamAiTools, Velocity, isHoursEmpty } from "./ssw-sections";
 import { statusBadge } from "./status";
 import { TableSection, isTableEmpty } from "./table";
 import {
@@ -371,6 +371,9 @@ const RENDERERS: Record<string, SectionRenderer> = {
   text: TextSection,
   table: TableSection,
   callNotes: CallNotes,
+  hours: Hours,
+  teamAiTools: TeamAiTools,
+  adrs: Adrs,
   ...CUSTOM_RENDERERS,
 };
 
@@ -397,6 +400,9 @@ const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
   text: (section) => isRichTextEmpty(section.body),
   table: isTableEmpty,
   callNotes: isCallNotesEmpty,
+  hours: isHoursEmpty,
+  teamAiTools: noItems,
+  adrs: noItems,
 };
 
 const hasCall = (section: SectionBlock) => !!section.fromCall?.trim();

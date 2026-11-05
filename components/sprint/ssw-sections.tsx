@@ -1,12 +1,15 @@
 "use client";
 import React from "react";
 import { Img } from "react-email";
-import { Caption, Grid, Note, Pending, Td } from "../email/primitives";
+import { A, Block, Caption, Figure, Grid, Note, Pending, Td } from "../email/primitives";
 import { caps, colour, gap, text } from "../email/theme";
+import { isFigureBodyEmpty } from "../../lib/figures";
 import { isRichTextEmpty, type RichTextValue } from "../../lib/rich-text";
+import { linkify } from "../../lib/refs";
 import { RichText } from "../email/rich-text";
 import { hasItems } from "../../lib/sections";
-import { field, formatNumber, oneDecimal, plural, type Maybe, type SectionRenderer } from "./section-kit";
+import { FigureBody } from "./figures";
+import { field, formatNumber, oneDecimal, plural, spaced, type Maybe, type SectionRenderer, type SectionBlock } from "./section-kit";
 
 const plain = { role: "presentation", cellPadding: 0, cellSpacing: 0, border: 0 } as const;
 const table = { width: "100%", borderCollapse: "collapse" } as const;
@@ -283,5 +286,145 @@ export const Team: SectionRenderer = ({ section }) => {
         ))}
       </tbody>
     </table>
+  );
+};
+
+type HoursItem = {
+  team?: Maybe<string>;
+  hours?: Maybe<number>;
+  previousHours?: Maybe<number>;
+  body?: RichTextValue;
+  image?: Maybe<string>;
+  caption?: RichTextValue;
+  sourceLabel?: Maybe<string>;
+  sourceUrl?: Maybe<string>;
+  placeholder?: Maybe<string>;
+};
+
+// A team with a name and nothing else, as the writer carries it into a new Sprint, draws nothing in the email.
+const drawsHours = (entry: Maybe<HoursItem>) => entry?.hours != null || !!entry?.image || !isFigureBodyEmpty(entry?.body);
+
+export const isHoursEmpty = (section: SectionBlock) => !(section.items ?? []).some(drawsHours);
+
+const hoursChange = (hours?: Maybe<number>, previous?: Maybe<number>) => {
+  if (hours == null || previous == null) return null;
+  if (hours === previous) return "same as last Sprint";
+  return `${hours > previous ? "up" : "down"} from ${formatNumber(previous)} h last Sprint`;
+};
+
+const HOURS_GAP = 28;
+
+export const Hours: SectionRenderer = ({ section }) => {
+  const items: Maybe<HoursItem>[] = section.items ?? [];
+  // Only a list with no entries gets the list-level hook. Carried teams draw as lines of their own, each with its own hook.
+  if (!items.length) return <Pending tinaField={field(section, "items")}>Add the hours for each team</Pending>;
+  const heading = section.heading || "Hours worked";
+  const gaps = spaced(items.map((entry) => !drawsHours(entry)), HOURS_GAP);
+  return (
+    <>
+      {items.map((entry, index) => {
+        const change = hoursChange(entry?.hours, entry?.previousHours);
+        return (
+          <Block
+            key={index}
+            top={gaps[index].top}
+            bottom={gaps[index].bottom}
+            tinaField={field(entry)}
+            copy={drawsHours(entry) ? undefined : "empty"}
+            label={entry?.team ? `${heading}: ${entry.team}` : heading}
+          >
+            <p style={text()}>
+              {entry?.team || drawsHours(entry) ? (
+                <span data-tina-field={field(entry, "team")} style={text(16, colour.ink, { fontWeight: 600 })}>
+                  {entry?.team}
+                </span>
+              ) : (
+                <span data-tina-field={field(entry, "team")} style={text(16, colour.inkFaint, { fontStyle: "italic" })}>
+                  Add the team
+                </span>
+              )}
+              {entry?.hours != null ? (
+                <>
+                  {entry?.team ? gap(2) : null}
+                  <span
+                    data-tina-field={field(entry, "hours")}
+                    style={text(22, colour.ink, { fontWeight: 700, letterSpacing: "-0.5px" })}
+                  >
+                    {formatNumber(entry.hours)}
+                    {gap()}h
+                  </span>
+                </>
+              ) : null}
+              {change ? (
+                <>
+                  {gap(2)}
+                  <span data-tina-field={field(entry, "previousHours")} style={text(14, colour.inkFaint)}>
+                    {change}
+                  </span>
+                </>
+              ) : null}
+            </p>
+            <Block top={8}>
+              {isFigureBodyEmpty(entry?.body) ? (
+                <Figure
+                  image={entry?.image}
+                  caption={entry?.caption}
+                  sourceLabel={entry?.sourceLabel}
+                  sourceUrl={entry?.sourceUrl}
+                  captionField={field(entry, "caption")}
+                  pending={entry?.placeholder || undefined}
+                />
+              ) : (
+                <FigureBody value={entry?.body} tinaField={field(entry, "body")} />
+              )}
+            </Block>
+          </Block>
+        );
+      })}
+    </>
+  );
+};
+
+type Person = { person?: Maybe<string>; tools?: RichTextValue; limits?: Maybe<string>; utilizationToday?: Maybe<string> };
+
+export const TeamAiTools: SectionRenderer = ({ section }) => {
+  const items: Maybe<Person>[] = section.items ?? [];
+  if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the people</Pending>;
+  return (
+    <Grid
+      head={[{ label: "Person" }, { label: "Tools" }, { label: "Utilization at last Reset" }, { label: "Utilization Today" }]}
+    >
+      {items.map((row, index) => (
+        <tr key={index}>
+          <Td tinaField={field(row, "person")}>{row?.person}</Td>
+          <Td tinaField={field(row, "tools")}>
+            <RichText value={row?.tools} />
+          </Td>
+          <Td tinaField={field(row, "limits")}>{row?.limits}</Td>
+          <Td tinaField={field(row, "utilizationToday")}>{row?.utilizationToday}</Td>
+        </tr>
+      ))}
+    </Grid>
+  );
+};
+
+type Adr = { title?: Maybe<string>; url?: Maybe<string>; change?: Maybe<string>; summary?: Maybe<string>; pr?: Maybe<string> };
+
+export const Adrs: SectionRenderer = ({ section, githubOwner }) => {
+  const items: Maybe<Adr>[] = section.items ?? [];
+  if (!hasItems(section)) {
+    return <Pending tinaField={field(section, "items")}>{section.placeholder || "No ADR changes this Sprint"}</Pending>;
+  }
+  return (
+    <Grid head={[{ label: "ADR" }, { label: "Change" }, { label: "Summary" }, { label: "PR" }]}>
+      {items.map((row, index) => (
+        <tr key={index}>
+          <Td tinaField={field(row, "title")}>{row?.url ? <A href={row.url}>{row.title}</A> : row?.title}</Td>
+          <Td tinaField={field(row, "change")}>{row?.change}</Td>
+          <Td tinaField={field(row, "summary")}>{row?.summary}</Td>
+          <Td tinaField={field(row, "pr")}>{linkify(row?.pr ?? "", githubOwner)}</Td>
+        </tr>
+      ))}
+    </Grid>
   );
 };
