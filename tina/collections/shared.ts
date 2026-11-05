@@ -354,6 +354,68 @@ const sharedTemplates: Template[] = [
       { type: "boolean", name: "top", label: "Show above Sprint Goals" },
     ],
   },
+  {
+    name: "hours",
+    label: "Hours worked",
+    ui: { defaultItem: { heading: "Hours worked" } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "Teams",
+        list: true,
+        fields: [
+          { type: "string", name: "team", label: "Team" },
+          { type: "number", name: "hours", label: "Hours" },
+          { type: "number", name: "previousHours", label: "Hours last Sprint" },
+          figuresBody(),
+          ...figureFields,
+        ],
+        ui: { itemProps: (item) => ({ label: item?.team }) },
+      },
+    ],
+  },
+  {
+    name: "teamAiTools",
+    label: "AI Tools",
+    ui: { defaultItem: { heading: "AI Tools", subsection: true } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "People",
+        list: true,
+        fields: [
+          { type: "string", name: "person", label: "Person" },
+          richText(["bold", "italic", "link", "ul", "ol"], { name: "tools", label: "Tools" }),
+          { type: "string", name: "limits", label: "Limit Utilization" },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.person }) },
+      },
+    ],
+  },
+  {
+    name: "adrs",
+    label: "ADR changes",
+    ui: { defaultItem: { heading: "ADR Changes", placeholder: "No ADR changes this Sprint" } },
+    fields: [
+      {
+        type: "object",
+        name: "items",
+        label: "ADRs",
+        list: true,
+        fields: [
+          { type: "string", name: "title", label: "ADR" },
+          { type: "string", name: "url", label: "Link" },
+          { type: "string", name: "change", label: "Change", options: ["New", "Updated", "Superseded", "Retired"] },
+          { type: "string", name: "summary", label: "Summary", ui: textarea },
+          { type: "string", name: "pr", label: "PR", description: "For example tinacloud#4100" },
+        ],
+        ui: { itemProps: (item) => ({ label: item?.title }) },
+      },
+      placeholder("Shown while there are no ADR changes"),
+    ],
+  },
 ];
 
 // Every section, custom ones included, gets a heading, the subsection switch and a FROM CALL note, so
@@ -380,7 +442,13 @@ export const sectionsField = ({ kind }: { kind: "review" | "forecast" }): TinaFi
   // NOTE: [16 Oct 2026] EK - The writer carries each section forward by its template name (carrySections in
   // scripts/write-sprint/sections.mjs), and one it does not know loses its content as a custom section. sections.test.mjs
   // fails until a new starter template has its case there.
-  templates: [backlogTemplate({ kind }), ...sharedTemplates, ...customSectionTemplates].map(withCommonFields),
+  // NOTE: [5 Nov 2026] EK - Tina rejects two templates with one name ("Templates must have unique names"), and a site
+  // made before hours, teamAiTools and adrs joined the starter may declare its own. The site's wins.
+  templates: [
+    backlogTemplate({ kind }),
+    ...sharedTemplates.filter((template) => !customSectionTemplates.some((own) => own.name === template.name)),
+    ...customSectionTemplates,
+  ].map(withCommonFields),
 });
 
 export const numberField: TinaField = { type: "number", name: "number", label: "Sprint number", required: true };

@@ -228,6 +228,21 @@ built so the page and the email cannot drift apart:
   order, and `Sections` draws the rest. A section ticked "Part of the section above" after a top block draws
   under it, above the goals. A top block always draws as a main, even with its own "Part of the section above"
   ticked. Empty means a blank body.
+- An Hours worked section (template `hours`) is a list of teams, each with `team`, `hours`, `previousHours` and the figure under
+  it, drawn in `components/sprint/ssw-sections.tsx`. The figure is a rich-text `body` drawn through `FigureBody`
+  (`components/sprint/figures.tsx`), or, for an item saved without one, its `image` and `caption` as a `Figure`. The line is the
+  team, its hours (0 shows, a blank does not) and how that compares with `previousHours`. A team that draws nothing (no hours, no picture
+  and no figure body, as the writer carries it in) is left out of the copy with `data-copy="empty"`, and `spaced()` keeps the
+  28px between the teams that stay. The section is empty when no team draws (`isHoursEmpty`), and then the copy leaves it out whole and
+  lists it once. Its prompt, with the list-level hook, shows only when the list has no teams at all. A list of carried teams draws
+  each team as a line of its own, with its own hooks, so the person filling it in sees the names; a team line with no name shows a
+  page-only "Add the team".
+- An AI Tools section (template `teamAiTools`) is a `Grid` of person, tools (rich text) and limit utilization, and an ADR changes
+  section (template `adrs`) a `Grid` of ADR (linked by `url`), change, summary and PR. Both are empty when no item says anything
+  (`hasItems`, so a blank `{}` item does not count); on the page they show a prompt, and ADR changes shows its `placeholder`, or
+  "No ADR changes this Sprint". These are the TinaCMS team's templates. A site that declares a template of one of these names
+  keeps its own, because `sectionsField` drops the starter's, as Tina rejects two templates with one name. Its renderer
+  in `CUSTOM_RENDERERS` is then judged only by `CUSTOM_EMPTY` (none means never empty), never by the starter's test.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.

@@ -23,7 +23,7 @@ export const isFiguresEmpty = (section: SectionBlock) =>
 // The 16px between parts, the same as between two figures of the old list.
 const PART_GAP = 16;
 
-function FigureBody({ value, tinaField }: { value: RichTextValue; tinaField?: string }) {
+export function FigureBody({ value, tinaField }: { value: RichTextValue; tinaField?: string }) {
   return (
     <>
       {figureParts(value).map((part, index) => (
