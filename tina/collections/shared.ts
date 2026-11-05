@@ -388,7 +388,8 @@ const sharedTemplates: Template[] = [
         fields: [
           { type: "string", name: "person", label: "Person" },
           richText(["bold", "italic", "link", "ul", "ol"], { name: "tools", label: "Tools" }),
-          { type: "string", name: "limits", label: "Limit Utilization" },
+          { type: "string", name: "limits", label: "Utilization at last Reset" },
+          { type: "string", name: "utilizationToday", label: "Utilization Today" },
         ],
         ui: { itemProps: (item) => ({ label: item?.person }) },
       },
@@ -442,13 +443,7 @@ export const sectionsField = ({ kind }: { kind: "review" | "forecast" }): TinaFi
   // NOTE: [16 Oct 2026] EK - The writer carries each section forward by its template name (carrySections in
   // scripts/write-sprint/sections.mjs), and one it does not know loses its content as a custom section. sections.test.mjs
   // fails until a new starter template has its case there.
-  // NOTE: [5 Nov 2026] EK - Tina rejects two templates with one name ("Templates must have unique names"), and a site
-  // made before hours, teamAiTools and adrs joined the starter may declare its own. The site's wins.
-  templates: [
-    backlogTemplate({ kind }),
-    ...sharedTemplates.filter((template) => !customSectionTemplates.some((own) => own.name === template.name)),
-    ...customSectionTemplates,
-  ].map(withCommonFields),
+  templates: [backlogTemplate({ kind }), ...sharedTemplates, ...customSectionTemplates].map(withCommonFields),
 });
 
 export const numberField: TinaField = { type: "number", name: "number", label: "Sprint number", required: true };

@@ -345,7 +345,7 @@ export const Hours: SectionRenderer = ({ section }) => {
               )}
               {entry?.hours != null ? (
                 <>
-                  {gap(2)}
+                  {entry?.team ? gap(2) : null}
                   <span
                     data-tina-field={field(entry, "hours")}
                     style={text(22, colour.ink, { fontWeight: 700, letterSpacing: "-0.5px" })}
@@ -385,13 +385,15 @@ export const Hours: SectionRenderer = ({ section }) => {
   );
 };
 
-type Person = { person?: Maybe<string>; tools?: RichTextValue; limits?: Maybe<string> };
+type Person = { person?: Maybe<string>; tools?: RichTextValue; limits?: Maybe<string>; utilizationToday?: Maybe<string> };
 
 export const TeamAiTools: SectionRenderer = ({ section }) => {
   const items: Maybe<Person>[] = section.items ?? [];
   if (!hasItems(section)) return <Pending tinaField={field(section, "items")}>Add the people</Pending>;
   return (
-    <Grid head={[{ label: "Person" }, { label: "Tools" }, { label: "Limit Utilization" }]}>
+    <Grid
+      head={[{ label: "Person" }, { label: "Tools" }, { label: "Utilization at last Reset" }, { label: "Utilization Today" }]}
+    >
       {items.map((row, index) => (
         <tr key={index}>
           <Td tinaField={field(row, "person")}>{row?.person}</Td>
@@ -399,6 +401,7 @@ export const TeamAiTools: SectionRenderer = ({ section }) => {
             <RichText value={row?.tools} />
           </Td>
           <Td tinaField={field(row, "limits")}>{row?.limits}</Td>
+          <Td tinaField={field(row, "utilizationToday")}>{row?.utilizationToday}</Td>
         </tr>
       ))}
     </Grid>

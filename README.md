@@ -69,7 +69,7 @@ and Overall Project Snapshot. A new forecast starts with The Team, Sprint Backlo
 | Table            | A grid of your own: column headings, rows of cells and a Table: caption               |
 | Call notes       | Notes from the meeting in the yellow FROM CALL box, such as the backlog changes from Planning |
 | Hours worked     | Each team's hours this Sprint against last Sprint's, with its screenshot or figures under the line |
-| AI Tools         | A table of person, tools and limit utilization, for a team that tracks each person's tools |
+| AI Tools         | A table of person, tools, utilization at last reset and utilization today, for a team that tracks each person's tools |
 | ADR changes      | A table of the architecture decision records added or changed this Sprint, with their PRs |
 
 Tick **Part of the section above** to show a section with a smaller heading, as part of the one before

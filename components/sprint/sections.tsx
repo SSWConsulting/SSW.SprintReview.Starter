@@ -385,8 +385,7 @@ const rendererFor = (section: SectionBlock) => keyed(RENDERERS, section);
 const noItems = (section: SectionBlock) => !hasItems(section);
 
 // A section with nothing in it keeps its placeholder on the page and is left out of the copied email.
-// A custom section is never left out unless custom-sections.tsx says so in CUSTOM_EMPTY. A site's renderer
-// of a starter template's name has only CUSTOM_EMPTY judge it, since its fields may not be the starter's.
+// A custom section is never left out unless custom-sections.tsx says so in CUSTOM_EMPTY.
 const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
   backlog: noItems,
   deployments: noItems,
@@ -409,8 +408,7 @@ const EMPTY: Record<string, (section: SectionBlock) => boolean> = {
 const hasCall = (section: SectionBlock) => !!section.fromCall?.trim();
 
 /** Whether the section's own content is blank, whatever FROM CALL note it carries. */
-export const isBodyEmpty = (section: SectionBlock) =>
-  (keyed(CUSTOM_RENDERERS, section) ? keyed(CUSTOM_EMPTY, section) : (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section)))?.(section) ?? false;
+export const isBodyEmpty = (section: SectionBlock) => (keyed(EMPTY, section) ?? keyed(CUSTOM_EMPTY, section))?.(section) ?? false;
 
 /** A section whose only content is its FROM CALL note is not empty. */
 export const isEmpty = (section: SectionBlock) => isBodyEmpty(section) && !hasCall(section);
