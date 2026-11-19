@@ -14,6 +14,8 @@ export const SETTINGS_FIELDS = [
   { name: "teamName", type: "text", required: true, meaning: "The team's name. It heads the home page, each Sprint's title and email subject, the Project row of Sprint Details and the footer." },
   { name: "logo", type: "image", required: false, meaning: "The logo at the right of the dark masthead, so use the white SSW logo. It is a path on the site, such as /uploads/brand/logo.png. An SVG needs a pixel width and height. The logo command copies a file in and sets this." },
   { name: "logoWidth", type: "number", required: false, meaning: "The logo's width in pixels. 80 when not set." },
+  { name: "accentColour", type: "text", required: false, meaning: "The team's accent colour as a hex such as #0065ad: the card border, the heading rules, links and the page buttons. SSW red (#cc4141) when not set." },
+  { name: "bandColour", type: "text", required: false, meaning: "The colour of the masthead band as a hex such as #183b66. It sits behind a white logo, so keep it dark. Dark grey (#333333) when not set." },
   { name: "boardHeading", type: "text", required: false, meaning: "The heading of the board link in Sprint Details. Project Portal when not set." },
   { name: "boardLabel", type: "text", required: false, meaning: "The words of the board link, such as SSWConsulting / ExampleApp Product Backlog. The link's address shows when not set." },
   { name: "boardUrl", type: "text", required: false, meaning: "The board's web address. Sprint Details and References link to it." },
