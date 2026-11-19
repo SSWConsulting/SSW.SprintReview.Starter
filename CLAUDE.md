@@ -13,10 +13,11 @@ changes, change `components/email/theme.ts` and the primitives to match, and run
 ## Where a change goes
 
 - A team's changes go in the files its site owns. A team served from a content folder (by `dev:team`, or as a TinaCloud
-  content repo) owns only that folder: `content/`, `public/uploads/` and `.claude/CLAUDE.md`, so a change to the colours or the
-  custom section types reaches every team. A standalone site, a team's own copy of this repo, also owns
-  `tina/collections/custom-sections.ts`, `components/sprint/custom-sections.tsx` and the colours in
-  `components/email/theme.ts`. Everything else is starter code. Fix it in this repo
+  content repo) owns only that folder: `content/`, `public/uploads/` and `.claude/CLAUDE.md`. A team sets its accent and masthead
+  colours in Settings (`accentColour`, `bandColour`), which `palette()` in `components/email/theme.ts` turns into the page's and the
+  email's colours, with the SSW ones as the default. A change to any other colour or to the custom section types reaches every
+  team. A standalone site, a team's own copy of this repo, also owns `tina/collections/custom-sections.ts`,
+  `components/sprint/custom-sections.tsx` and the other colours in `components/email/theme.ts`. Everything else is starter code. Fix it in this repo
   (https://github.com/SSWConsulting/SSW.SprintReview.Starter), so every team gets the fix.
 - The `tinacms` remote (tinacms/sprint-review-starter) is for reference only. A merge from it conflicts
   in the email files, so take a functional fix from it by cherry-pick.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { applyColours, colour, cssVariables, link, palette } from "./theme.ts";
 
@@ -25,6 +26,9 @@ describe("palette", () => {
 
   it("writes the accent into the page variables, and defaults match globals.css", () => {
     assert.deepEqual(cssVariables({ accentColour: "#0065ad" }), { "--accent": "#0065ad", "--accent-hover": "#005998" });
+    const globals = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    assert.match(globals, /--accent: #cc4141;/);
+    assert.match(globals, /--accent-hover: #b53838;/);
     assert.deepEqual(cssVariables({}), { "--accent": "#cc4141", "--accent-hover": "#b53838" });
   });
 });
