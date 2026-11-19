@@ -16,4 +16,5 @@ jobs:
       - run: npm run test:write
       - run: npm run test:team
       - run: npm run test:media
+      - run: npm run test:theme
       - run: npm run build-local

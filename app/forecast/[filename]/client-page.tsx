@@ -3,6 +3,7 @@ import React from "react";
 import { useTina } from "tinacms/dist/react";
 import type { SprintForecastQuery } from "../../../tina/__generated__/types";
 import { Sheet } from "../../../components/email/primitives";
+import { applyColours } from "../../../components/email/theme";
 import { References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals, Intro } from "../../../components/sprint/goals";
@@ -29,6 +30,7 @@ export default function SprintForecastPage(props: ClientPageProps) {
   });
 
   const { settings } = props;
+  applyColours(settings);
   const forecast = data.sprintForecast;
   const committedPoints = backlogPoints(backlogOf(forecast.sections)?.items ?? []);
   // A document may carry its own Sprint Details or References section; that one wins once its body has content.

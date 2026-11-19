@@ -26,7 +26,7 @@ npm run dev
 
 ## What you get
 
-- **Settings**: team name, the white SSW logo for the masthead, the Project Portal link, the two row
+- **Settings**: team name, the white SSW logo for the masthead, the accent and masthead colours (SSW red and dark grey until a team picks its own), the Project Portal link, the two row
   headings, the GitHub owner used for issue links, and the email signature (plain text, or HTML pasted
   from your mail client).
 - **Sprint Reviews** and **Sprint Forecasts**: one page per Sprint, named `sprint-<number>`.
@@ -35,7 +35,7 @@ A **review** is these parts, in this order:
 
 | Part                     | Where it comes from                                                       |
 | ------------------------ | ------------------------------------------------------------------------- |
-| Masthead                 | Settings (team, logo) and the Sprint number and dates                     |
+| Masthead                 | Settings (team, logo, colours) and the Sprint number and dates            |
 | Call notes (optional)    | Any Call notes you tick **Show above Sprint Goals** on, in list order     |
 | Sprint Goals             | The goals you list, each with its outcome and an optional FROM CALL note  |
 | Sprint Details           | Sprint, duration, project, Project Portal, Product Owner, attendees, recording, and an optional FROM CALL note, all edited in the Sprint Details group |
@@ -274,6 +274,9 @@ the folder. It refuses while a dev server from the checkout runs, and exits 2 wh
 - **Logo and team name** are in Settings. Use the white SSW logo, which sits on the dark masthead. An
   SVG logo needs `width` and `height` attributes; it is turned into a PNG when copied, because Outlook
   cannot show SVG.
+- **Colours**: Settings has an Accent colour (the card border, heading rules, links and page buttons) and a
+  Masthead colour (the band behind the title and logo, so keep it dark for a white logo). Leave them blank
+  for SSW red and dark grey. The page and Copy for Email take the same two colours.
 - **Your own section types** go in two files: the template in `tina/collections/custom-sections.ts`
   (the building blocks are in `tina/collections/fields.ts`) and its renderer, under the same name, in
   `components/sprint/custom-sections.tsx`. Keeping them there leaves the rest of the starter

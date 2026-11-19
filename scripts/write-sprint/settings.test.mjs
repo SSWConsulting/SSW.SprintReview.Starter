@@ -36,6 +36,8 @@ describe("settings, listed", () => {
         ["teamName", "text", true],
         ["logo", "image", false],
         ["logoWidth", "number", false],
+        ["accentColour", "text", false],
+        ["bandColour", "text", false],
         ["boardHeading", "text", false],
         ["boardLabel", "text", false],
         ["boardUrl", "text", false],
@@ -105,8 +107,8 @@ describe("settings --set", () => {
   it("refuses a field it does not know, names the fields it knows, and writes nothing", async () => {
     const site = makeSite();
     const before = snapshot(site);
-    await assert.rejects(set(site, { teamName: "Other", colour: "red" }), (error) => {
-      assert.match(error.message, /^"colour" is not a Settings field\. The fields are: teamName \(text\), logo \(image path\), logoWidth \(number\), boardHeading \(text\)/);
+    await assert.rejects(set(site, { teamName: "Other", banner: "red" }), (error) => {
+      assert.match(error.message, /^"banner" is not a Settings field\. The fields are: teamName \(text\), logo \(image path\), logoWidth \(number\), accentColour \(text\), bandColour \(text\), boardHeading \(text\)/);
       return true;
     });
     assert.deepEqual(snapshot(site), before);

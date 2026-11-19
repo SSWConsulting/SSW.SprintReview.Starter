@@ -3,6 +3,7 @@ import React from "react";
 import { useTina } from "tinacms/dist/react";
 import type { SprintReviewQuery } from "../../../tina/__generated__/types";
 import { Sheet } from "../../../components/email/primitives";
+import { applyColours } from "../../../components/email/theme";
 import { RetroSection, References } from "../../../components/sprint/closing";
 import { Details } from "../../../components/sprint/details";
 import { Goals } from "../../../components/sprint/goals";
@@ -28,6 +29,7 @@ export default function SprintReviewPage(props: ClientPageProps) {
   });
 
   const { settings } = props;
+  applyColours(settings);
   const review = data.sprintReview;
   // A document may carry its own Sprint Details or References section; that one wins once its body has content.
   // A blank one is left off the list, and its FROM CALL note draws under the fixed block with the group's own.
