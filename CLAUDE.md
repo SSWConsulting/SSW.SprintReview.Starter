@@ -248,11 +248,11 @@ built so the page and the email cannot drift apart:
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.
 - `lib/copy-for-email.ts` strips editing hooks, leaves out the empty parts, freezes column widths,
-  redraws the masthead text and embeds images. It reads two things off the page: column widths, and the
-  box of each `[data-raster]` span. Both are read with the sheet at its full 900px (`atEmailWidth`),
+  redraws the masthead text and embeds images. It reads three things off the page: column widths, the
+  box of each `[data-raster]` span and where the browser broke each title line. All are read with the sheet at its full 900px (`atEmailWidth`),
   whatever the window width, so a narrow window or a zoomed page cannot bake a wrapped title into the
   email. It never reads styles, so do not add style fix-ups there. Fix the primitive instead.
-  Each title line is drawn where the browser broke it and squeezed to the width the browser gave it, because the canvas
+  Each title line is drawn where the browser broke it (after a hyphen too) and squeezed to the width the browser gave it, because the canvas
   measures some system fonts wider than the page (a 471px title measured 524px on macOS), which cropped the end of it.
 - An image is embedded as a data URI. A logo on the band, and any SVG, is redrawn as a PNG; one from
   another origin is fetched first, because drawing it directly taints the canvas. Any other image goes by the

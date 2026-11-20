@@ -127,14 +127,18 @@ const browserLines = (span: HTMLElement, leading: number) => {
   const lines: { text: string; top: number; left: number; right: number }[] = [];
   const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+    // A hyphen is a break point, so a word is cut after it and each piece lands on its own line.
+    let end = -1;
+    for (const word of (node.textContent ?? "").matchAll(/[^\s-]*-|[^\s-]+|-/g)) {
+      const space = word.index > end && end >= 0 ? " " : "";
+      end = word.index + word[0].length;
       const range = document.createRange();
       range.setStart(node, word.index);
       range.setEnd(node, word.index + word[0].length);
       const { top, left, right } = range.getBoundingClientRect();
       const line = lines[lines.length - 1];
       if (line && Math.abs(top - line.top) < leading / 2) {
-        line.text += ` ${word[0]}`;
+        line.text += space + word[0];
         line.right = right;
       } else lines.push({ text: word[0], top, left, right });
     }
