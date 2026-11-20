@@ -122,6 +122,30 @@ const atEmailWidth = <T>(source: HTMLElement, read: () => T): T => {
 const LEFT_OUT = '[data-copy="skip"], [data-copy="empty"]';
 const inLeftOutPart = (element: Element) => !!element.closest(LEFT_OUT);
 
+// The lines of a span as the browser broke them, each with the width it was drawn at.
+const browserLines = (span: HTMLElement, leading: number) => {
+  const lines: { text: string; top: number; left: number; right: number }[] = [];
+  const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    // A hyphen is a break point, so a word is cut after it and each piece lands on its own line.
+    let end = -1;
+    for (const word of (node.textContent ?? "").matchAll(/[^\s-]*-|[^\s-]+|-/g)) {
+      const space = word.index > end && end >= 0 ? " " : "";
+      end = word.index + word[0].length;
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      const { top, left, right } = range.getBoundingClientRect();
+      const line = lines[lines.length - 1];
+      if (line && Math.abs(top - line.top) < leading / 2) {
+        line.text += space + word[0];
+        line.right = right;
+      } else lines.push({ text: word[0], top, left, right });
+    }
+  }
+  return lines.map((line) => ({ text: line.text, width: line.right - line.left }));
+};
+
 // NOTE: [12 Oct 2026] EK - The second thing the copy reads off the page: the box of each
 // [data-raster] span. Its text is redrawn as a PNG with the band colour baked in, because Outlook Web
 // recolours text on a dark background. The picture takes the span's box, so the layout cannot move.
@@ -144,22 +168,8 @@ const drawText = (span: HTMLElement) => {
   context.fillStyle = span.dataset.rasterColour || "#ffffff";
   context.textBaseline = "middle";
 
-  // Wrap where the browser did: greedily, by word, at the span's own width.
-  const wanted = Math.max(1, Math.round(box.height / leading));
-  const lines: string[] = [];
-  if (wanted === 1) lines.push(text);
-  else {
-    let line = "";
-    text.split(/\s+/).forEach((word) => {
-      const next = line ? `${line} ${word}` : word;
-      if (line && context.measureText(next).width > box.width + 1) {
-        lines.push(line);
-        line = word;
-      } else line = next;
-    });
-    lines.push(line);
-  }
-  lines.forEach((line, index) => context.fillText(line, 0, index * leading + leading / 2));
+  // Each line is drawn no wider than the browser drew it: the canvas measures some system fonts wider than the DOM.
+  browserLines(span, leading).forEach((line, index) => context.fillText(line.text, 0, index * leading + leading / 2, Math.min(line.width, box.width)));
   return { src: canvas.toDataURL("image/png"), width, height, text };
 };
 
