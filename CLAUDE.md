@@ -252,6 +252,8 @@ built so the page and the email cannot drift apart:
   box of each `[data-raster]` span. Both are read with the sheet at its full 900px (`atEmailWidth`),
   whatever the window width, so a narrow window or a zoomed page cannot bake a wrapped title into the
   email. It never reads styles, so do not add style fix-ups there. Fix the primitive instead.
+  Each title line is drawn where the browser broke it and squeezed to the width the browser gave it, because the canvas
+  measures some system fonts wider than the page (a 471px title measured 524px on macOS), which cropped the end of it.
 - An image is embedded as a data URI. A logo on the band, and any SVG, is redrawn as a PNG; one from
   another origin is fetched first, because drawing it directly taints the canvas. Any other image goes by the
   type it is fetched as: PNG, JPEG and GIF are embedded as they are, and anything else (WebP, AVIF, BMP) is
