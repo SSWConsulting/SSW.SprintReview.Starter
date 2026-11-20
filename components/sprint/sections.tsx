@@ -99,7 +99,7 @@ const Backlog: SectionRenderer = ({ section, kind, githubOwner, sprintNumber }) 
           { label: "ID" },
           { label: "Title" },
           { label: "Assignee" },
-          ...(review ? [{ label: "Status" }] : []),
+          { label: "Status" },
           { label: "Effort" },
         ]}
       >
@@ -137,11 +137,9 @@ const Backlog: SectionRenderer = ({ section, kind, githubOwner, sprintNumber }) 
               <Td tinaField={field(item, "assignees")}>
                 {item.assignees?.trim() ? item.assignees : <span style={{ color: colour.inkFaint }}>-</span>}
               </Td>
-              {review ? (
-                <Td tinaField={field(item, "status")}>
-                  <Badge badge={badge} label={badge.label} />
-                </Td>
-              ) : null}
+              <Td tinaField={field(item, "status")}>
+                <Badge badge={badge} label={badge.label} />
+              </Td>
               <Td tinaField={field(item, "estimate")} style={{ whiteSpace: "nowrap" }}>
                 {item.estimate != null ? `${formatNumber(item.estimate)} pts` : null}
               </Td>
