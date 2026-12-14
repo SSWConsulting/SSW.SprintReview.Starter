@@ -304,9 +304,9 @@ Everything inside the bordered card is copied as-is, so it follows email rules r
 - Draw a rich-text field with `RichText` from `components/email/rich-text.tsx`, which keeps to the
   paragraphs, lists, links, bold and italic the email can carry.
 
-`CLAUDE.md` has the full rules, a parity check that compares the copied email with the page, and the
-list of styles still to be pasted into a real Outlook. Run the check after changing a section, custom
-ones included.
+`CLAUDE.md` has the full rules. [`docs/email-checks.md`](docs/email-checks.md) has a parity check that compares the
+copied email with the page, and the list of styles still to be pasted into a real Outlook. Run the check after
+changing a section, custom ones included.
 
 ## Pulling starter changes
 
