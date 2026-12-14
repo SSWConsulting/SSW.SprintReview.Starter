@@ -122,18 +122,13 @@ built so the page and the email cannot drift apart:
   column heading. Fixed text has no hook: the details labels, the rule links, the footer and the headings
   of the fixed parts.
 - Sprint Details is one object field, `details` (`detailsField()` in `tina/collections/shared.ts`), on the review and the
-  forecast: `startDate`, `endDate`, `workingDays`, `publicHolidays`, `durationLabel`, `productOwner`, `attendees`,
-  `recordingUrl`, `recordingMinutes`, `fromCall` (the fixed block's FROM CALL note) and, on a forecast only, `capacity` and
-  `reviewDate`. Only the Sprint number stays at the top, because it names the file. Every reader takes the rest from
+  forecast. Only the Sprint number stays at the top, because it names the file. Every reader takes the rest from
   `doc.details`: the masthead dates, the forecast greeting, the home page, the details table. A Details row carries
   `detailsHook(doc, "<field>")` (`tinaField(doc.details, "<field>")`), so a click opens the group with that field
   focused; a document with no `details` saved falls back to `tinaField(doc, "details")`. The Sprint row opens the top-level
-  number. `attendees` is one rich-text field (bold, italic and link), drawn as one line through `RichText` with one hook on
-  the row. A file saved before the group keeps these fields at the top level, where the page cannot read them. The top-level
-  `startDate` and `workingDays` stay in the schema (`oldShapeFields` in `tina/collections/shared.ts`) as Sprint start (old) and
-  Working days (old), hidden from the form, only so the Duration row can tell such a file apart and say to run `npm run migrate`.
-  Every file made from the old default item holds `workingDays`, so a file with no dates yet is caught; one holding neither
-  (say, only a Product Owner) is not. Remove both once no site holds the old shape.
+  number. `attendees` is one rich-text field, drawn as one line through `RichText` with one hook on the row. A file saved
+  before the group keeps these fields at the top level, where the page cannot read them; `oldShapeFields` lets the Duration
+  row say to run `npm run migrate`, but a file holding neither of its two fields (say, only a Product Owner) is not caught.
 - The document form is short on purpose: Sprint number, Sprint Details, Sprint Goals, Sections, Retrospective, References,
   Email header, then any other field. Tina cannot open a list from a click (a `tinaField(doc, "goals")` hook opens a blank
   item form), so the way to the Goals and Sections lists, for reordering and deleting, is the breadcrumb: from any item
@@ -157,25 +152,13 @@ built so the page and the email cannot drift apart:
   rejects text such as `<T>` or `{braces}` as unreadable, so it is not used. A Text body saved as a plain
   string reads as markdown, so its `[label](url)` links and blank-line paragraphs render as before; `RichText`
   is given `githubOwner` there, so `web#42` still links, as it does in a goal or list.
-- A Figures section is one rich-text field, `body` (`figuresBody()` in `tina/collections/fields.ts`). Its toolbar adds
-  images from the media manager (saved under `public/uploads/`) and one heading level to the usual set. `figureParts()`
-  in `lib/figures.ts` reads it through `toBlocks(value, FIGURE_SHAPE)` and cuts it into parts. A heading belongs to the
-  picture or text after it and draws as `H3`, whatever its level. A picture draws as `Figure`, in the grey frame. The
-  paragraph straight under a picture is its caption, with the `Figure:` prefix; the Caption box of Tina's image form
-  stands in when no paragraph follows. Other paragraphs and lists draw as text, 16px, with 12px between paragraphs.
-  Each part is a `Block` with 16px above it. An image that is not a path on this site or a web address (a `data:`
-  URI) is dropped, as an unsafe link is. The body is empty when `figureParts()` returns nothing: a body of text with
-  no picture is copied, and one holding only a table or a rule is empty. An empty body shows the section's
-  `placeholder` in the dashed prompt, and the section is left out of the copy.
+- A Figures section is one rich-text field, `body` (`figuresBody()` in `tina/collections/fields.ts`), cut into parts by
+  `figureParts()` in `lib/figures.ts`. The README's Figures section says how each part draws.
 - A Figures section saved before the body holds a list, `items`, each with a title, image, caption, source and
   placeholder. It draws through `OldFigures` in `components/sprint/figures.tsx` while its body is empty, exactly
   as before, and the editor shows the list as "Figures (old)". `npm run migrate` moves it into the body,
   keeping the email the same, but only when every figure has its image: a figure with a caption or source and no picture
   would otherwise start showing in the email as bare text. Remove `OldFigures` and `items` once no site holds the list.
-- AI Tool Usage shows `planUsed`, a number from 0 to 100, as a dot and the percent: green from 75, yellow
-  from 50, red below. A row with no percent shows its saved `limits` answer, and while no row has a percent
-  the column keeps its old Hitting Limits heading, so a document saved before the field existed renders as it did.
-  The editor still offers `limits`, labelled old; nothing writes it any more.
 - A rich-text field is drawn only by `RichText` (`components/email/rich-text.tsx`) through `TinaMarkdown`,
   after `toBlocks()` in `lib/rich-text.ts` has cut the tree down to paragraphs, lists, links, bold, italic and
   line breaks. A heading, quote, code block, image, table or other mark that gets in by paste or shortcut
@@ -195,8 +178,6 @@ built so the page and the email cannot drift apart:
 - The 16px between neighbouring parts that can be dropped (retro columns, figures, subsections) comes from
   `spaced()` in `components/sprint/section-kit.ts`. The first part the copy keeps has no gap above it. A
   dropped part ahead of it carries that gap on the page and takes it away when it goes.
-- A figure with an image, from the Figures body or the old list, sits in the template's grey frame (`colour.frame`,
-  16px padding, 6px radius) with its caption inside, the image `CONTENT_WIDTH` less 32px wide. The dashed prompt has no frame.
 - The FROM CALL sentence is 16px `colour.ink`, as the template's pattern inherits it.
 - A FROM CALL note is a `Callout`. Its small-caps label reads FROM CALL unless `label` says otherwise, written in
   capitals and joined by `gap()`, never `text-transform`. Every section can carry one, except Call notes, which is
@@ -212,38 +193,10 @@ built so the page and the email cannot drift apart:
   (`isBodyEmpty` tests the body alone), so a section holding only a note keeps its heading and the page-only prompt
   above it is not copied.
 - A Table section is `columns` (header labels) and `tableRows`, each row a list of string `cells`. It never uses
-  `items`, whose shapes already differ between templates. `components/sprint/table.tsx` draws it through `Grid`,
-  so the header, the hairlines and the widths follow the backlog's rules. Each heading carries
-  `tinaField(section, "columns", index)`, so a click opens that heading. A header row sets the column count and
-  drops the cells past it; with none, the widest row sets the count. A short row gets empty cells, and a row
-  with no text is skipped. Each cell carries `tinaField(row, "cells", index)` and its words go through `linkify`
-  (`web#42` and `[text](https://...)`). A padding cell hooks the row's `cells` list, so a click opens it to add
-  the missing one. A table is empty when no drawn cell has text. Its caption is the `Table:` caption of AI Tool
-  Usage, with the same page-only prompt while blank.
-- A Call notes section (template `callNotes`) is one rich-text `body` in a full-width `Callout`
-  (`components/sprint/call-notes.tsx`), with the box label in `label` and a hook on the label cell and the body
-  wrapper each. It has no `fromCall` field. The editor offers one heading level, which draws as a bold paragraph
-  because `toBlocks()` keeps a heading outside the Figures shape that way. The page cuts the sections into groups
-  once (`splitGroups`), a main with the subsections ticked after it. With `top` ticked, the group led by the block
-  draws between the masthead and the goals (after the greeting on a forecast) through `TopCallouts`, in list
-  order, and `Sections` draws the rest. A section ticked "Part of the section above" after a top block draws
-  under it, above the goals. A top block always draws as a main, even with its own "Part of the section above"
-  ticked. Empty means a blank body.
-- An Hours worked section (template `hours`) is a list of teams, each with `team`, `hours`, `previousHours` and the figure under
-  it, drawn in `components/sprint/ssw-sections.tsx`. The figure is a rich-text `body` drawn through `FigureBody`
-  (`components/sprint/figures.tsx`), or, for an item saved without one, its `image` and `caption` as a `Figure`. The line is the
-  team, its hours (0 shows, a blank does not) and how that compares with `previousHours`. A team that draws nothing (no hours, no picture
-  and no figure body, as the writer carries it in) is left out of the copy with `data-copy="empty"`, and `spaced()` keeps the
-  28px between the teams that stay. The section is empty when no team draws (`isHoursEmpty`), and then the copy leaves it out whole and
-  lists it once. Its prompt, with the list-level hook, shows only when the list has no teams at all. A list of carried teams draws
-  each team as a line of its own, with its own hooks, so the person filling it in sees the names; a team line with no name shows a
-  page-only "Add the team".
-- An AI Tools section (template `teamAiTools`) is a `Grid` of person, tools (rich text), utilization at last reset (`limits`) and utilization today (`utilizationToday`), and an ADR changes
-  section (template `adrs`) a `Grid` of ADR (linked by `url`), change, summary and PR. Both are empty when no item says anything
-  (`hasItems`, so a blank `{}` item does not count); on the page they show a prompt, and ADR changes shows its `placeholder`, or
-  "No ADR changes this Sprint". These are the TinaCMS team's templates. A site that declares a template of one
-  of these names fails to build, because Tina rejects two templates with one name ("Templates must have unique names"). Such a
-  site deletes its own copy, and its renderer, when it merges.
+  `items`, whose shapes already differ between templates. `components/sprint/table.tsx` draws it through `Grid`.
+- Hours worked (`hours`), AI Tools (`teamAiTools`) and ADR changes (`adrs`) are the TinaCMS team's templates. A site that
+  declares a template of one of these names fails to build, because Tina rejects two templates with one name ("Templates
+  must have unique names"). Such a site deletes its own copy, and its renderer, when it merges.
 - The masthead title and dates are `<span data-raster ...>` and the logo has `data-raster-bg`. Copy for
   Email redraws them as PNGs with the band colour baked in, because Outlook Web recolours text on a dark
   band and flattens a transparent PNG against white.
@@ -270,128 +223,15 @@ built so the page and the email cannot drift apart:
 
 ## Check the email after every change
 
-After any change to a page, a section renderer (custom ones included), a primitive, the theme or the
-copy code, run this parity check in a browser on a review (`/review/...`) and a forecast
-(`/forecast/...`), with the window at least 1100px wide; a narrower one shrinks the sheet and every
-position then differs. It copies the email, renders it in a standards-mode iframe (the `<!DOCTYPE>`
-matters: quirks mode lays tables out differently), and compares the position and size of every leaf
-element against the page. Parts the copy leaves out are skipped on the page side. The signature sits
-after the card, outside the compared tree:
-
-```js
-const pick = (el, b) => [...el.querySelectorAll("h1,h2,h3,img,td,p,li,span,th")]
-  .filter((e) => (e.children.length === 0 || e.tagName === "IMG") && !e.closest("[data-copy=only],[data-copy=skip],[data-copy=empty]"))
-  .map((e) => { const r = e.getBoundingClientRect();
-    return [e.tagName, (e.textContent || e.getAttribute("alt") || "").trim().slice(0, 22),
-      Math.round(r.top - b.top), Math.round(r.left - b.left), Math.round(r.width), Math.round(r.height)]; });
-const sheet = document.getElementById("sheet"); const base = sheet.getBoundingClientRect();
-const page = pick(sheet, base);
-let cap = null;
-navigator.clipboard.write = async (items) => { cap = await (await items[0].getType("text/html")).text(); };
-document.querySelector(".copy-email").click();
-for (let k = 0; k < 60 && !cap; k++) await new Promise((r) => setTimeout(r, 500));
-const f = document.createElement("iframe");
-f.style.cssText = "position:fixed;left:0;top:0;width:1000px;height:900px;border:0";
-document.body.appendChild(f);
-f.srcdoc = '<!DOCTYPE html><html><head><meta charset=utf-8></head><body style="margin:0">' + cap + "</body></html>";
-await new Promise((r) => (f.onload = r)); await new Promise((r) => setTimeout(r, 1500));
-const es = f.contentDocument.querySelector("table[align=center] table"); const eb = es.getBoundingClientRect();
-const email = pick(es, eb).slice(0, page.length);
-const diffs = page.map((m, i) => { const e = email[i] || [];
-  return m[1] !== e[1] || m.slice(2).some((v, j) => Math.abs(v - (e[j + 2] ?? -999)) > 1) ? { page: m, email: e } : null; })
-  .filter(Boolean);
-f.remove();
-({ compared: page.length, diffs: diffs.length, first: diffs.slice(0, 5) });
-```
-
-`diffs` must be 0, and the Copy for Email message must read "Copied - paste with Keep source
-formatting". A page-only prompt that the copy leaves out (a Table with no caption, a section holding only a
-FROM CALL note) is as tall on the page as it is absent from the email, so the check needs every table
-captioned and every section filled. "Copied, but N things Outlook will render differently" means the change used a style
-Outlook's filter removes, and the console lists them. Reload the page afterwards, since the check stubs
-the clipboard. The masthead matches because the picture takes the span's measured box; if a masthead row
-differs by more than 1px, adjust the image `display` and the span `vertical-align` until it does not.
-
-Then stress the headers the way Outlook treats them. Render the copy with `overflow-wrap: break-word` on
-the body, and on every `th` remove the `width` and `nowrap` attributes and `white-space` (keep the frozen
-`style.width`), set `font-size: 16.8px` (14px, 20% wider) and turn non-breaking spaces back into spaces.
-No header may break onto a second line. At 20px the Velocity and AI Tool Usage headers do break, which
-proves the test can fail.
-
-Then three more, on a copy of a sample under a throwaway name (move it to `junk/` after):
-
-- Drop test: blank the goals, the Details values, every image, every team member, every retro column,
-  every caption, the rows of every Table, the body of every Call notes block and every FROM CALL note. The
-  copied email has none of the placeholder text, no heading of an empty part and no FROM CALL, and the note
-  beside the button lists each heading it left out.
-- Rich text: in a copy of a review, put bold, italic, a link, a bulleted list, a numbered list and a line
-  break into a retro column and a Call notes body (with a heading too), and italic, a link and a list into a
-  caption, in the editor. Save. The file
-  holds markdown, the page shows each, and the parity check gives 0 diffs. The check only compares leaf
-  elements, so also compare every `li`, `p`, `strong`, `em`, `a` and `br` between the page and the copy.
-- Figures: in a copy of a review, open a Figures section in the editor. Upload a screenshot through the media
-  manager and insert it, put a heading above it, a paragraph with a link under it, and a bulleted list after that.
-  Save. The file holds `### `, `![](/uploads/...)` and the paragraph as markdown, the picture is in the file under
-  `public/uploads/`, and the page shows the frame, the title, the caption with Figure: and the list. The parity
-  check gives 0 diffs, and the `li`, `p`, `strong`, `em`, `a` and `br` comparison differs only in the masthead date.
-  Blank the body: the page shows the placeholder, and the copy leaves the section out.
-- Image types: in a copy of a review, put two WebPs into a Figures body from `public/uploads/`, one narrower and one
-  wider than twice its displayed width, with a PNG, a JPEG and an animated GIF, and a WebP from another origin at a
-  URL with no extension (a server that sends CORS headers). In the copy each WebP is a `data:image/png`, the narrow
-  one at its own size and the wide one at twice its displayed width, and the PNG, JPEG and GIF hash the same as their
-  files. The logo, the title, the dates and an SVG figure are unchanged, and the parity check gives 0 diffs. A picture
-  from another host that sends no CORS headers stays linked. For assets.tina.io, run the server with
-  `NEXT_PUBLIC_TINA_CLIENT_ID` set to a project that has pictures there (a public site's id is in its image URLs) and put
-  a WebP whose name has spaces, a JPEG, a PNG and an SVG from it into the body at their assets.tina.io URLs. The copy has
-  each WebP and the SVG as a `data:image/png`, the JPEG and PNG hash the same as the files on the host, and a picture
-  under another client id stays linked.
-- Old shape: a retro column saved as a list shows the notice, and a Figures section saved as `items` still draws;
-  `npm run migrate` moves both, and the copy of a document before and after it is the same
-  (compare a hash of the HTML, apart from the picture's `alt`, which now holds the whole caption).
-- Old shape: a document saved with the Sprint Details fields at the top level shows its Details rows empty, the Duration
-  row saying to run `npm run migrate`, until the migration moves them into `details`. After it, the copy is the same as the old code gave, apart from the
-  Attendees cell (names in spans become one paragraph, so compare a hash with that cell reduced to its text).
-- Old shape: a document saved before the SSW look (goals with a backlog status, `list` for velocity)
-  renders with no console error and every non-empty section in the copy.
-- Long title: a 54 character team name wraps the title in the page and in the redrawn picture alike.
-- Narrow window: copy a review with the window 700px wide and again at 1100px. The two copies must be
-  identical (compare a hash of the HTML), and the title picture one line, 658px by 38px.
-
-The check proves the copied HTML renders like the page in Chrome. It cannot see what Outlook's paste
-filter strips, and the guard only knows the drops found so far. So when a change uses a style property
-the sheet has not used before, also paste into a fresh Outlook web draft with Keep source formatting and
-look. Add anything newly dropped to `lib/outlook-safe.ts`.
-
-## Not yet checked in Outlook
-
-These are new to the sheet and have not been pasted into Outlook yet. Paste both documents into a fresh
-Outlook web draft with Keep source formatting and compare with the page. Anything dropped goes into
-`lib/outlook-safe.ts`, and the part gets a fallback.
-
-- `opacity` on the unavailable team avatar. Fallback: a full-opacity avatar, with the strike and red
-  text carrying the state.
-- `border-radius` on the avatar, the cards, the figure frame and the card table. Desktop Word shows
-  square corners, which is accepted.
-- `overflow: hidden` on the card table.
-- `border-left` and `border-top` on a cell or a nested table (goal cards, quote, team cards).
-- `text-decoration: line-through` on the unavailable name and handle.
-- `em`, `br` and `ol` in the retro columns and captions, and the margin on `ul` and `ol` that spaces them.
-- `bgcolor` with `background-color` on the masthead band.
-- `letter-spacing` on the snapshot labels.
-- The redrawn masthead title in Outlook Web, desktop and Mac.
+After any change to a page, a section renderer (custom ones included), a primitive, the theme or the copy code, run
+the checks in `docs/email-checks.md`. A style property the sheet has not used before also needs a real paste into a
+fresh Outlook web draft with Keep source formatting; add anything it drops to `lib/outlook-safe.ts`.
 
 ## Pulling starter changes
 
 Anyone can push this repo's main, so a site made from this starter merges one reviewed commit, never `starter/main`
-itself, and never runs `git pull` from the starter. Fetch, read the sha with `git rev-parse starter/main`, and show the
-person every path `git diff --raw --no-renames --ignore-submodules=none "$(git merge-base HEAD <sha>)" <sha>` lists
-outside `content/` (`public/` counts, because the dev server serves it beside `/admin`), plus every agent file, `HEAD`
-file and link. Once they approve that sha, `git merge --no-ff <sha>`, then `npm ci`, `npm run migrate` and `npm run dev`.
-A clean merge commits itself, so commit what the migration changed, and `tina/tina-lock.json` if it changed, as a second
-commit. A merge that stops on a conflict commits once the conflicts are settled, with the migration's changes in it.
-The prepare-sprint-review skill's tina-site.md, "Update a site from the starter", has the full steps.
-`scripts/migrate.mjs` runs every file in `scripts/migrations/` in name order over the folders each one names.
-It reads every file before it writes any, so a broken file stops the run with nothing changed.
-`--dry-run` writes nothing, and `--json` prints the result for scripts. `npm run write-sprint` runs the same
-migrations before each write and stops if one does not settle. Captions and Text bodies were strings and stay as
-they are, now read as markdown, so they need no migration.
+itself, and never runs `git pull` from the starter. Before the merge, show the person every path
+`git diff --raw --no-renames --ignore-submodules=none "$(git merge-base HEAD <sha>)" <sha>` lists outside `content/`
+(`public/` counts, because the dev server serves it beside `/admin`), plus every agent file, `HEAD` file and link. The
+README has the merge steps, and the prepare-sprint-review skill's tina-site.md, "Update a site from the starter", has
+the full ones.
