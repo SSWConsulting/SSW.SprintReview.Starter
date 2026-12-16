@@ -133,9 +133,9 @@ export function Masthead({ doc, settings, title }: { doc: SprintDoc; settings: S
             <td style={{ verticalAlign: "middle" }}>
               <h1
                 data-tina-field={tinaField(doc as any, "number")}
-                style={text(32, "#ffffff", { fontWeight: 700, lineHeight: 1.2, margin: "0 0 4px" })}
+                style={text(32, colour.bandTitle, { fontWeight: 700, lineHeight: 1.2, margin: "0 0 4px" })}
               >
-                <span {...raster(32, "#ffffff", 700, 1.2)} style={{ display: "inline-block" }}>
+                <span {...raster(32, colour.bandTitle, 700, 1.2)} style={{ display: "inline-block" }}>
                   {title}
                 </span>
               </h1>

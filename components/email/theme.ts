@@ -16,6 +16,7 @@ export const colour = {
   lineSoft: "#eeeeee",
   chip: "#f1f3f5",
   band: "#333333",
+  bandTitle: "#ffffff",
   bandSub: "#aaaaaa",
   accent: "#cc4141",
   tintRow: "#fff8f8",
@@ -36,7 +37,14 @@ export const colour = {
   frame: "#fafafa",
 };
 
-const DEFAULTS = { accent: colour.accent, band: colour.band, tintRow: colour.tintRow, accentHover: "#b53838" };
+const DEFAULTS = {
+  accent: colour.accent,
+  band: colour.band,
+  bandTitle: colour.bandTitle,
+  bandSub: colour.bandSub,
+  tintRow: colour.tintRow,
+  accentHover: "#b53838",
+};
 
 // A team's colour, or the starter's when it is blank or not a hex. Tina's colour field can save eight digits (alpha), which the
 // email cannot use, so only the first six count. Anything else could reach a style attribute, so it falls back.
@@ -50,6 +58,20 @@ const mix = (hex: string, towards: number, amount: number) =>
     .map((channel) => channel.toString(16).padStart(2, "0"))
     .join("");
 
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+// White and ink read equally well at about this luminance, so a lighter band takes ink.
+const LIGHT_BAND = 0.25;
+
+const bandText = (band: string) =>
+  luminance(band) > LIGHT_BAND ? { bandTitle: colour.ink, bandSub: colour.inkMuted } : { bandTitle: DEFAULTS.bandTitle, bandSub: DEFAULTS.bandSub };
+
 export type TeamColours = { accentColour?: string | null; bandColour?: string | null };
 
 // The one mapping from a team's Settings to its colours. The sheet reads it through applyColours and the page around it through
@@ -57,9 +79,11 @@ export type TeamColours = { accentColour?: string | null; bandColour?: string | 
 export function palette({ accentColour, bandColour }: TeamColours) {
   const accent = hexOr(accentColour, DEFAULTS.accent);
   const custom = accent !== DEFAULTS.accent;
+  const band = hexOr(bandColour, DEFAULTS.band);
   return {
     accent,
-    band: hexOr(bandColour, DEFAULTS.band),
+    band,
+    ...bandText(band),
     tintRow: custom ? mix(accent, 255, 0.96) : DEFAULTS.tintRow,
     accentHover: custom ? mix(accent, 0, 0.12) : DEFAULTS.accentHover,
   };
@@ -73,8 +97,8 @@ export const cssVariables = (colours: TeamColours) => {
 // NOTE: [19 Nov 2026] EK - Call this before the sheet renders, in the server and the browser alike (the client pages do), because
 // `colour` and `link` are module state that every renderer reads. A site shows one team, so one palette is right for all requests.
 export function applyColours(colours: TeamColours) {
-  const { accent, band, tintRow } = palette(colours);
-  Object.assign(colour, { accent, band, tintRow });
+  const { accent, band, bandTitle, bandSub, tintRow } = palette(colours);
+  Object.assign(colour, { accent, band, bandTitle, bandSub, tintRow });
   link.color = accent;
 }
 
