@@ -275,8 +275,9 @@ the folder. It refuses while a dev server from the checkout runs, and exits 2 wh
   SVG logo needs `width` and `height` attributes; it is turned into a PNG when copied, because Outlook
   cannot show SVG.
 - **Colours**: Settings has an Accent colour (the card border, heading rules, links and page buttons) and a
-  Masthead colour (the band behind the title and logo, so keep it dark for a white logo). Leave them blank
-  for SSW red and dark grey. The page and Copy for Email take the same two colours.
+  Masthead colour (the band behind the title and logo, so keep it dark for a white logo). On a light band
+  the title and dates turn dark. Leave both colours blank for SSW red and dark grey. The page and Copy for
+  Email take the same two colours.
 - **Your own section types** go in two files: the template in `tina/collections/custom-sections.ts`
   (the building blocks are in `tina/collections/fields.ts`) and its renderer, under the same name, in
   `components/sprint/custom-sections.tsx`. Keeping them there leaves the rest of the starter

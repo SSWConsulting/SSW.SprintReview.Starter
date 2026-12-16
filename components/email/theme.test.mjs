@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { applyColours, colour, cssVariables, link, palette } from "./theme.ts";
 
-const TODAY = { accent: "#cc4141", band: "#333333", tintRow: colour.tintRow, accentHover: "#b53838" };
+const TODAY = { accent: "#cc4141", band: "#333333", bandTitle: "#ffffff", bandSub: "#aaaaaa", tintRow: colour.tintRow, accentHover: "#b53838" };
 
 describe("palette", () => {
   it("is today's colours when nothing is set", () => {
@@ -17,6 +17,12 @@ describe("palette", () => {
     assert.equal(blue.band, "#183b66");
     assert.equal(blue.tintRow, "#f5f9fc");
     assert.equal(blue.accentHover, "#005998");
+  });
+
+  it("turns the title and dates dark on a light band, and leaves them alone on a dark one", () => {
+    const text = (bandColour) => { const { bandTitle, bandSub } = palette({ bandColour }); return [bandTitle, bandSub]; };
+    assert.deepEqual(text("#dceeff"), ["#333333", "#555555"]);
+    for (const dark of ["#183b66", "#1d2c6c", "#cc4141"]) assert.deepEqual(text(dark), ["#ffffff", "#aaaaaa"]);
   });
 
   it("keeps the first six digits of an alpha hex and falls back on anything that is not a hex", () => {
